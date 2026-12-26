@@ -374,7 +374,7 @@ def main():
         print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
 
     # Resumo Semanal: todo domingo (6) às 20h (execução de 20:15)
-    if agora_br.weekday() == 6 and agora_br.hour == 20 and historico.get("RESUMO_SEMANAL") != hoje_str:
+    if true and historico.get("RESUMO_SEMANAL") != hoje_str:
         gerar_resumo_semanal(historico, hoje_str)
 
 if __name__ == "__main__":

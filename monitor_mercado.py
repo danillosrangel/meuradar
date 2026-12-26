@@ -119,7 +119,7 @@ def salvar_historico(historico):
 
 def enviar_telegram(mensagem):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-    link_painel = "https://" + "https://github.com"
+    link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"
     texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({link_painel})"
     
     payload = {

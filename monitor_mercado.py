@@ -276,12 +276,12 @@ def obter_dados_yf(ticker, periodo, intervalo):
     return df.dropna()
 
 def varrer_b3(historico, hoje_str, hora_atual):
-    print("Varrendo Ações, FIIs e ETFs da B3...")
-    lista_completa = [(t, "Ação", VOL_MIN_ACOES_BRL) for t in UNIVERSO_ACOES_B3] + \
-                     [(t, "FII/ETF", VOL_MIN_FIIS_ETFS_BRL) for t in UNIVERSO_FIIS_ETFS_B3]
+    print("Varrendo universo dinâmico de Qualidade na B3...")
+    lista_completa = obter_universo_b3_dinamico()
+    print(f"Total de ativos aprovados nos fundamentos para checagem técnica: {len(lista_completa)}")
 
     for ticker, categoria, vol_minimo in lista_completa:
-        chave_hist = f"B3_{ticker}"
+        chave_hist = f"B3_{categoria}_{ticker}"
         if historico.get(chave_hist) == hoje_str:
             continue
 
@@ -325,8 +325,9 @@ def varrer_b3(historico, hoje_str, hora_atual):
             nome_limpo = ticker.replace(".SA", "")
             vol_milhoes = vol_financeiro_medio / 1_000_000
             msg = (
-                f"🇧🇷 *OPORTUNIDADE B3 - {categoria.upper()} ({hora_atual})*\n\n"
+                f"🇧🇷 *OPORTUNIDADE B3 [{categoria.upper()}] ({hora_atual})*\n\n"
                 f"*Ativo:* {nome_limpo}\n"
+                f"*Classe:* {categoria}\n"
                 f"*Cotação Atual:* R$ {dia_atual['Close']:,.2f}\n"
                 f"*Liquidez Média (20d):* R$ {vol_milhoes:,.1f} milhões/dia ✅\n\n"
                 f"📊 *Filtro Semanal:*\n"
@@ -339,16 +340,23 @@ def varrer_b3(historico, hoje_str, hora_atual):
             enviar_telegram(msg)
             historico[chave_hist] = hoje_str
             salvar_historico(historico)
-            print(f"[{hora_atual}] Alerta B3 enviado: {nome_limpo}")
+            print(f"[{hora_atual}] Alerta B3 ({categoria}) enviado: {nome_limpo}")
 
         except Exception as e:
             print(f"Erro B3 {ticker}: {e}")
-def gerar_resumo_semanal(historico, hoje_str):
-    print("Gerando resumo semanal de domingo...")
-    candidatos_cripto = []
-    candidatos_b3 = []
 
-    # 1. Avalia Top Criptos
+def gerar_resumo_semanal(historico, hoje_str):
+    print("Gerando resumo semanal segmentado por classe...")
+    ranking = {
+        "Cripto": [],
+        "Crescimento": [],
+        "Dividendos": [],
+        "FII": [],
+        "ETF": [],
+        "BDR": []
+    }
+
+    # 1. Criptomoedas
     for simbolo in obter_top_criptos_binance(TOP_N_CRIPTOS):
         try:
             df_sem = obter_candles_binance(simbolo, "1w", limite=250)
@@ -364,15 +372,14 @@ def gerar_resumo_semanal(historico, hoje_str):
             df_dia = calcular_stoch_rsi(df_dia)
             k_atual = df_dia["stoch_k"].iloc[-1]
             preco = df_dia["Close"].iloc[-1]
-            candidatos_cripto.append((k_atual, simbolo.replace("USDT", ""), preco))
+            ranking["Cripto"].append((k_atual, simbolo.replace("USDT", ""), f"${preco:,.4f}"))
         except Exception:
             continue
 
-    # 2. Avalia Ativos da B3 (Ações, FIIs e ETFs)
-    lista_b3 = [(t, "Ação", VOL_MIN_ACOES_BRL) for t in UNIVERSO_ACOES_B3] + \
-               [(t, "FII/ETF", VOL_MIN_FIIS_ETFS_BRL) for t in UNIVERSO_FIIS_ETFS_B3]
-
-    for ticker, categoria, vol_minimo in lista_b3:
+    # 2. Universo B3 Categorizado
+    for ticker, categoria, vol_minimo in obter_universo_b3_dinamico():
+        if categoria not in ranking:
+            continue
         try:
             df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
             if len(df_dia) < 60:
@@ -392,32 +399,30 @@ def gerar_resumo_semanal(historico, hoje_str):
             df_dia = calcular_stoch_rsi(df_dia)
             k_atual = df_dia["stoch_k"].iloc[-1]
             preco = df_dia["Close"].iloc[-1]
-            candidatos_b3.append((k_atual, ticker.replace(".SA", ""), categoria, preco))
+            ranking[categoria].append((k_atual, ticker.replace(".SA", ""), f"R$ {preco:,.2f}"))
         except Exception:
             continue
 
-    # Ordena do menor StochRSI Diário (mais próximo de < 20) para o maior
-    candidatos_cripto.sort(key=lambda x: x[0])
-    candidatos_b3.sort(key=lambda x: x[0])
-
-    linhas_cripto = "\n".join(
-        [f"• *{moeda}*: ${preco:,.4f} (Stoch K: {k:.1f})" for k, moeda, preco in candidatos_cripto[:5]]
-    ) or "• Nenhuma em tendência de alta dupla no momento."
-
-    linhas_b3 = "\n".join(
-        [f"• *{ativo}* ({cat}): R$ {preco:,.2f} (Stoch K: {k:.1f})" for k, ativo, cat, preco in candidatos_b3[:7]]
-    ) or "• Nenhum ativo em tendência de alta dupla no momento."
+    def formatar_top3(lista):
+        lista.sort(key=lambda x: x[0])
+        if not lista:
+            return "• Nenhum em tendência dupla no momento."
+        return "\n".join([f"• *{ativo}*: {preco} (Stoch K: {k:.1f})" for k, ativo, preco in lista[:3]])
 
     msg = (
-        f"📋 *RADAR SEMANAL - PREPARAÇÃO PARA A SEMANA*\n"
-        f"_Ativos em tendência de alta (Semanal + Diário) mais próximos da zona de compra (StochRSI < 20):_\n\n"
-        f"🪙 *TOP 5 CRIPTOMOEDAS NO RADAR:*\n{linhas_cripto}\n\n"
-        f"🇧🇷 *TOP 7 B3 (AÇÕES, FIIs E ETFs):*\n{linhas_b3}\n\n"
-        f"💡 _Quanto menor o Stoch K, mais perto o ativo está de disparar o gatilho de compra._"
+        f"📋 *RADAR SEMANAL POR CLASSE DE ATIVO*\n"
+        f"_Top 3 de cada classe em tendência de alta (Semanal + Diário) mais próximos da compra (Stoch < 20):_\n\n"
+        f"🚀 *AÇÕES DE CRESCIMENTO:*\n{formatar_top3(ranking['Crescimento'])}\n\n"
+        f"💰 *PAGADORAS DE DIVIDENDOS:*\n{formatar_top3(ranking['Dividendos'])}\n\n"
+        f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{formatar_top3(ranking['FII'])}\n\n"
+        f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{formatar_top3(ranking['ETF'])}\n\n"
+        f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{formatar_top3(ranking['BDR'])}\n\n"
+        f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{formatar_top3(ranking['Cripto'])}"
     )
     enviar_telegram(msg)
     historico["RESUMO_SEMANAL"] = hoje_str
     salvar_historico(historico)
+
     
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))

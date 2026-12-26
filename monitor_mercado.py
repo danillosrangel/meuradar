@@ -85,7 +85,7 @@ def verificar_tendencia_hibrida(df):
     return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
 def obter_top_criptos_binance(top_n=35):
-    url = "https://" + "data-api.binance" + ".vision/api/v3/ticker/24hr"
+    url = "https://api.binance.com/" + ".vision/api/v3/ticker/24hr"
     resp = requests.get(url, timeout=15).json()
     
     ignorados = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "DAIUSDT", "EURUSDT"}

@@ -48,7 +48,7 @@ def salvar_historico(historico):
         json.dump(historico, f, indent=2)
 
 def enviar_telegram(mensagem):
-    url = f"https://telegram.org{TELEGRAM_TOKEN}/sendMessage"
+    url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
     payload = {"chat_id": CHAT_ID, "text": mensagem, "parse_mode": "Markdown"}
     try:
         resp = requests.post(url, json=payload, timeout=15)
@@ -85,7 +85,7 @@ def verificar_tendencia_hibrida(df):
     return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
 def obter_top_criptos_binance(top_n=35):
-    url = "https://binance.com"
+    url = "https://" + "https://binance.com"
     resp = requests.get(url, timeout=15).json()
     
     ignorados = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "DAIUSDT", "EURUSDT"}
@@ -102,7 +102,7 @@ def obter_top_criptos_binance(top_n=35):
     return [p[0] for p in pares_validos[:top_n]]
 
 def obter_candles_binance(simbolo, intervalo, limite=250):
-    url = "https://binance.com"
+    url = "https://" + "https://binance.com"
     params = {"symbol": simbolo, "interval": intervalo, "limit": limite}
     dados = requests.get(url, params=params, timeout=15).json()
     
@@ -253,13 +253,17 @@ def main():
 
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
-        historico = {k: v for k, v in historico.items() if v == hoje_str}
-        salvar_historico(historico)
-        varrer_criptos(historico, hoje_str, hora_atual)
+
+    historico = {k: v for k, v in historico.items() if v == hoje_str}
+    salvar_historico(historico)
+
+    varrer_criptos(historico, hoje_str, hora_atual)
+
     if agora_br.weekday() < 5 and (10 <= agora_br.hour <= 18):
         varrer_b3(historico, hoje_str, hora_atual)
     else:
         print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
-    if name == "main":
-        main()
+
+if __name__ == "__main__":
+    main()
 

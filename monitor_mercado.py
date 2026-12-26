@@ -119,13 +119,22 @@ def salvar_historico(historico):
 
 def enviar_telegram(mensagem):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-    payload = {"chat_id": CHAT_ID, "text": mensagem, "parse_mode": "Markdown"}
+    link_painel = "https://" + "https://github.com"
+    texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({link_painel})"
+    
+    payload = {
+        "chat_id": CHAT_ID,
+        "text": texto_completo,
+        "parse_mode": "Markdown",
+        "disable_web_page_preview": True
+    }
     try:
         resp = requests.post(url, json=payload, timeout=15)
         if resp.status_code != 200:
             print(f"Erro Telegram ({resp.status_code}): {resp.text}")
     except Exception as e:
         print(f"Erro ao conectar Telegram: {e}")
+
 
 def calcular_stoch_rsi(df):
     stoch = StochRSIIndicator(

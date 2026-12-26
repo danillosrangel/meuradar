@@ -9,12 +9,18 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: radar-market-update
+  cancel-in-progress: false
+
 jobs:
   executar-robo:
     runs-on: ubuntu-latest
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Python
         uses: actions/setup-python@v5
@@ -23,7 +29,9 @@ jobs:
 
       - name: Instalar bibliotecas
         run: pip install yfinance pandas ta requests lxml html5lib tabulate
-        
+
+      - name: Atualizar código antes da varredura
+        run: git pull --ff-only origin main
 
       - name: Rodar varredura de mercado
         env:
@@ -35,7 +43,29 @@ jobs:
         run: |
           git config --local user.email "github-actions[bot]@https://github.com"
           git config --local user.name "github-actions[bot]"
-          git add alertas_enviados.json painel_mercado.md painel_mercado.csv || true
-          git commit -m "Atualiza alertas e painel de monitoramento" || exit 0
-          git pull --rebase
-          git push
+
+          snapshot_dir="$(mktemp -d)"
+          cp alertas_enviados.json painel_mercado.md painel_mercado.csv "$snapshot_dir/"
+
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git switch --detach "origin/main"
+            cp "$snapshot_dir/"* .
+
+            git add alertas_enviados.json painel_mercado.md painel_mercado.csv
+            if git diff --cached --quiet; then
+              echo "Nenhuma alteração para publicar."
+              exit 0
+            fi
+
+            git commit -m "Atualiza alertas e painel de monitoramento"
+            if git push origin HEAD:main; then
+              echo "Alterações publicadas."
+              exit 0
+            fi
+
+            echo "Push rejeitado; buscando a versão mais recente e tentando novamente..."
+          done
+
+          echo "Não foi possível publicar após 3 tentativas." >&2
+          exit 1

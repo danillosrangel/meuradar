@@ -335,11 +335,11 @@ def gerar_resumo_semanal(historico, hoje_str):
     candidatos_b3.sort(key=lambda x: x[0])
 
     linhas_cripto = "\n".join(
-        [f"• *{moeda}*: ${preco:,.4f} (Stoch K: `{k:.1f}`)" for k, moeda, preco in candidatos_cripto[:5]]
+        [f"• *{moeda}*: ${preco:,.4f} (Stoch K: {k:.1f})" for k, moeda, preco in candidatos_cripto[:5]]
     ) or "• Nenhuma em tendência de alta dupla no momento."
 
     linhas_b3 = "\n".join(
-        [f"• *{ativo}* ({cat}): R$ {preco:,.2f} (Stoch K: `{k:.1f}`)" for k, ativo, cat, preco in candidatos_b3[:7]]
+        [f"• *{ativo}* ({cat}): R$ {preco:,.2f} (Stoch K: {k:.1f})" for k, ativo, cat, preco in candidatos_b3[:7]]
     ) or "• Nenhum ativo em tendência de alta dupla no momento."
 
     msg = (
@@ -373,14 +373,10 @@ def main():
     else:
         print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
 
-    if agora_br.weekday() < 5 and (10 <= agora_br.hour <= 18):
-        varrer_b3(historico, hoje_str, hora_atual)
-    else:
-        print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
-
     # Resumo Semanal: todo domingo (6) às 20h (execução de 20:15)
     if agora_br.weekday() == 6 and agora_br.hour == 20 and historico.get("RESUMO_SEMANAL") != hoje_str:
         gerar_resumo_semanal(historico, hoje_str)
-        
+
 if __name__ == "__main__":
     main()
+

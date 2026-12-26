@@ -356,7 +356,7 @@ def varrer_b3(historico, hoje_str, hora_atual):
             print(f"Erro B3 {ticker}: {e}")
 
 def gerar_resumo_semanal(historico, hoje_str):
-    print("Gerando resumo semanal segmentado por classe...")
+    print("Gerando resumo semanal segmentado (apenas StochRSI Semanal <= 20)...")
     ranking = {
         "Cripto": [],
         "Crescimento": [],
@@ -374,15 +374,20 @@ def gerar_resumo_semanal(historico, hoje_str):
             if not tend_sem:
                 continue
 
+            df_sem = calcular_stoch_rsi(df_sem)
+            k_sem = df_sem["stoch_k"].iloc[-1]
+            if k_sem > NIVEL_SOBREVENDA:
+                continue
+
             df_dia = obter_candles_binance(simbolo, "1d", limite=250)
             tend_dia, _, _ = verificar_tendencia_hibrida(df_dia)
             if not tend_dia:
                 continue
 
             df_dia = calcular_stoch_rsi(df_dia)
-            k_atual = df_dia["stoch_k"].iloc[-1]
+            k_dia = df_dia["stoch_k"].iloc[-1]
             preco = df_dia["Close"].iloc[-1]
-            ranking["Cripto"].append((k_atual, simbolo.replace("USDT", ""), f"${preco:,.4f}"))
+            ranking["Cripto"].append((k_sem, k_dia, simbolo.replace("USDT", ""), f"${preco:,.4f}"))
         except Exception:
             continue
 
@@ -406,28 +411,36 @@ def gerar_resumo_semanal(historico, hoje_str):
             if not tend_sem:
                 continue
 
+            df_sem = calcular_stoch_rsi(df_sem)
+            k_sem = df_sem["stoch_k"].iloc[-1]
+            if k_sem > NIVEL_SOBREVENDA:
+                continue
+
             df_dia = calcular_stoch_rsi(df_dia)
-            k_atual = df_dia["stoch_k"].iloc[-1]
+            k_dia = df_dia["stoch_k"].iloc[-1]
             preco = df_dia["Close"].iloc[-1]
-            ranking[categoria].append((k_atual, ticker.replace(".SA", ""), f"R$ {preco:,.2f}"))
+            ranking[categoria].append((k_sem, k_dia, ticker.replace(".SA", ""), f"R$ {preco:,.2f}"))
         except Exception:
             continue
 
-    def formatar_top3(lista):
-        lista.sort(key=lambda x: x[0])
+    def formatar_oportunidades(lista):
+        # Ordena pelo menor Stoch Semanal e depois pelo menor Stoch Diário
+        lista.sort(key=lambda x: (x[0], x[1]))
         if not lista:
-            return "• Nenhum em tendência dupla no momento."
-        return "\n".join([f"• *{ativo}*: {preco} (Stoch K: {k:.1f})" for k, ativo, preco in lista[:3]])
+            return "• Nenhuma oportunidade com Stoch Semanal <= 20 no momento."
+        return "\n".join(
+            [f"• *{ativo}*: {preco} (Sem: {k_sem:.1f} | Dia: {k_dia:.1f})" for k_sem, k_dia, ativo, preco in lista[:5]]
+        )
 
     msg = (
-        f"📋 *RADAR SEMANAL POR CLASSE DE ATIVO*\n"
-        f"_Top 3 de cada classe em tendência de alta (Semanal + Diário) mais próximos da compra (Stoch < 20):_\n\n"
-        f"🚀 *AÇÕES DE CRESCIMENTO:*\n{formatar_top3(ranking['Crescimento'])}\n\n"
-        f"💰 *PAGADORAS DE DIVIDENDOS:*\n{formatar_top3(ranking['Dividendos'])}\n\n"
-        f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{formatar_top3(ranking['FII'])}\n\n"
-        f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{formatar_top3(ranking['ETF'])}\n\n"
-        f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{formatar_top3(ranking['BDR'])}\n\n"
-        f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{formatar_top3(ranking['Cripto'])}"
+        f"📋 *RADAR SEMANAL - APENAS OPORTUNIDADES DE COMPRA*\n"
+        f"_Filtro ativo: Tendência Semanal + Diária de alta e StochRSI Semanal <= 20:_\n\n"
+        f"🚀 *AÇÕES DE CRESCIMENTO:*\n{formatar_oportunidades(ranking['Crescimento'])}\n\n"
+        f"💰 *PAGADORAS DE DIVIDENDOS:*\n{formatar_oportunidades(ranking['Dividendos'])}\n\n"
+        f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{formatar_oportunidades(ranking['FII'])}\n\n"
+        f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{formatar_oportunidades(ranking['ETF'])}\n\n"
+        f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{formatar_oportunidades(ranking['BDR'])}\n\n"
+        f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{formatar_oportunidades(ranking['Cripto'])}"
     )
     enviar_telegram(msg)
     historico["RESUMO_SEMANAL"] = hoje_str

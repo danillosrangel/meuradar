@@ -21,6 +21,7 @@ VOL_MIN_ACOES_BRL = 15_000_000
 VOL_MIN_FIIS_ETFS_BRL = 2_000_000
 
 ARQUIVO_HISTORICO = "alertas_enviados.json"
+BINANCE_DATA_API_BASE = "https://data-api.binance.vision"
 
 UNIVERSO_ACOES_B3 = [
     "PETR4.SA", "VALE3.SA", "ITUB4.SA", "BBDC4.SA", "BBAS3.SA", "WEGE3.SA",
@@ -85,7 +86,7 @@ def verificar_tendencia_hibrida(df):
     return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
 def obter_top_criptos_binance(top_n=35):
-    url = "https://api.binance.com/" + ".vision/api/v3/ticker/24hr"
+    url = f"{BINANCE_DATA_API_BASE}/api/v3/ticker/24hr"
     resp = requests.get(url, timeout=15).json()
     
     ignorados = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "DAIUSDT", "EURUSDT"}
@@ -102,7 +103,7 @@ def obter_top_criptos_binance(top_n=35):
     return [p[0] for p in pares_validos[:top_n]]
 
 def obter_candles_binance(simbolo, intervalo, limite=250):
-    url = "https://" + "data-api.binance" + ".vision/api/v3/klines"
+    url = f"{BINANCE_DATA_API_BASE}/api/v3/klines"
     params = {"symbol": simbolo, "interval": intervalo, "limit": limite}
     dados = requests.get(url, params=params, timeout=15).json()
     

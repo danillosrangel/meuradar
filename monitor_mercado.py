@@ -424,6 +424,95 @@ def gerar_resumo_semanal(historico, hoje_str):
     historico["RESUMO_SEMANAL"] = hoje_str
     salvar_historico(historico)
 
+def atualizar_painel_consulta(hora_atual):
+    print("Gerando tabela atualizada de monitoramento (painel_mercado.md e .csv)...")
+    registros = []
+
+    # 1. Coleta dados das Top Criptos
+    for simbolo in obter_top_criptos_binance(TOP_N_CRIPTOS):
+        try:
+            df_sem = obter_candles_binance(simbolo, "1w", limite=250)
+            tend_sem, nome_ema_sem, _ = verificar_tendencia_hibrida(df_sem)
+
+            df_dia = obter_candles_binance(simbolo, "1d", limite=250)
+            tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
+            df_dia = calcular_stoch_rsi(df_dia)
+
+            k_atual = round(df_dia["stoch_k"].iloc[-1], 1)
+            d_atual = round(df_dia["stoch_d"].iloc[-1], 1)
+            preco = round(df_dia["Close"].iloc[-1], 4)
+            status = "🟢 COMPRA" if (tend_sem and tend_dia and k_atual < NIVEL_SOBREVENDA) else ("🟡 RADAR" if (tend_sem and tend_dia) else "🔴 FORA TEND.")
+
+            registros.append({
+                "Classe": "Cripto",
+                "Ativo": simbolo.replace("USDT", ""),
+                "Preco": f"${preco:,.4f}",
+                "Tendencia_Semanal": f"✅ ({nome_ema_sem})" if tend_sem else "❌",
+                "Tendencia_Diaria": f"✅ ({nome_ema_dia})" if tend_dia else "❌",
+                "Stoch_K": k_atual,
+                "Stoch_D": d_atual,
+                "Status": status
+            })
+        except Exception:
+            continue
+
+    # 2. Coleta dados do Universo B3 Dinâmico
+    for ticker, categoria, vol_minimo in obter_universo_b3_dinamico():
+        try:
+            df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
+            if len(df_dia) < 60:
+                continue
+            if (df_dia["Close"] * df_dia["Volume"]).tail(20).mean() < vol_minimo:
+                continue
+
+            tend_dia, nome_ema_dia, _ = verificar_tendencia_hibrida(df_dia)
+            df_dia = calcular_stoch_rsi(df_dia)
+
+            df_sem = obter_dados_yf(ticker, periodo="max", intervalo="1wk")
+            tend_sem, nome_ema_sem, _ = verificar_tendencia_hibrida(df_sem)
+
+            k_atual = round(df_dia["stoch_k"].iloc[-1], 1)
+            d_atual = round(df_dia["stoch_d"].iloc[-1], 1)
+            preco = round(df_dia["Close"].iloc[-1], 2)
+            status = "🟢 COMPRA" if (tend_sem and tend_dia and k_atual < NIVEL_SOBREVENDA) else ("🟡 RADAR" if (tend_sem and tend_dia) else "🔴 FORA TEND.")
+
+            registros.append({
+                "Classe": categoria,
+                "Ativo": ticker.replace(".SA", ""),
+                "Preco": f"R$ {preco:,.2f}",
+                "Tendencia_Semanal": f"✅ ({nome_ema_sem})" if tend_sem else "❌",
+                "Tendencia_Diaria": f"✅ ({nome_ema_dia})" if tend_dia else "❌",
+                "Stoch_K": k_atual,
+                "Stoch_D": d_atual,
+                "Status": status
+            })
+        except Exception:
+            continue
+
+    if not registros:
+        return
+
+    df_painel = pd.DataFrame(registros)
+    # Ordena pelos ativos em tendência primeiro e depois pelo menor Stoch_K (mais perto da compra)
+    df_painel["Ordem_Status"] = df_painel["Status"].map({"🟢 COMPRA": 1, "🟡 RADAR": 2, "🔴 FORA TEND.": 3})
+    df_painel = df_painel.sort_values(by=["Ordem_Status", "Classe", "Stoch_K"]).drop(columns=["Ordem_Status"])
+
+    # Salva CSV para Excel/Planilhas
+    df_painel.to_csv("painel_mercado.csv", index=False)
+
+    # Salva Tabela Markdown visual para abrir direto no GitHub
+    tabela_md = df_painel.to_markdown(index=False)
+    conteudo_md = (
+        f"# 📊 Painel de Monitoramento (Cripto & B3)\n"
+        f"**Última atualização:** {hora_atual} (Horário de Brasília)\n\n"
+        f"* **🟢 COMPRA:** Tendência Semanal + Diária de alta e StochRSI K < 20\n"
+        f"* **🟡 RADAR:** Tendência Semanal + Diária de alta (aguardando StochRSI cair abaixo de 20)\n"
+        f"* **🔴 FORA TEND.:** Preço abaixo da EMA Semanal ou Diária\n\n"
+        f"{tabela_md}\n"
+    )
+    with open("painel_mercado.md", "w", encoding="utf-8") as f:
+        f.write(conteudo_md)
+
     
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))

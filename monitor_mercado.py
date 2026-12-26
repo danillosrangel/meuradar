@@ -25,20 +25,86 @@ ARQUIVO_HISTORICO = "alertas_enviados.json"
 BINANCE_API_BASE_URL = "https://api.binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api.binance.vision"
 
-UNIVERSO_ACOES_B3 = [
-    "PETR4.SA", "VALE3.SA", "ITUB4.SA", "BBDC4.SA", "BBAS3.SA", "WEGE3.SA",
-    "ABEV3.SA", "RENT3.SA", "PRIO3.SA", "SUZB3.SA", "GGBR4.SA", "JBSS3.SA",
-    "B3SA3.SA", "ITSA4.SA", "ELET3.SA", "EQTL3.SA", "SBSP3.SA", "RADL3.SA",
-    "RDOR3.SA", "VIVT3.SA", "TIMS3.SA", "CPLE6.SA", "CMIG4.SA", "CSAN3.SA",
-    "EMBR3.SA", "TOTS3.SA", "UGPA3.SA", "VBBR3.SA", "ENEV3.SA", "RAIL3.SA"
-]
 
-UNIVERSO_FIIS_ETFS_B3 = [
-    "MXRF11.SA", "HGLG11.SA", "KNCR11.SA", "KNIP11.SA", "XPML11.SA", "VISC11.SA",
-    "BTLG11.SA", "XPLG11.SA", "CPTS11.SA", "IRDM11.SA", "KNRI11.SA", "HGRU11.SA",
-    "TRXF11.SA", "BCFF11.SA", "BRCO11.SA", "TGAR11.SA", "RECR11.SA", "VILG11.SA",
-    "IMAB11.SA", "B5P211.SA", "IRFM11.SA", "IB5M11.SA", "FIXA11.SA", "LFTB11.SA"
-]
+def limpar_numero_br(serie):
+    return (
+        serie.astype(str)
+        .str.replace("%", "", regex=False)
+        .str.replace(".", "", regex=False)
+        .str.replace(",", ".", regex=False)
+        .apply(pd.to_numeric, errors="coerce")
+        .fillna(0.0)
+    )
+
+def obter_universo_b3_dinamico():
+    headers = {"User-Agent": "Mozilla/5.0"}
+    ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo)
+
+    # 1. AÇÕES: Crescimento vs. Dividendos (via Fundamentus)
+    try:
+        resp_acoes = requests.get("https://www.fundamentus.com.br/resultado.php", headers=headers, timeout=20)
+        df_acoes = pd.read_html(resp_acoes.text, decimal=",", thousands=".")[0]
+        
+        df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
+        df_acoes["DY_num"] = limpar_numero_br(df_acoes["Div.Yield"])
+        df_acoes["ROE_num"] = limpar_numero_br(df_acoes["ROE"])
+        df_acoes["Cresc_num"] = limpar_numero_br(df_acoes["Cresc. Rec.5a"])
+        df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
+
+        # Filtro base de qualidade e liquidez (> R$ 10M e empresa lucrativa)
+        base_acoes = df_acoes[(df_acoes["Liq_num"] >= 10_000_000) & (df_acoes["PL_num"] > 0)]
+
+        # Pagadoras de Dividendos (DY >= 6% e ROE >= 10%)
+        divs = base_acoes[(base_acoes["DY_num"] >= 6.0) & (base_acoes["ROE_num"] >= 10.0)]
+        for papel in divs["Papel"].unique():
+            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 10_000_000))
+
+        # Crescimento (Crescimento de Receita >= 10% e ROE >= 15%)
+        cresc = base_acoes[(base_acoes["Cresc_num"] >= 10.0) & (base_acoes["ROE_num"] >= 15.0)]
+        for papel in cresc["Papel"].unique():
+            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 10_000_000))
+    except Exception as e:
+        print(f"Erro ao buscar Ações no Fundamentus: {e}")
+
+    # 2. FUNDOS IMOBILIÁRIOS (via Fundamentus FIIs)
+    fiis_conhecidos = set()
+    try:
+        resp_fiis = requests.get("https://www.fundamentus.com.br/fii_resultado.php", headers=headers, timeout=20)
+        df_fiis = pd.read_html(resp_fiis.text, decimal=",", thousands=".")[0]
+        
+        df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
+        df_fiis["DY_num"] = limpar_numero_br(df_fiis["Dividend Yield"])
+        df_fiis["PVP_num"] = limpar_numero_br(df_fiis["P/VP"])
+
+        fiis_conhecidos = set(df_fiis["Papel"].unique())
+        fiis_filtrados = df_fiis[
+            (df_fiis["Liq_num"] >= 1_000_000) &
+            (df_fiis["DY_num"] >= 8.0) &
+            (df_fiis["PVP_num"].between(0.75, 1.10))
+        ]
+        for papel in fiis_filtrados["Papel"].unique():
+            ativos_categorizados.append((f"{papel}.SA", "FII", 1_000_000))
+    except Exception as e:
+        print(f"Erro ao buscar FIIs no Fundamentus: {e}")
+
+    # 3. ETFs e BDRs (via lista pública gratuita da brapi.dev)
+    try:
+        resp_brapi = requests.get("https://brapi.dev", timeout=20).json()
+        for item in resp_brapi.get("stocks", []):
+            ticker = item.get("stock", "")
+            vol = item.get("volume", 0) or 0
+            preco = item.get("close", 0) or 0
+            vol_fin = vol * preco
+
+            if ticker.endswith("11") and ticker not in fiis_conhecidos and vol_fin >= 2_000_000:
+                ativos_categorizados.append((f"{ticker}.SA", "ETF", 2_000_000))
+            elif (ticker.endswith("34") or ticker.endswith("35")) and vol_fin >= 2_000_000:
+                ativos_categorizados.append((f"{ticker}.SA", "BDR", 2_000_000))
+    except Exception as e:
+        print(f"Erro ao buscar ETFs/BDRs na brapi: {e}")
+
+    return ativos_categorizados
+
 
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):

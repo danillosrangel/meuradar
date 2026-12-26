@@ -22,7 +22,8 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar bibliotecas
-        run: pip install yfinance pandas ta requests
+        run: pip install yfinance pandas ta requests lxml
+        
 
       - name: Rodar varredura de mercado
         env:

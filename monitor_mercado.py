@@ -88,17 +88,48 @@ def verificar_tendencia_hibrida(df):
     return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
 def obter_top_criptos_binance(top_n=35):
-    url = f"{BINANCE_API_BASE_URL}/api/v3/ticker/24hr"
-    resp = requests.get(url, timeout=15).json()
-    
+    urls = [
+        f"{BINANCE_API_BASE_URL}/api/v3/ticker/24hr",
+        f"{BINANCE_DATA_API_BASE_URL}/api/v3/ticker/24hr",
+    ]
+    resp = None
+    erros = []
+
+    for url in urls:
+        try:
+            resposta = requests.get(url, timeout=15)
+            resposta.raise_for_status()
+            dados = resposta.json()
+            if not isinstance(dados, list):
+                if isinstance(dados, dict):
+                    erros.append(f"{url}: {dados.get('msg') or dados}")
+                else:
+                    erros.append(f"{url}: resposta JSON invalida")
+                continue
+            resp = dados
+            break
+        except (requests.RequestException, json.JSONDecodeError) as e:
+            erros.append(f"{url}: {e}")
+
+    if resp is None:
+        raise RuntimeError("Nao foi possivel obter a lista de tickers da Binance: " + " | ".join(erros))
+
     ignorados = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "DAIUSDT", "EURUSDT"}
     pares_validos = []
-    
+
     for item in resp:
-        simbolo = item["symbol"]
+        if not isinstance(item, dict):
+            continue
+        simbolo = item.get("symbol")
+        quote_volume = item.get("quoteVolume")
+        if not isinstance(simbolo, str) or quote_volume is None:
+            continue
         if simbolo.endswith("USDT") and simbolo not in ignorados:
             if not any(x in simbolo for x in ["UPUSDT", "DOWNUSDT", "BULLUSDT", "BEARUSDT"]):
-                volume_usdt = float(item["quoteVolume"])
+                try:
+                    volume_usdt = float(quote_volume)
+                except (TypeError, ValueError):
+                    continue
                 pares_validos.append((simbolo, volume_usdt))
                 
     pares_validos.sort(key=lambda x: x[1], reverse=True)

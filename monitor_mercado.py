@@ -547,6 +547,9 @@ def main():
     if agora_br.weekday() == 6 and agora_br.hour == 20 and historico.get("RESUMO_SEMANAL") != hoje_str:
         gerar_resumo_semanal(historico, hoje_str)
 
+    # Atualiza a tabela de consulta no GitHub a cada execução
+    atualizar_painel_consulta(f"{hoje_str} {hora_atual}")
+    
 if __name__ == "__main__":
     main()
 

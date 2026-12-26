@@ -1,5 +1,6 @@
 import os
 import json
+from io import StringIO
 import requests
 import yfinance as yf
 import pandas as pd
@@ -43,7 +44,7 @@ def obter_universo_b3_dinamico():
     # 1. AÇÕES: Crescimento vs. Dividendos (via Fundamentus)
     try:
         resp_acoes = requests.get("https://www.fundamentus.com.br/resultado.php", headers=headers, timeout=20)
-        df_acoes = pd.read_html(resp_acoes.text, decimal=",", thousands=".")[0]
+        df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
         
         df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
         df_acoes["DY_num"] = limpar_numero_br(df_acoes["Div.Yield"])
@@ -70,7 +71,7 @@ def obter_universo_b3_dinamico():
     fiis_conhecidos = set()
     try:
         resp_fiis = requests.get("https://www.fundamentus.com.br/fii_resultado.php", headers=headers, timeout=20)
-        df_fiis = pd.read_html(resp_fiis.text, decimal=",", thousands=".")[0]
+        df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
         
         df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
         df_fiis["DY_num"] = limpar_numero_br(df_fiis["Dividend Yield"])

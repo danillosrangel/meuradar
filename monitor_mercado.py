@@ -438,35 +438,42 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
 
     with open("painel_mercado.md", "w", encoding="utf-8") as f:
         f.write("\n".join(blocos_md))
-if enviar_resumo_domingo:
-msg = (
-f"📋 RADAR SEMANAL - APENAS OPORTUNIDADES DE COMPRA\n"
-f"Filtro ativo: Tendência Semanal + Diária de alta e StochRSI Semanal <= 20:\n\n"
-f"🚀 AÇÕES DE CRESCIMENTO:\n{resumo_blocos['Crescimento']}\n\n"
-f"💰 PAGADORAS DE DIVIDENDOS:\n{resumo_blocos['Dividendos']}\n\n"
-f"🏢 FUNDOS IMOBILIÁRIOS (FIIs):\n{resumo_blocos['FII']}\n\n"
-f"📦 ETFs (RENDA FIXA / ÍNDICES):\n{resumo_blocos['ETF']}\n\n"
-f"🌎 BDRs (EMPRESAS GLOBAIS):\n{resumo_blocos['BDR']}\n\n"
-f"🪙 CRIPTOMOEDAS (TOP 35 LIQUIDEZ):\n{resumo_blocos['Cripto']}"
-)
-enviar_telegram(msg)
-historico["RESUMO_SEMANAL"] = hoje_str
-salvar_historico(historico)
-def main():
-agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
-hoje_str = agora_br.strftime("%Y-%m-%d")
-hora_atual = agora_br.strftime("%H:%M")
-historico = carregar_historico()
-if not os.path.exists(ARQUIVO_HISTORICO):
-enviar_telegram("🤖 Radar Cripto & B3 conectado com sucesso! Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
-historico = {k: v for k, v in historico.items() if v == hoje_str}
-salvar_historico(historico)
-pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
-enviar_resumo_domingo = (agora_br.weekday() == 6) and (agora_br.hour == 20) and (historico.get("RESUMO_SEMANAL") != hoje_str)
-dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
-dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)
-salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual, enviar_resumo_domingo)
-if name == "main":
-main()
+    if enviar_resumo_domingo:
+        msg = (
+            f"📋 *RADAR SEMANAL - APENAS OPORTUNIDADES DE COMPRA*\n"
+            f"_Filtro ativo: Tendência Semanal + Diária de alta e StochRSI Semanal <= 20:_\n\n"
+            f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
+            f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
+            f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
+            f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{resumo_blocos['ETF']}\n\n"
+            f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
+            f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
+        )
+        enviar_telegram(msg)
+        historico["RESUMO_SEMANAL"] = hoje_str
+        salvar_historico(historico)
 
+def main():
+    agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    hoje_str = agora_br.strftime("%Y-%m-%d")
+    hora_atual = agora_br.strftime("%H:%M")
+
+    historico = carregar_historico()
+
+    if not os.path.exists(ARQUIVO_HISTORICO):
+        enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
+
+    historico = {k: v for k, v in historico.items() if v == hoje_str}
+    salvar_historico(historico)
+
+    pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
+    enviar_resumo_domingo = (agora_br.weekday() == 6) and (agora_br.hour == 20) and (historico.get("RESUMO_SEMANAL") != hoje_str)
+
+    dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
+    dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)
+
+    salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual, enviar_resumo_domingo)
+
+if __name__ == "__main__":
+    main()
 

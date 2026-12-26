@@ -89,7 +89,8 @@ def obter_universo_b3_dinamico():
 
     # 3. ETFs e BDRs (via lista pública gratuita da brapi.dev)
     try:
-        resp_brapi = requests.get("https://brapi.dev", timeout=20).json()
+        url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
+        resp_brapi = requests.get(url_brapi, timeout=20).json()
         for item in resp_brapi.get("stocks", []):
             ticker = item.get("stock", "")
             vol = item.get("volume", 0) or 0

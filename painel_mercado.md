@@ -1,5 +1,5 @@
 # 🎯 Painel de Oportunidades de Compra (Cripto & B3)
-**Última atualização:** 2026-12-26 17:21 (Horário de Brasília)
+**Última atualização:** 2026-12-26 17:31 (Horário de Brasília)
 
 **Critérios ativos:** Preço acima da EMA Semanal e Diária + **StochRSI Semanal (K) <= 20**.
 
@@ -17,7 +17,11 @@ _Nenhuma oportunidade com StochRSI Semanal <= 20 nesta classe no momento._
 ---
 ## 💰 Ações Pagadoras de Dividendos
 
-_Nenhuma oportunidade com StochRSI Semanal <= 20 nesta classe no momento._
+| Ativo   | Preco    | EMA_Semanal   |   Stoch_Semanal_K | EMA_Diaria   |   Stoch_Diario_K |   Stoch_Diario_D | Status           |
+|:--------|:---------|:--------------|------------------:|:-------------|-----------------:|-----------------:|:-----------------|
+| CXSE3   | R$ 18.82 | EMA 200       |               3.8 | EMA 200      |             94.1 |             83.7 | 🟡 ZONA DE COMPRA |
+| PETR3   | R$ 46.35 | EMA 200       |               5.9 | EMA 200      |            100   |             97.5 | 🟡 ZONA DE COMPRA |
+| PETR4   | R$ 41.04 | EMA 200       |               6.4 | EMA 200      |            100   |             98.4 | 🟡 ZONA DE COMPRA |
 
 
 ---
@@ -31,18 +35,8 @@ _Nenhuma oportunidade com StochRSI Semanal <= 20 nesta classe no momento._
 
 | Ativo   | Preco     | EMA_Semanal   |   Stoch_Semanal_K | EMA_Diaria   |   Stoch_Diario_K |   Stoch_Diario_D | Status           |
 |:--------|:----------|:--------------|------------------:|:-------------|-----------------:|-----------------:|:-----------------|
-| PMLL11  | R$ 98.60  | EMA 200       |               7.2 | EMA 200      |             94.2 |             78.6 | 🟡 ZONA DE COMPRA |
-| GARE11  | R$ 8.00   | EMA 50        |               7.2 | EMA 200      |             98   |             85.5 | 🟡 ZONA DE COMPRA |
-| JSRE11  | R$ 59.27  | EMA 200       |               9.3 | EMA 200      |             86.9 |             55.3 | 🟡 ZONA DE COMPRA |
-| VXXV11  | R$ 830.00 | EMA 50        |               9.3 | EMA 200      |            nan   |            nan   | 🟡 ZONA DE COMPRA |
-| KNSC11  | R$ 8.43   | EMA 200       |              14.4 | EMA 200      |             99   |             70.8 | 🟡 ZONA DE COMPRA |
 | SPXR11  | R$ 74.24  | EMA 50        |              15.9 | EMA 200      |             97.3 |             85.1 | 🟡 ZONA DE COMPRA |
 | UTEC11  | R$ 28.97  | EMA 200       |              16.6 | EMA 200      |             82.7 |             90.8 | 🟡 ZONA DE COMPRA |
-| BTLG11  | R$ 98.00  | EMA 200       |              18.2 | EMA 200      |             98.7 |             72.7 | 🟡 ZONA DE COMPRA |
-| KNHY11  | R$ 93.24  | EMA 200       |              18.3 | EMA 200      |             93.9 |             72.6 | 🟡 ZONA DE COMPRA |
-| MCCI11  | R$ 89.64  | EMA 200       |              18.7 | EMA 200      |             97.1 |             70.8 | 🟡 ZONA DE COMPRA |
-| CPOF11  | R$ 122.00 | EMA 50        |              19.5 | EMA 200      |            100   |            100   | 🟡 ZONA DE COMPRA |
-| KNHF11  | R$ 87.95  | EMA 50        |              19.5 | EMA 200      |            100   |             87.2 | 🟡 ZONA DE COMPRA |
 | LFTS11  | R$ 165.15 | EMA 50        |             nan   | EMA 200      |            100   |            100   | 🟡 ZONA DE COMPRA |
 
 

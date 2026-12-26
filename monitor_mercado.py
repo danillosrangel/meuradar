@@ -8,22 +8,17 @@ from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator
 from ta.trend import EMAIndicator
 
-# ==========================================
-# CREDENCIAIS (PUXADAS DOS SECRETS DO GITHUB)
-# ==========================================
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-# Parâmetros do StochRSI
 RSI_PERIODO = 14
 K_SUAVIZACAO = 3
 D_SUAVIZACAO = 3
 NIVEL_SOBREVENDA = 20.0
 
-# Filtros Automáticos de Liquidez / Qualidade
-TOP_N_CRIPTOS = 35                 # Top 35 criptos por volume 24h na Binance
-VOL_MIN_ACOES_BRL = 15_000_000     # R$ 15 milhões/dia mínimo para Ações B3
-VOL_MIN_FIIS_ETFS_BRL = 2_000_000  # R$ 2 milhões/dia mínimo para FIIs e ETFs
+TOP_N_CRIPTOS = 35
+VOL_MIN_ACOES_BRL = 15_000_000
+VOL_MIN_FIIS_ETFS_BRL = 2_000_000
 
 ARQUIVO_HISTORICO = "alertas_enviados.json"
 
@@ -89,9 +84,6 @@ def verificar_tendencia_hibrida(df):
     valor_ema = df["ema_filtro"].iloc[-1]
     return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
-# ==========================================
-# MÓDULO 1: CRIPTOMOEDAS (24/7)
-# ==========================================
 def obter_top_criptos_binance(top_n=35):
     url = "https://binance.com"
     resp = requests.get(url, timeout=15).json()
@@ -177,9 +169,6 @@ def varrer_criptos(historico, hoje_str, hora_atual):
         except Exception as e:
             print(f"Erro Cripto {simbolo}: {e}")
 
-# ==========================================
-# MÓDULO 2: B3 (SEG-SEX, HORÁRIO DE PREGÃO)
-# ==========================================
 def obter_dados_yf(ticker, periodo, intervalo):
     df = yf.download(ticker, period=periodo, interval=intervalo, progress=False, auto_adjust=True)
     if isinstance(df.columns, pd.MultiIndex):
@@ -248,26 +237,29 @@ def varrer_b3(historico, hoje_str, hora_atual):
                 f"• StochRSI Diário: K ({k_atual:.1f}) cruzou acima de D ({d_atual:.1f})"
             )
             enviar_telegram(msg)
+            historico[chave_hist] = hoje_str
+            salvar_historico(historico)
+            print(f"[{hora_atual}] Alerta B3 enviado: {nome_limpo}")
 
-historico[chave_hist] = hoje_str
-salvar_historico(historico)
-print(f"[{hora_atual}] Alerta B3 enviado: {nome_limpo}")
-except Exception as e:
-print(f"Erro B3 {ticker}: {e}")
+        except Exception as e:
+            print(f"Erro B3 {ticker}: {e}")
+
 def main():
-agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
-hoje_str = agora_br.strftime("%Y-%m-%d")
-hora_atual = agora_br.strftime("%H:%M")
-historico = carregar_historico()
-# Se for a primeira vez que o robô roda na vida, manda uma mensagem de boas-vindas
-if not os.path.exists(ARQUIVO_HISTORICO):
-enviar_telegram("🤖 Radar Cripto & B3 conectado com sucesso! Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
-historico = {k: v for k, v in historico.items() if v == hoje_str}
-salvar_historico(historico)
-varrer_criptos(historico, hoje_str, hora_atual)
-if agora_br.weekday() < 5 and (10 <= agora_br.hour <= 18):
-varrer_b3(historico, hoje_str, hora_atual)
-else:
-print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
-if name == "main":
-main()
+    agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    hoje_str = agora_br.strftime("%Y-%m-%d")
+    hora_atual = agora_br.strftime("%H:%M")
+
+    historico = carregar_historico()
+
+    if not os.path.exists(ARQUIVO_HISTORICO):
+        enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
+        historico = {k: v for k, v in historico.items() if v == hoje_str}
+        salvar_historico(historico)
+        varrer_criptos(historico, hoje_str, hora_atual)
+    if agora_br.weekday() < 5 and (10 <= agora_br.hour <= 18):
+        varrer_b3(historico, hoje_str, hora_atual)
+    else:
+        print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
+    if name == "main":
+        main()
+

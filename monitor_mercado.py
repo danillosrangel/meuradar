@@ -277,7 +277,82 @@ def varrer_b3(historico, hoje_str, hora_atual):
 
         except Exception as e:
             print(f"Erro B3 {ticker}: {e}")
+def gerar_resumo_semanal(historico, hoje_str):
+    print("Gerando resumo semanal de domingo...")
+    candidatos_cripto = []
+    candidatos_b3 = []
 
+    # 1. Avalia Top Criptos
+    for simbolo in obter_top_criptos_binance(TOP_N_CRIPTOS):
+        try:
+            df_sem = obter_candles_binance(simbolo, "1w", limite=250)
+            tend_sem, _, _ = verificar_tendencia_hibrida(df_sem)
+            if not tend_sem:
+                continue
+
+            df_dia = obter_candles_binance(simbolo, "1d", limite=250)
+            tend_dia, _, _ = verificar_tendencia_hibrida(df_dia)
+            if not tend_dia:
+                continue
+
+            df_dia = calcular_stoch_rsi(df_dia)
+            k_atual = df_dia["stoch_k"].iloc[-1]
+            preco = df_dia["Close"].iloc[-1]
+            candidatos_cripto.append((k_atual, simbolo.replace("USDT", ""), preco))
+        except Exception:
+            continue
+
+    # 2. Avalia Ativos da B3 (Ações, FIIs e ETFs)
+    lista_b3 = [(t, "Ação", VOL_MIN_ACOES_BRL) for t in UNIVERSO_ACOES_B3] + \
+               [(t, "FII/ETF", VOL_MIN_FIIS_ETFS_BRL) for t in UNIVERSO_FIIS_ETFS_B3]
+
+    for ticker, categoria, vol_minimo in lista_b3:
+        try:
+            df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
+            if len(df_dia) < 60:
+                continue
+            if (df_dia["Close"] * df_dia["Volume"]).tail(20).mean() < vol_minimo:
+                continue
+
+            tend_dia, _, _ = verificar_tendencia_hibrida(df_dia)
+            if not tend_dia:
+                continue
+
+            df_sem = obter_dados_yf(ticker, periodo="max", intervalo="1wk")
+            tend_sem, _, _ = verificar_tendencia_hibrida(df_sem)
+            if not tend_sem:
+                continue
+
+            df_dia = calcular_stoch_rsi(df_dia)
+            k_atual = df_dia["stoch_k"].iloc[-1]
+            preco = df_dia["Close"].iloc[-1]
+            candidatos_b3.append((k_atual, ticker.replace(".SA", ""), categoria, preco))
+        except Exception:
+            continue
+
+    # Ordena do menor StochRSI Diário (mais próximo de < 20) para o maior
+    candidatos_cripto.sort(key=lambda x: x[0])
+    candidatos_b3.sort(key=lambda x: x[0])
+
+    linhas_cripto = "\n".join(
+        [f"• *{moeda}*: ${preco:,.4f} (Stoch K: `{k:.1f}`)" for k, moeda, preco in candidatos_cripto[:5]]
+    ) or "• Nenhuma em tendência de alta dupla no momento."
+
+    linhas_b3 = "\n".join(
+        [f"• *{ativo}* ({cat}): R$ {preco:,.2f} (Stoch K: `{k:.1f}`)" for k, ativo, cat, preco in candidatos_b3[:7]]
+    ) or "• Nenhum ativo em tendência de alta dupla no momento."
+
+    msg = (
+        f"📋 *RADAR SEMANAL - PREPARAÇÃO PARA A SEMANA*\n"
+        f"_Ativos em tendência de alta (Semanal + Diário) mais próximos da zona de compra (StochRSI < 20):_\n\n"
+        f"🪙 *TOP 5 CRIPTOMOEDAS NO RADAR:*\n{linhas_cripto}\n\n"
+        f"🇧🇷 *TOP 7 B3 (AÇÕES, FIIs E ETFs):*\n{linhas_b3}\n\n"
+        f"💡 _Quanto menor o Stoch K, mais perto o ativo está de disparar o gatilho de compra._"
+    )
+    enviar_telegram(msg)
+    historico["RESUMO_SEMANAL"] = hoje_str
+    salvar_historico(historico)
+    
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -298,5 +373,14 @@ def main():
     else:
         print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
 
+    if agora_br.weekday() < 5 and (10 <= agora_br.hour <= 18):
+        varrer_b3(historico, hoje_str, hora_atual)
+    else:
+        print(f"[{hora_atual}] B3 fechada. Apenas criptomoedas foram verificadas.")
+
+    # Resumo Semanal: todo domingo (6) às 20h (execução de 20:15)
+    if agora_br.weekday() == 6 and agora_br.hour == 20 and historico.get("RESUMO_SEMANAL") != hoje_str:
+        gerar_resumo_semanal(historico, hoje_str)
+        
 if __name__ == "__main__":
     main()

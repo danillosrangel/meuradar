@@ -434,7 +434,7 @@ def gerar_resumo_semanal(historico, hoje_str):
     salvar_historico(historico)
 
 def atualizar_painel_consulta(hora_atual):
-    print("Gerando tabela atualizada de monitoramento (painel_mercado.md e .csv)...")
+    print("Gerando painel segmentado por classe (apenas StochRSI Semanal <= 20)...")
     registros = []
 
     # 1. Coleta dados das Top Criptos
@@ -442,24 +442,37 @@ def atualizar_painel_consulta(hora_atual):
         try:
             df_sem = obter_candles_binance(simbolo, "1w", limite=250)
             tend_sem, nome_ema_sem, _ = verificar_tendencia_hibrida(df_sem)
+            if not tend_sem:
+                continue
+
+            df_sem = calcular_stoch_rsi(df_sem)
+            k_sem = round(df_sem["stoch_k"].iloc[-1], 1)
+
+            # Exclui ativos com StochRSI Semanal acima de 20
+            if k_sem > NIVEL_SOBREVENDA:
+                continue
 
             df_dia = obter_candles_binance(simbolo, "1d", limite=250)
-            tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
-            df_dia = calcular_stoch_rsi(df_dia)
+            tend_dia, nome_ema_dia, _ = verificar_tendencia_hibrida(df_dia)
+            if not tend_dia:
+                continue
 
-            k_atual = round(df_dia["stoch_k"].iloc[-1], 1)
-            d_atual = round(df_dia["stoch_d"].iloc[-1], 1)
+            df_dia = calcular_stoch_rsi(df_dia)
+            k_dia = round(df_dia["stoch_k"].iloc[-1], 1)
+            d_dia = round(df_dia["stoch_d"].iloc[-1], 1)
             preco = round(df_dia["Close"].iloc[-1], 4)
-            status = "🟢 COMPRA" if (tend_sem and tend_dia and k_atual < NIVEL_SOBREVENDA) else ("🟡 RADAR" if (tend_sem and tend_dia) else "🔴 FORA TEND.")
+
+            status = "🟢 GATILHO IMEDIATO" if (k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia) else "🟡 ZONA DE COMPRA"
 
             registros.append({
                 "Classe": "Cripto",
                 "Ativo": simbolo.replace("USDT", ""),
                 "Preco": f"${preco:,.4f}",
-                "Tendencia_Semanal": f"✅ ({nome_ema_sem})" if tend_sem else "❌",
-                "Tendencia_Diaria": f"✅ ({nome_ema_dia})" if tend_dia else "❌",
-                "Stoch_K": k_atual,
-                "Stoch_D": d_atual,
+                "EMA_Semanal": nome_ema_sem,
+                "Stoch_Semanal_K": k_sem,
+                "EMA_Diaria": nome_ema_dia,
+                "Stoch_Diario_K": k_dia,
+                "Stoch_Diario_D": d_dia,
                 "Status": status
             })
         except Exception:
@@ -475,52 +488,77 @@ def atualizar_painel_consulta(hora_atual):
                 continue
 
             tend_dia, nome_ema_dia, _ = verificar_tendencia_hibrida(df_dia)
-            df_dia = calcular_stoch_rsi(df_dia)
+            if not tend_dia:
+                continue
 
             df_sem = obter_dados_yf(ticker, periodo="max", intervalo="1wk")
             tend_sem, nome_ema_sem, _ = verificar_tendencia_hibrida(df_sem)
+            if not tend_sem:
+                continue
 
-            k_atual = round(df_dia["stoch_k"].iloc[-1], 1)
-            d_atual = round(df_dia["stoch_d"].iloc[-1], 1)
+            df_sem = calcular_stoch_rsi(df_sem)
+            k_sem = round(df_sem["stoch_k"].iloc[-1], 1)
+
+            # Exclui ativos com StochRSI Semanal acima de 20
+            if k_sem > NIVEL_SOBREVENDA:
+                continue
+
+            df_dia = calcular_stoch_rsi(df_dia)
+            k_dia = round(df_dia["stoch_k"].iloc[-1], 1)
+            d_dia = round(df_dia["stoch_d"].iloc[-1], 1)
             preco = round(df_dia["Close"].iloc[-1], 2)
-            status = "🟢 COMPRA" if (tend_sem and tend_dia and k_atual < NIVEL_SOBREVENDA) else ("🟡 RADAR" if (tend_sem and tend_dia) else "🔴 FORA TEND.")
+
+            status = "🟢 GATILHO IMEDIATO" if (k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia) else "🟡 ZONA DE COMPRA"
 
             registros.append({
                 "Classe": categoria,
                 "Ativo": ticker.replace(".SA", ""),
                 "Preco": f"R$ {preco:,.2f}",
-                "Tendencia_Semanal": f"✅ ({nome_ema_sem})" if tend_sem else "❌",
-                "Tendencia_Diaria": f"✅ ({nome_ema_dia})" if tend_dia else "❌",
-                "Stoch_K": k_atual,
-                "Stoch_D": d_atual,
+                "EMA_Semanal": nome_ema_sem,
+                "Stoch_Semanal_K": k_sem,
+                "EMA_Diaria": nome_ema_dia,
+                "Stoch_Diario_K": k_dia,
+                "Stoch_Diario_D": d_dia,
                 "Status": status
             })
         except Exception:
             continue
 
-    if not registros:
-        return
-
-    df_painel = pd.DataFrame(registros)
-    # Ordena pelos ativos em tendência primeiro e depois pelo menor Stoch_K (mais perto da compra)
-    df_painel["Ordem_Status"] = df_painel["Status"].map({"🟢 COMPRA": 1, "🟡 RADAR": 2, "🔴 FORA TEND.": 3})
-    df_painel = df_painel.sort_values(by=["Ordem_Status", "Classe", "Stoch_K"]).drop(columns=["Ordem_Status"])
-
-    # Salva CSV para Excel/Planilhas
+    # Salva CSV consolidado (mesmo se vazio, mantém cabeçalho limpo)
+    colunas = ["Classe", "Ativo", "Preco", "EMA_Semanal", "Stoch_Semanal_K", "EMA_Diaria", "Stoch_Diario_K", "Stoch_Diario_D", "Status"]
+    df_painel = pd.DataFrame(registros, columns=colunas)
+    if not df_painel.empty:
+        df_painel = df_painel.sort_values(by=["Classe", "Stoch_Semanal_K", "Stoch_Diario_K"])
     df_painel.to_csv("painel_mercado.csv", index=False)
 
-    # Salva Tabela Markdown visual para abrir direto no GitHub
-    tabela_md = df_painel.to_markdown(index=False)
-    conteudo_md = (
-        f"# 📊 Painel de Monitoramento (Cripto & B3)\n"
-        f"**Última atualização:** {hora_atual} (Horário de Brasília)\n\n"
-        f"* **🟢 COMPRA:** Tendência Semanal + Diária de alta e StochRSI K < 20\n"
-        f"* **🟡 RADAR:** Tendência Semanal + Diária de alta (aguardando StochRSI cair abaixo de 20)\n"
-        f"* **🔴 FORA TEND.:** Preço abaixo da EMA Semanal ou Diária\n\n"
-        f"{tabela_md}\n"
-    )
+    # Monta o arquivo Markdown com 1 tabela separada por classe
+    secoes = [
+        ("🚀 Ações de Crescimento", "Crescimento"),
+        ("💰 Ações Pagadoras de Dividendos", "Dividendos"),
+        ("🏢 Fundos Imobiliários (FIIs)", "FII"),
+        ("📦 ETFs (Renda Fixa e Índices)", "ETF"),
+        ("🌎 BDRs (Empresas Globais)", "BDR"),
+        ("🪙 Criptomoedas (Top 35 Liquidez)", "Cripto"),
+    ]
+
+    blocos_md = [
+        f"# 🎯 Painel de Oportunidades de Compra (Cripto & B3)",
+        f"**Última atualização:** {hora_atual} (Horário de Brasília)\n",
+        f"**Critérios ativos:** Preço acima da EMA Semanal e Diária + **StochRSI Semanal (K) <= 20**.\n",
+        f"* **🟢 GATILHO IMEDIATO:** Semanal <= 20 e Diário cruzando para cima na sobrevenda (<= 20)\n",
+        f"* **🟡 ZONA DE COMPRA:** Semanal já descontado (<= 20), aguardando cruzamento no Diário\n"
+    ]
+
+    for titulo, chave_classe in secoes:
+        blocos_md.append(f"\n---\n## {titulo}\n")
+        df_classe = df_painel[df_painel["Classe"] == chave_classe].drop(columns=["Classe"])
+        if df_classe.empty:
+            blocos_md.append("_Nenhuma oportunidade com StochRSI Semanal <= 20 nesta classe no momento._\n")
+        else:
+            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
+
     with open("painel_mercado.md", "w", encoding="utf-8") as f:
-        f.write(conteudo_md)
+        f.write("\n".join(blocos_md))
 
     
 def main():

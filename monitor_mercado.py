@@ -527,12 +527,36 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
 
     secoes = [
-        ("🚀 Ações de Crescimento", "Crescimento"),
-        ("💰 Ações Pagadoras de Dividendos", "Dividendos"),
-        ("🏢 Fundos Imobiliários (FIIs)", "FII"),
-        ("📦 ETFs (Renda Fixa e Índices)", "ETF"),
-        ("🌎 BDRs (Empresas Globais)", "BDR"),
-        ("🪙 Criptomoedas (Top 15 Liquidez)", "Cripto"),
+        (
+            "🚀 Ações de Crescimento",
+            "Crescimento",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
+        ),
+        (
+            "💰 Ações Pagadoras de Dividendos",
+            "Dividendos",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
+        ),
+        (
+            "🏢 Fundos Imobiliários (FIIs)",
+            "FII",
+            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
+        ),
+        (
+            "📦 ETFs (Renda Fixa e Índices)",
+            "ETF",
+            "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
+        ),
+        (
+            "🌎 BDRs (Empresas Globais)",
+            "BDR",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
+        ),
+        (
+            "🪙 Criptomoedas (Top 15 Liquidez)",
+            "Cripto",
+            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
+        ),
     ]
 
     blocos_md = [
@@ -547,9 +571,10 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
 
     resumo_blocos = {}
 
-    for titulo, chave_classe in secoes:
-        blocos_md.append(f"\n---\n## {titulo}\n")
+    for titulo, chave_classe, nota_fiscal in secoes:
+        blocos_md.append(f"\n---\n## {titulo}\n{nota_fiscal}\n")
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+
         if df_classe.empty:
             blocos_md.append("_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._\n")
             resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."

@@ -66,20 +66,20 @@ def obter_universo_b3_dinamico():
         df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
         df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes["Dív.Brut/ Patrim."])
 
-        # Filtro Rígido de Qualidade Secular: Liquidez > R$ 15M, lucrativa, margem > 8% e dívida controlada
+        
+        # Filtro de Qualidade Secular: Liquidez > R$ 15M, lucrativa (P/L > 0) e dívida controlada (<= 2.0)
         base_acoes = df_acoes[
             (df_acoes["Liq_num"] >= 15_000_000) &
             (df_acoes["PL_num"] > 0) &
-            (df_acoes["Margem_num"] >= 8.0) &
-            (df_acoes["Div_PL_num"] <= 1.5)
+            (df_acoes["Div_PL_num"] <= 2.0)
         ]
 
-        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 7% e 15%, ROE >= 12%, P/VP <= 2.5)
+        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 6% e 16%, ROE >= 10%, P/VP <= 3.0)
         divs = (
             base_acoes[
-                (base_acoes["DY_num"].between(7.0, 15.0)) &
-                (base_acoes["ROE_num"] >= 12.0) &
-                (base_acoes["PVP_num"] <= 2.5)
+                (base_acoes["DY_num"].between(6.0, 16.0)) &
+                (base_acoes["ROE_num"] >= 10.0) &
+                (base_acoes["PVP_num"] <= 3.0)
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -88,12 +88,12 @@ def obter_universo_b3_dinamico():
         for papel in divs["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Dividendos", 15_000_000))
 
-        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 10%, ROE >= 15%, Margem >= 10%)
+        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 8%, ROE >= 12%, Margem >= 5%)
         cresc = (
             base_acoes[
-                (base_acoes["Cresc_num"] >= 10.0) &
-                (base_acoes["ROE_num"] >= 15.0) &
-                (base_acoes["Margem_num"] >= 10.0)
+                (base_acoes["Cresc_num"] >= 8.0) &
+                (base_acoes["ROE_num"] >= 12.0) &
+                (base_acoes["Margem_num"] >= 5.0)
             ]
             .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -101,8 +101,8 @@ def obter_universo_b3_dinamico():
         )
         for papel in cresc["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Crescimento", 15_000_000))
-    except Exception as e:
-        print(f"Erro ao buscar Ações no Fundamentus: {e}")
+            
+        print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
 
     # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
     fiis_conhecidos = set()

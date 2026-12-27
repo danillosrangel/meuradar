@@ -531,7 +531,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             print(f"Erro B3 {ticker}: {e}")
 
     return registros
-
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
     colunas = ["Classe", "Ativo", "Preco", "DY", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
@@ -567,70 +566,79 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
             "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1,5M/dia, DY entre 8,5% e 14,5%, P/VP entre 0,80 e 1,05 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 35.",
-"🧾 Impostos (PF): Rendimentos mensais isentos de IR (fundos elegíveis). Venda de cotas com lucro: 20% IR (sem isenção de R$ 20 mil)."
-),
-(
-"📦 ETFs (Renda Fixa e Índices)",
-"ETF",
-"🔍 Filtro Aplicado: Top 15 ETFs reais por Liquidez >= R$ 2M/dia (exclui Units, FIIs, Fiagros e FI-Infras) | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
-"🧾 Impostos (PF): Reinvestem dividendos na cota. Venda com lucro: 15% IR em ETFs de Ações (sem isenção de R$ 20 mil) | 15% a 25% na fonte em ETFs de Renda Fixa."
-),
-(
-"🌎 BDRs (Empresas Globais)",
-"BDR",
-"🔍 Filtro Aplicado: Top 15 BDRs por Liquidez >= R$ 2M/dia | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
-"🧾 Impostos (PF): Venda com lucro: 15% IR (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
-),
-(
-"🪙 Criptomoedas (Top 15 Liquidez)",
-"Cripto",
-"🔍 Filtro Aplicado: Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40.",
-"🧾 Impostos (PF): Corretora Nacional: 15% IR sobre lucro (isento se vendas no mês <= R$ 35 mil) | Corretora Exterior: 15% IR anual (sem isenção mensal)."
-),
-]
-blocos_md = [
-f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
-f"Última atualização: {hoje_str} {hora_atual} (Horário de Brasília)\n",
-f"* 💎 APORTE OURO (Divergência): Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
-f"* 🟢 APORTE FORTE (Desconto): StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
-f"* 🟡 ACUMULAÇÃO / DCA: Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
-f"* 🔴 AGUARDAR (Esticado): RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
-]
-resumo_blocos = {}
-for titulo, chave_classe, desc_filtro, nota_fiscal in secoes:
-blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_fiscal}\n")
-df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
-# Mantém a coluna DY apenas na tabela de Dividendos (e FIIs se desejar, aqui exclusivo para Dividendos)
-if chave_classe != "Dividendos":
-df_classe = df_classe.drop(columns=["DY"], errors="ignore")
-if df_classe.empty:
-blocos_md.append("Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.\n")
-resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
-else:
-blocos_md.append(df_classe.to_markdown(index=False) + "\n")
-top5 = df_classe.head(5)
-resumo_blocos[chave_classe] = "\n".join(
-[
-f"• {row['Ativo']} ({row['Preco']}{f' | DY: {row["DY"]}' if chave_classe == 'Dividendos' else ''}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']}"
-for _, row in top5.iterrows()
-]
-)
-with open("painel_mercado.md", "w", encoding="utf-8") as f:
-f.write("\n".join(blocos_md))
-if enviar_resumo_domingo:
-msg = (
-f"📋 RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)\n"
-f"Filtros Isolados por Classe + DCA Longo Prazo:\n\n"
-f"🚀 AÇÕES DE CRESCIMENTO:\n{resumo_blocos['Crescimento']}\n\n"
-f"💰 PAGADORAS DE DIVIDENDOS:\n{resumo_blocos['Dividendos']}\n\n"
-f"🏢 FUNDOS IMOBILIÁRIOS (FIIs):\n{resumo_blocos['FII']}\n\n"
-f"📦 ETFs (RENDA FIXA / ÍNDICES):\n{resumo_blocos['ETF']}\n\n"
-f"🌎 BDRs (EMPRESAS GLOBAIS):\n{resumo_blocos['BDR']}\n\n"
-f"🪙 CRIPTOMOEDAS (TOP 15 LIQUIDEZ):\n{resumo_blocos['Cripto']}"
-)
-enviar_telegram(msg)
-historico["RESUMO_SEMANAL"] = hoje_str
-salvar_historico(historico)
+            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
+        ),
+        (
+            "📦 ETFs (Renda Fixa e Índices)",
+            "ETF",
+            "🔍 *Filtro Aplicado:* Top 15 ETFs reais por Liquidez >= R$ 2M/dia (exclui Units, FIIs, Fiagros e FI-Infras) | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
+            "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
+        ),
+        (
+            "🌎 BDRs (Empresas Globais)",
+            "BDR",
+            "🔍 *Filtro Aplicado:* Top 15 BDRs por Liquidez >= R$ 2M/dia | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
+        ),
+        (
+            "🪙 Criptomoedas (Top 15 Liquidez)",
+            "Cripto",
+            "🔍 *Filtro Aplicado:* Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40.",
+            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
+        ),
+    ]
+
+    blocos_md = [
+        f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
+        f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
+        f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
+        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
+        f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
+        f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
+    ]
+
+    resumo_blocos = {}
+
+    for titulo, chave_classe, desc_filtro, nota_fiscal in secoes:
+        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_fiscal}\n")
+        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+
+        # Mantém a coluna DY apenas na tabela de Dividendos
+        if chave_classe != "Dividendos":
+            df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+
+        if df_classe.empty:
+            blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
+            resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
+        else:
+            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
+            top5 = df_classe.head(5)
+            linhas_resumo = []
+            for _, row in top5.iterrows():
+                extra_dy = f" | DY: {row['DY']}" if chave_classe == "Dividendos" else ""
+                linhas_resumo.append(
+                    f"• *{row['Ativo']}* ({row['Preco']}{extra_dy}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']}"
+                )
+            resumo_blocos[chave_classe] = "\n".join(linhas_resumo)
+
+    with open("painel_mercado.md", "w", encoding="utf-8") as f:
+        f.write("\n".join(blocos_md))
+
+    if enviar_resumo_domingo:
+        msg = (
+            f"📋 *RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)*\n"
+            f"_Filtros Isolados por Classe + DCA Longo Prazo:_\n\n"
+            f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
+            f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
+            f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
+            f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{resumo_blocos['ETF']}\n\n"
+            f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
+            f"🪙 *CRIPTOMOEDAS (TOP 15 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
+        )
+        enviar_telegram(msg)
+        historico["RESUMO_SEMANAL"] = hoje_str
+        salvar_historico(historico)
+
 
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"

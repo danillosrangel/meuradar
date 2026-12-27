@@ -352,9 +352,6 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 
     return None
 
-regra = CONFIG_CLASSES[info["classe"]]
-
-
 def verificar_tendencia_hibrida(df, fator_ema=0.85):
     qtd = len(df)
     if qtd >= 205:
@@ -383,7 +380,7 @@ def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_se
     return None
 
 def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
-    regra = REGRAS_TECNICAS_CLASSE.get(info["classe"], {"fator_ema": 0.85, "rsi_min": 40.0})
+    regra = CONFIG_CLASSES[info["classe"]]
 
     tend_sem, nome_ma_sem, val_ma_sem = verificar_tendencia_hibrida(df_sem, fator_ema=regra["fator_ema"])
     if not tend_sem:

@@ -8,7 +8,7 @@ import pandas as pd
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
-from ta.trend import EMAIndicator
+from ta.trend import EMAIndicator, SMAIndicator
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -44,7 +44,8 @@ def obter_universo_b3_dinamico():
 
         # 1. AÇÕES DE LONGO PRAZO: Crescimento Sólido vs. Dividendos Sustentáveis
     try:
-        resp_acoes = requests.get("https://fundamentus.com.br", headers=headers, timeout=20)
+        url_acoes = "https://" + "https://fundamentus.com.br" + "/resultado.php"
+        resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
         df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
         
         df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
@@ -87,7 +88,8 @@ def obter_universo_b3_dinamico():
     # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE (P/VP sem ágio exagerado e liquidez alta)
     fiis_conhecidos = set()
     try:
-        resp_fiis = requests.get("https://fundamentus.com.br", headers=headers, timeout=20)
+        url_fiis = "https://" + "https://fundamentus.com.br" + "/fii_resultado.php"
+        resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
         df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
         
         df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
@@ -403,16 +405,16 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
     colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
-df_painel = pd.DataFrame(registros, columns=colunas)
+    df_painel = pd.DataFrame(registros, columns=colunas)
 
-if not df_painel.empty:
-    ordem_status = {
-        "🟢 APORTE FORTE (Desconto)": 1,
-        "🟡 ACUMULAÇÃO / DCA": 2,
-        "🔴 AGUARDAR (Esticado)": 3
-    }
-    df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
-    df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
+    if not df_painel.empty:
+        ordem_status = {
+            "🟢 APORTE FORTE (Desconto)": 1,
+            "🟡 ACUMULAÇÃO / DCA": 2,
+            "🔴 AGUARDAR (Esticado)": 3
+        }
+        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
+        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
@@ -424,20 +426,20 @@ if not df_painel.empty:
         ("🏢 Fundos Imobiliários (FIIs)", "FII"),
         ("📦 ETFs (Renda Fixa e Índices)", "ETF"),
         ("🌎 BDRs (Empresas Globais)", "BDR"),
-        ("🪙 Criptomoedas (Top 35 Liquidez)", "Cripto"),
+        ("🪙 Criptomoedas (Top 15 Liquidez)", "Cripto"),
     ]
 
     blocos_md = [
-        f"# 🎯 Painel de Monitoramento (4 Indicadores: Semanal + Diário)",
+        f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
-        f"**Chave Geral Ativa:** Preço > EMA Semanal/Diária + **RSI Padrão Semanal >= 50**.\n",
-        f"* **🔥 DUPLO FUNDO (Ouro):** StochRSI Semanal <= 20 e Diário <= 20 cruzando para cima\n",
-        f"* **🟢 PULLBACK RÁPIDO:** StochRSI Diário <= 20 cruzando para cima com RSI Padrão Diário >= 45\n",
-        f"* **🟢 GATILHO DIÁRIO:** StochRSI Diário <= 20 cruzando para cima (correção mais profunda no diário)\n",
-        f"* **🟡 NO RADAR:** StochRSI Semanal <= 20 ou Diário <= 30 (aguardando cruzamento de alta)\n"
+        f"**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (SMA 200 Semanal) + **RSI Semanal >= 40**.\n",
+        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na média secular (<= +5%)\n",
+        f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
+        f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]
 
     resumo_blocos = {}
+
     for titulo, chave_classe in secoes:
         blocos_md.append(f"\n---\n## {titulo}\n")
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])

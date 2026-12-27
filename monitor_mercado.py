@@ -87,19 +87,18 @@ def obter_universo_b3_dinamico():
 
         print(f"Total linhas lidas no Fundamentus Ações: {len(df_acoes)} | Com Liq >= 5M: {len(df_acoes[df_acoes['Liq_num'] >= 5_000_000])}")
 
-        # Filtro de Qualidade Secular: Liquidez > R$ 5M, lucrativa (P/L > 0) e dívida controlada (<= 2.5)
+        # Base de Liquidez e Lucratividade: Liquidez > R$ 5M e empresa lucrativa (P/L > 0)
         base_acoes = df_acoes[
             (df_acoes["Liq_num"] >= 5_000_000) &
-            (df_acoes["PL_num"] > 0) &
-            (df_acoes["Div_PL_num"] <= 2.5)
+            (df_acoes["PL_num"] > 0)
         ]
 
-        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 5% e 18%, ROE >= 10%, P/VP <= 3.5)
+        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 6% e 18%, ROE >= 10%, Dív/PL <= 3.5)
         divs = (
             base_acoes[
-                (base_acoes["DY_num"].between(5.0, 18.0)) &
+                (base_acoes["DY_num"].between(6.0, 18.0)) &
                 (base_acoes["ROE_num"] >= 10.0) &
-                (base_acoes["PVP_num"] <= 3.5)
+                (base_acoes["Div_PL_num"] <= 3.5)
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -108,12 +107,13 @@ def obter_universo_b3_dinamico():
         for papel in divs["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Dividendos", 5_000_000))
 
-        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 5%, ROE >= 12%, Margem >= 5%)
+        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 5%, ROE >= 12%, Margem >= 5%, Dív/PL <= 3.0)
         cresc = (
             base_acoes[
                 (base_acoes["Cresc_num"] >= 5.0) &
                 (base_acoes["ROE_num"] >= 12.0) &
-                (base_acoes["Margem_num"] >= 5.0)
+                (base_acoes["Margem_num"] >= 5.0) &
+                (base_acoes["Div_PL_num"] <= 3.0)
             ]
             .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -122,7 +122,6 @@ def obter_universo_b3_dinamico():
         for papel in cresc["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Crescimento", 5_000_000))
 
-            
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")

@@ -6,9 +6,16 @@
     "nivel_sobrevenda": 20.0,
     "rsi_desconto_profundo": 35.0
   },
-    "macro": {
+  "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-    "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
+    "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
+    "decisao_juros": {
+      "Crescimento": "✅ SIM (Acumular antes da queda da Selic) — Juros caindo aliviam dívidas e impulsionam empresas de crescimento.",
+      "Dividendos": "✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.",
+      "FII": "✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.",
+      "ETF": "✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.",
+      "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar."
+    }
   },
   "alocacao_pilares": {
     "Acoes": 25,

@@ -6,9 +6,15 @@
     "nivel_sobrevenda": 20.0,
     "rsi_desconto_profundo": 35.0
   },
-  "macro": {
+    "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-    "foco_alocacao": "Carteira 25/25/25/25: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
+    "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
+  },
+  "alocacao_pilares": {
+    "Acoes": 25,
+    "FII": 25,
+    "ETF": 25,
+    "Cripto": 25
   },
   "classes": {
     "Crescimento": {

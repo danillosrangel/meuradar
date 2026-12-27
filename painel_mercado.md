@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-27 20:45 (Horário de Brasília)
+**Última atualização:** 2026-12-27 20:51 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -109,6 +109,6 @@
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $791.6000 | +135.1% (EMA 200) | —             |      48   |         4.4 |      52.7 | 96.1 (D:95.1) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0033   | -1.6% (EMA 50)    | —             |      50.9 |        13.7 |      66.8 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.8 |        43   |      47.7 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $798.1000 | +137.0% (EMA 200) | —             |      48.2 |         4.7 |      53.3 | 97.1 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0033   | -1.6% (EMA 50)    | —             |      50.9 |        13.7 |      66.7 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49   |        43.4 |      48.1 | 38.3 (D:48.7) | 🟢 APORTE FORTE (Desconto) |

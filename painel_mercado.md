@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 11:42 (Horário de Brasília)
+**Última atualização:** 2026-12-27 11:49 (Horário de Brasília)
 
 **Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.
 
@@ -16,24 +16,24 @@
 ## 🚀 Ações de Crescimento
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
-| Ativo   | Preco     | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                      |
-|:--------|:----------|:-----------------|:--------------------|----------:|------------:|----------:|:--------------|:----------------------------|
-| TOTS3   | R$ 31.09  | -4.4% (EMA 200)  | Clássica (Exaustão) |      46   |         4.8 |      40.7 | 38.7 (D:36.1) | 💎 APORTE OURO (Divergência) |
-| PRIO3   | R$ 56.53  | +23.1% (EMA 200) | —                   |      44.6 |         3.3 |      42.2 | 72.6 (D:52.3) | 🟢 APORTE FORTE (Desconto)   |
-| IGTI11  | R$ 22.94  | +2.7% (EMA 200)  | —                   |      44.4 |        12.7 |      46.2 | 54.8 (D:37.7) | 🟢 APORTE FORTE (Desconto)   |
-| CYRE3   | R$ 20.33  | -5.8% (EMA 200)  | —                   |      44.7 |        15.7 |      48   | 78.7 (D:63.8) | 🟢 APORTE FORTE (Desconto)   |
-| DIRR3   | R$ 9.38   | -1.9% (EMA 200)  | —                   |      44.8 |        53.8 |      52.6 | 76.0 (D:78.4) | 🟢 APORTE FORTE (Desconto)   |
-| AURA33  | R$ 126.00 | +87.9% (EMA 200) | —                   |      48.8 |        22.9 |      44.9 | 5.9 (D:6.5)   | 🟡 ACUMULAÇÃO / DCA          |
-| RDOR3   | R$ 36.64  | +7.5% (EMA 200)  | —                   |      49.5 |        25.3 |      49.5 | 51.6 (D:41.5) | 🟡 ACUMULAÇÃO / DCA          |
-| AXIA3   | R$ 49.85  | +13.4% (EMA 200) | —                   |      46.1 |        28.5 |      55.3 | 89.4 (D:86.4) | 🟡 ACUMULAÇÃO / DCA          |
-| WEGE3   | R$ 47.09  | +13.0% (EMA 200) | —                   |      47   |        39.8 |      42.1 | 48.9 (D:46.6) | 🟡 ACUMULAÇÃO / DCA          |
+_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
 
 
 ---
 ## 💰 Ações Pagadoras de Dividendos
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes.
 
-_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
+| Ativo   | Preco    | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia      | Status                      |
+|:--------|:---------|:-----------------|:--------------------|----------:|------------:|----------:|:---------------|:----------------------------|
+| ABCB4   | R$ 23.61 | +20.4% (EMA 200) | Clássica (Exaustão) |      47.8 |        12.5 |      50   | 62.0 (D:39.0)  | 💎 APORTE OURO (Divergência) |
+| BBDC3   | R$ 13.07 | +2.3% (EMA 200)  | Clássica (Exaustão) |      43.3 |        13.9 |      47.7 | 95.3 (D:81.9)  | 💎 APORTE OURO (Divergência) |
+| BBDC4   | R$ 14.22 | -2.6% (EMA 200)  | Clássica (Exaustão) |      42.5 |        16.2 |      46.2 | 93.3 (D:82.4)  | 💎 APORTE OURO (Divergência) |
+| CXSE3   | R$ 18.82 | +34.5% (EMA 200) | —                   |      45.5 |         3.8 |      42.1 | 94.1 (D:83.7)  | 🟢 APORTE FORTE (Desconto)   |
+| BRSR6   | R$ 12.09 | +5.2% (EMA 200)  | —                   |      43.1 |         4   |      48.7 | 87.3 (D:68.0)  | 🟢 APORTE FORTE (Desconto)   |
+| BMGB4   | R$ 4.93  | +30.9% (EMA 200) | —                   |      45.5 |         7.1 |      49.3 | 100.0 (D:95.6) | 🟢 APORTE FORTE (Desconto)   |
+| BBSE3   | R$ 36.26 | +21.9% (EMA 200) | —                   |      45.5 |         7.9 |      48.2 | 96.7 (D:93.2)  | 🟢 APORTE FORTE (Desconto)   |
+| PINE4   | R$ 11.50 | +53.8% (EMA 200) | —                   |      48.8 |        18.2 |      57   | 100.0 (D:93.5) | 🟢 APORTE FORTE (Desconto)   |
+| SANB11  | R$ 27.00 | +3.9% (EMA 200)  | —                   |      47.6 |        53.1 |      50.3 | 81.1 (D:52.4)  | 🟢 APORTE FORTE (Desconto)   |
 
 
 ---
@@ -82,6 +82,6 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $811.7000 | +140.9% (EMA 200) | —             |      48.6 |         5.1 |      54.4 | 99.0 (D:96.0) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0617   | -8.3% (EMA 50)    | —             |      54.6 |        25.2 |      62.5 | 73.8 (D:81.8) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.6 |        42.5 |      47.1 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $811.8000 | +141.0% (EMA 200) | —             |      48.7 |         5.1 |      54.4 | 99.0 (D:96.0) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0610   | -9.3% (EMA 50)    | —             |      54.4 |        25   |      62   | 72.9 (D:81.5) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.8 |        43   |      47.7 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

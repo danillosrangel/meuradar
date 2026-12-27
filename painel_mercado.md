@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 16:33 (Horário de Brasília)
+**Última atualização:** 2026-12-27 16:45 (Horário de Brasília)
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -116,7 +116,7 @@
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $828.8000 | +145.9% (EMA 200) | —             |      49.2 |         5.6 |      55.7 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0034   | -0.2% (EMA 50)    | —             |      51.3 |        14.1 |      67.7 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0617   | -8.2% (EMA 50)    | —             |      54.6 |        25.2 |      62.5 | 73.9 (D:81.9) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $826.3000 | +145.2% (EMA 200) | —             |      49.1 |         5.6 |      55.5 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0034   | -1.1% (EMA 50)    | —             |      51   |        13.8 |      67.1 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0615   | -8.6% (EMA 50)    | —             |      54.5 |        25.1 |      62.3 | 73.5 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
 | USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49.1 |        43.5 |      48.3 | 38.9 (D:48.9) | 🟢 APORTE FORTE (Desconto) |

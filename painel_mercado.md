@@ -1,5 +1,5 @@
 # 🎯 Painel de Oportunidades de Compra (Cripto & B3)
-**Última atualização:** 2026-12-26 21:45 (Horário de Brasília)
+**Última atualização:** 2026-12-26 21:57 (Horário de Brasília)
 
 **Critérios ativos:** Preço acima da EMA Semanal e Diária + **StochRSI Semanal (K) <= 20**.
 

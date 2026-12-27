@@ -85,32 +85,33 @@ def obter_universo_b3_dinamico():
         df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
 
 
-        
-        # Filtro de Qualidade Secular: Liquidez > R$ 15M, lucrativa (P/L > 0) e dívida controlada (<= 2.0)
+        print(f"Total linhas lidas no Fundamentus Ações: {len(df_acoes)} | Com Liq >= 5M: {len(df_acoes[df_acoes['Liq_num'] >= 5_000_000])}")
+
+        # Filtro de Qualidade Secular: Liquidez > R$ 5M, lucrativa (P/L > 0) e dívida controlada (<= 2.5)
         base_acoes = df_acoes[
-            (df_acoes["Liq_num"] >= 15_000_000) &
+            (df_acoes["Liq_num"] >= 5_000_000) &
             (df_acoes["PL_num"] > 0) &
-            (df_acoes["Div_PL_num"] <= 2.0)
+            (df_acoes["Div_PL_num"] <= 2.5)
         ]
 
-        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 6% e 16%, ROE >= 10%, P/VP <= 3.0)
+        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 5% e 18%, ROE >= 10%, P/VP <= 3.5)
         divs = (
             base_acoes[
-                (base_acoes["DY_num"].between(6.0, 16.0)) &
+                (base_acoes["DY_num"].between(5.0, 18.0)) &
                 (base_acoes["ROE_num"] >= 10.0) &
-                (base_acoes["PVP_num"] <= 3.0)
+                (base_acoes["PVP_num"] <= 3.5)
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
             .head(15)
         )
         for papel in divs["Papel"]:
-            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 15_000_000))
+            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 5_000_000))
 
-        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 8%, ROE >= 12%, Margem >= 5%)
+        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 5%, ROE >= 12%, Margem >= 5%)
         cresc = (
             base_acoes[
-                (base_acoes["Cresc_num"] >= 8.0) &
+                (base_acoes["Cresc_num"] >= 5.0) &
                 (base_acoes["ROE_num"] >= 12.0) &
                 (base_acoes["Margem_num"] >= 5.0)
             ]
@@ -119,7 +120,8 @@ def obter_universo_b3_dinamico():
             .head(15)
         )
         for papel in cresc["Papel"]:
-            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 15_000_000))
+            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 5_000_000))
+
             
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:

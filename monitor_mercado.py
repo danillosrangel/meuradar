@@ -64,7 +64,9 @@ def obter_universo_b3_dinamico():
         df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
         df_acoes["PVP_num"] = limpar_numero_br(df_acoes["P/VP"])
         df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
-        df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes["Dív.Brut/ Patrim."])
+        col_divida = [c for c in df_acoes.columns if "Patrim" in str(c)][0]
+        df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
+
 
         
         # Filtro de Qualidade Secular: Liquidez > R$ 15M, lucrativa (P/L > 0) e dívida controlada (<= 2.0)

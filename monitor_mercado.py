@@ -405,7 +405,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     if not df_painel.empty:
         df_painel = df_painel.sort_values(by=["Classe", "Stoch_Semanal_K", "Stoch_Diario_K"])
     df_painel.to_csv("painel_mercado.csv", index=False)
-    sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
+    sincronizar_mensagem_fixada(df_painel, historico, hoje_str, hora_atual)
 
     secoes = [
         ("🚀 Ações de Crescimento", "Crescimento"),
@@ -542,6 +542,7 @@ def main():
     hoje_str = agora_br.strftime("%Y-%m-%d")
     hora_atual = agora_br.strftime("%H:%M")
 
+    historico = carregar_historico()
 
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")

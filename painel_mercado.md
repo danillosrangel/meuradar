@@ -1,7 +1,7 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-27 17:31 (Horário de Brasília)
+**Última atualização:** 2026-12-27 20:45 (Horário de Brasília)
 
-> 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.
+> 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -18,7 +18,7 @@
 ## 🚀 Ações de Crescimento (Pilar Ações — 25%)
 🔍 *Filtro Aplicado:* Top 15 por ROE | Liquidez >= R$ 5M/dia, P/L <= 25, Cresc. Receita 5a >= 3%, ROE >= 12%, Margem Líq. >= 3% | Técnico: >= 90% EMA 200 e RSI >= 42.
 
-🧭 *Comprar no ciclo de juros atual?* ✅ SIM (Acumular antes da queda da Selic) — Juros caindo aliviam dívidas e impulsionam empresas de crescimento.
+🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
@@ -40,7 +40,7 @@
 ## 💰 Ações Pagadoras de Dividendos (Pilar Ações — 25%)
 🔍 *Filtro Aplicado:* Top 15 por DY | Liquidez >= R$ 5M/dia, P/L <= 18, P/VP <= 2.5, DY 6%–18%, ROE >= 10%, Dív/PL <= 3.5 | Técnico: >= 85% EMA 200 e RSI >= 38.
 
-🧭 *Comprar no ciclo de juros atual?* ✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.
+🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
@@ -59,7 +59,7 @@
 ## 🏢 Fundos Imobiliários (Pilar FIIs — 25%)
 🔍 *Filtro Aplicado:* Top 15 FIIs por Liquidez >= R$ 1M/dia | Técnico: >= 75% EMA 200 e RSI >= 30.
 
-🧭 *Comprar no ciclo de juros atual?* ✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.
+🧭 *Comprar no ciclo de juros atual?* 🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.
 
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
@@ -84,7 +84,7 @@
 ## 📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — 25%)
 🔍 *Filtro Aplicado:* Top 15 ETFs por Liquidez >= R$ 2M/dia | Técnico: >= 90% EMA 200 e RSI >= 40.
 
-🧭 *Comprar no ciclo de juros atual?* ✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.
+🧭 *Comprar no ciclo de juros atual?* 🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.
 
@@ -103,13 +103,12 @@
 ## 🪙 Criptomoedas Top Liquidez (Pilar Cripto — 25%)
 🔍 *Filtro Aplicado:* Top 15 pares USDT por Volume 24h na Binance | Técnico: >= 88% EMA 200 e RSI >= 40.
 
-🧭 *Comprar no ciclo de juros atual?* ⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar.
+🧭 *Comprar no ciclo de juros atual?* ⚖️ PILAR DE PROTEÇÃO (Manter DCA Regular) — Depende dos juros nos EUA (Fed); equilibra o risco Brasil e protege o patrimônio em dólar.
 
 🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $817.2000 | +142.5% (EMA 200) | —             |      48.8 |         5.3 |      54.8 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0034   | -0.9% (EMA 50)    | —             |      51.1 |        13.9 |      67.2 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0612   | -9.1% (EMA 50)    | —             |      54.5 |        25.1 |      62.1 | 73.2 (D:81.6) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49.3 |        43.7 |      48.6 | 40.1 (D:49.3) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $791.6000 | +135.1% (EMA 200) | —             |      48   |         4.4 |      52.7 | 96.1 (D:95.1) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0033   | -1.6% (EMA 50)    | —             |      50.9 |        13.7 |      66.8 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.8 |        43   |      47.7 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

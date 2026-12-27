@@ -21,21 +21,21 @@ ARQUIVO_HISTORICO = "alertas_enviados.json"
 
 CONFIG_PADRAO = {
     "geral": {"rsi_periodo": 14, "k_suavizacao": 3, "d_suavizacao": 3, "nivel_sobrevenda": 20.0, "rsi_desconto_profundo": 35.0},
+    "macro": {
+        "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
+        "foco_alocacao": "Carteira 25/25/25/25: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
+    },
     "classes": {
         "Crescimento": {"top_n": 15, "liq_min": 5000000, "cresc_min": 3.0, "roe_min": 12.0, "margem_min": 3.0, "pl_max": 25.0, "fator_ema": 0.90, "rsi_min": 42.0},
         "Dividendos":  {"top_n": 15, "liq_min": 5000000, "dy_min": 6.0, "dy_max": 18.0, "roe_min": 10.0, "div_pl_max": 3.5, "pl_max": 18.0, "pvp_max": 2.5, "fator_ema": 0.85, "rsi_min": 38.0},
         "FII":         {"top_n": 15, "liq_min": 1000000, "fator_ema": 0.75, "rsi_min": 30.0},
         "ETF":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
-        "BDR":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 42.0},
         "Cripto":      {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
     }
 }
 
-
-
-BINANCE_API_BASE_URL = "https://api.binance.com"
-BINANCE_DATA_API_BASE_URL = "https://data-api.binance.vision"
-
+BINANCE_API_BASE_URL = "https://binance.com"
+BINANCE_DATA_API_BASE_URL = "https://binance.vision"
 
 def carregar_config():
     if os.path.exists(ARQUIVO_CONFIG):
@@ -43,23 +43,22 @@ def carregar_config():
             with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
                 dados = json.load(f)
                 geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
+                macro = {**CONFIG_PADRAO["macro"], **dados.get("macro", {})}
                 classes = {
                     k: {**CONFIG_PADRAO["classes"][k], **dados.get("classes", {}).get(k, {})}
                     for k in CONFIG_PADRAO["classes"]
                 }
-                return geral, classes
+                return geral, macro, classes
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
-    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["classes"]
+    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["macro"], CONFIG_PADRAO["classes"]
 
-CFG_GERAL, CONFIG_CLASSES = carregar_config()
+CFG_GERAL, CFG_MACRO, CONFIG_CLASSES = carregar_config()
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
 NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
 RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
-
-
 
 def limpar_numero_br(serie):
     def converter(val):
@@ -152,11 +151,9 @@ def obter_universo_b3_dinamico():
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
-
-    # --- FILTROS ISOLADOS 3, 4 & 5: FIIs, ETFs E BDRs (100% DINÂMICO VIA BRAPI) ---
+    # --- FILTROS ISOLADOS 3 & 4: FIIs E ETFs (100% DINÂMICO VIA BRAPI) ---
     cfg_fii = CONFIG_CLASSES["FII"]
     cfg_etf = CONFIG_CLASSES["ETF"]
-    cfg_bdr = CONFIG_CLASSES["BDR"]
 
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
@@ -164,7 +161,6 @@ def obter_universo_b3_dinamico():
 
         candidatos_fii = []
         candidatos_etf = []
-        candidatos_bdr = []
 
         for item in resp_brapi.get("stocks", []):
             ticker = str(item.get("stock", "")).strip()
@@ -174,11 +170,7 @@ def obter_universo_b3_dinamico():
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            if tipo == "bdr":
-                if vol_fin >= cfg_bdr["liq_min"]:
-                    candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
-
-            elif tipo == "fund" and ticker not in acoes_conhecidas:
+            if tipo == "fund" and ticker not in acoes_conhecidas:
                 if "FII" in nome:
                     if vol_fin >= cfg_fii["liq_min"]:
                         candidatos_fii.append((vol_fin, f"{ticker}.SA"))
@@ -189,20 +181,16 @@ def obter_universo_b3_dinamico():
         candidatos_fii.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
             ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—", "—"))
+
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[:cfg_etf["top_n"]]:
             ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—"))
 
-        candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_bdr[:cfg_bdr["top_n"]]:
-            ativos_categorizados.append((ticker_sa, "BDR", cfg_bdr["liq_min"], "—", "—"))
-
-        print(f"Brapi -> FIIs: {min(len(candidatos_fii), cfg_fii['top_n'])} | ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])} | BDRs: {min(len(candidatos_bdr), cfg_bdr['top_n'])}")
+        print(f"Brapi -> FIIs: {min(len(candidatos_fii), cfg_fii['top_n'])} | ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
     except Exception as e:
-        print(f"Erro ao buscar FIIs/ETFs/BDRs na brapi: {e}")
+        print(f"Erro ao buscar FIIs/ETFs na brapi: {e}")
 
     return ativos_categorizados
-
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):
         with open(ARQUIVO_HISTORICO, "r") as f:
@@ -588,49 +576,42 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     c_dv = CONFIG_CLASSES["Dividendos"]
     c_fi = CONFIG_CLASSES["FII"]
     c_et = CONFIG_CLASSES["ETF"]
-    c_bd = CONFIG_CLASSES["BDR"]
     c_cp = CONFIG_CLASSES["Cripto"]
+
     secoes = [
         (
-            "🚀 Ações de Crescimento",
+            "🚀 Ações de Crescimento (Pilar Ações — 25%)",
             "Crescimento",
             f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L entre 0,1 e {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g} (ou Desconto Profundo).",
-            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo** (encarece dívida) | **Selic Cai = Muito Positivo** (forte expansão de múltiplos e alívio financeiro).",
+            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo** (encarece dívida) | **Selic Cai = Muito Positivo** (expansão de múltiplos e alívio financeiro).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
-            "💰 Ações Pagadoras de Dividendos",
+            "💰 Ações Pagadoras de Dividendos (Pilar Ações — 25%)",
             "Dividendos",
             f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g} (ou Desconto Profundo).",
             "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Misto** (favorece Bancos/Seguradoras; pressiona Elétricas) | **Selic Cai = Positivo** (fluxo migra da Renda Fixa para dividendos).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
         ),
         (
-            "🏢 Fundos Imobiliários (FIIs)",
+            "🏢 Fundos Imobiliários (Pilar FIIs — 25%)",
             "FII",
             f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g} (ou Desconto Profundo).",
             "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo p/ Tijolo** (Papel CDI segura) | **Selic Cai = Muito Positivo** (forte valorização das cotas de Tijolo).",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
-            "📦 ETFs (Renda Fixa e Índices)",
+            "📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — 25%)",
             "ETF",
             f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g} (ou Desconto Profundo).",
             "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Trava taxas altas** (prefixados caem na marcação) | **Selic Cai = Muito Positivo** (valorização na marcação a mercado de IRFM11/IMAB11).",
             "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (
-            "🌎 BDRs (Empresas Globais)",
-            "BDR",
-            f"🔍 *Filtro Aplicado:* Top {c_bd['top_n']} BDRs por Liquidez >= R$ {c_bd['liq_min']/1_000_000:g}M/dia | Técnico Semanal: Preço >= {int(c_bd['fator_ema']*100)}% da EMA 200 e RSI >= {c_bd['rsi_min']:g} (ou Desconto Profundo).",
-            "🌎 *Ciclo de Juros (Brasil & EUA):* **Selic Sobe por risco fiscal = Positivo via Dólar** | **Queda de Juros nos EUA (Fed) = Muito Positivo** para empresas globais.",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
-        ),
-        (
-            "🪙 Criptomoedas (Top Liquidez)",
+            "🪙 Criptomoedas Top Liquidez (Pilar Cripto — 25%)",
             "Cripto",
             f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g} (ou Desconto Profundo).",
-            "🌎 *Ciclo de Juros & Liquidez Global:* **Alta de Juros EUA = Negativo** | **Corte de Juros EUA / Expansão de Liquidez = Muito Positivo** (atua também como proteção cambial em BRL).",
+            "🌎 *Ciclo de Juros & Liquidez Global:* **Alta de Juros EUA = Negativo** | **Corte de Juros EUA / Expansão de Liquidez = Muito Positivo** (protege também contra alta do dólar).",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
         ),
     ]
@@ -650,7 +631,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
 
     for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
         blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
-
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
         if chave_classe != "Dividendos":
@@ -677,19 +657,17 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
 
     if enviar_resumo_domingo:
         msg = (
-            f"📋 *RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)*\n"
-            f"_Filtros Isolados por Classe + DCA Longo Prazo:_\n\n"
+            f"📋 *RADAR SEMANAL - CARTEIRA 25/25/25/25 (SEM + DIA)*\n"
+            f"🧭 _{CFG_MACRO['cenario_juros']}_\n\n"
             f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
             f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
             f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
             f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{resumo_blocos['ETF']}\n\n"
-            f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
             f"🪙 *CRIPTOMOEDAS (TOP 15 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
         )
         enviar_telegram(msg)
         historico["RESUMO_SEMANAL"] = hoje_str
         salvar_historico(historico)
-
 
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"

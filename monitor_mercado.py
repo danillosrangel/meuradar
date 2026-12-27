@@ -771,7 +771,40 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
         )
         print("Nova mensagem criada e fixada automaticamente no Telegram!")
 
+def verificar_comando_start(historico):
+    url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
+    ultimo_id = historico.get("LAST_UPDATE_ID", 0)
+    params = {"offset": ultimo_id + 1, "timeout": 5}
 
+    try:
+        resp = requests.get(url, params=params, timeout=10).json()
+        if not resp.get("ok"):
+            return False
+
+        pediu_start = False
+        maior_id = ultimo_id
+
+        for item in resp.get("result", []):
+            update_id = item.get("update_id", 0)
+            if update_id > maior_id:
+                maior_id = update_id
+
+            msg = item.get("message", {})
+            chat_remetente = str(msg.get("chat", {}).get("id", ""))
+            texto = msg.get("text", "").strip().lower()
+
+            if chat_remetente == str(CHAT_ID) and (texto.startswith("/start") or texto.startswith("/mercado")):
+                pediu_start = True
+
+        if maior_id > ultimo_id:
+            historico["LAST_UPDATE_ID"] = maior_id
+            salvar_historico(historico)
+
+        return pediu_start
+    except Exception as e:
+        print(f"Erro ao ler comandos do Telegram: {e}")
+        return False
+        
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -782,9 +815,16 @@ def main():
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
     
-    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH"}
+    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH", "LAST_UPDATE_ID"}
     historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
+
+    # Se você enviou /start (por exemplo, após apagar o chat), força o reenvio e fixação do painel
+    if verificar_comando_start(historico):
+        historico.pop("PAINEL_MSG_ID", None)
+        historico.pop("PAINEL_HASH", None)
+        salvar_historico(historico)
+        print("Comando /start detectado: recriando mensagem fixada com o link do painel...")
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
     enviar_resumo_domingo = (agora_br.weekday() == 6) and (agora_br.hour == 20) and (historico.get("RESUMO_SEMANAL") != hoje_str)

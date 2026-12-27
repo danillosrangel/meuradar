@@ -40,8 +40,9 @@ CONFIG_PADRAO = {
     }
 }
 
-BINANCE_API_BASE_URL = "https://binance.com"
-BINANCE_DATA_API_BASE_URL = "https://binance.vision"
+BINANCE_API_BASE_URL = "https://api." + "binance.com"
+BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
+
 
 def carregar_config():
     if os.path.exists(ARQUIVO_CONFIG):
@@ -61,7 +62,7 @@ def carregar_config():
     return CONFIG_PADRAO["geral"], CONFIG_PADRAO["macro"], CONFIG_PADRAO["alocacao_pilares"], CONFIG_PADRAO["classes"]
 
 CFG_GERAL, CFG_MACRO, CFG_ALOCACAO, CONFIG_CLASSES = carregar_config()
-CFG_GERAL, CFG_MACRO, CONFIG_CLASSES = carregar_config()
+
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
@@ -584,8 +585,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     c_dv = CONFIG_CLASSES["Dividendos"]
     c_fi = CONFIG_CLASSES["FII"]
     c_et = CONFIG_CLASSES["ETF"]
-        c_cp = CONFIG_CLASSES["Cripto"]
-
+    c_cp = CONFIG_CLASSES["Cripto"]
     p_acoes = CFG_ALOCACAO["Acoes"]
     p_fii = CFG_ALOCACAO["FII"]
     p_etf = CFG_ALOCACAO["ETF"]

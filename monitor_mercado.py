@@ -68,7 +68,6 @@ def obter_universo_b3_dinamico():
     # 1. AÇÕES DE LONGO PRAZO: Top 15 Maiores Pagadoras de Dividendos e Top 15 Crescimento
     try:
         url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
-        resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
         df_acoes = ler_tabela_fundamentus(url_acoes, headers)
 
         df_acoes["Papel"] = df_acoes["Papel"].astype(str).str.strip()
@@ -132,7 +131,6 @@ def obter_universo_b3_dinamico():
     fiis_conhecidos = set()
     try:
         url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
-        resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
         df_fiis = ler_tabela_fundamentus(url_fiis, headers)
 
         df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
@@ -626,7 +624,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     if enviar_resumo_domingo:
         msg = (
             f"📋 *RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)*\n"
-            f"_Chave Geral: Tendência de Alta + RSI Padrão Semanal >= 50:_\n\n"
+            f"_Chave Geral: Tendência de Alta + RSI Semanal >= 40:_\n\n"
             f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
             f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
             f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"

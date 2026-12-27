@@ -29,14 +29,19 @@ BINANCE_DATA_API_BASE_URL = "https://data-api.binance.vision"
 
 
 def limpar_numero_br(serie):
-    return (
-        serie.astype(str)
-        .str.replace("%", "", regex=False)
-        .str.replace(".", "", regex=False)
-        .str.replace(",", ".", regex=False)
-        .apply(pd.to_numeric, errors="coerce")
-        .fillna(0.0)
-    )
+    def converter(val):
+        if pd.isna(val):
+            return 0.0
+        if isinstance(val, (int, float)):
+            return float(val)
+        s = str(val).replace("%", "").strip()
+        if "," in s:
+            s = s.replace(".", "").replace(",", ".")
+        try:
+            return float(s)
+        except ValueError:
+            return 0.0
+    return serie.apply(converter)
 
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
@@ -349,8 +354,8 @@ def verificar_tendencia_hibrida(df):
     fechamento = float(df["Close"].iloc[-1])
     valor_ma = float(df["ma_filtro"].iloc[-1])
     
-    # No DCA, aceita ativos até 5% abaixo da EMA semanal (zona de suporte de longo prazo)
-    return (fechamento >= valor_ma * 0.95), f"EMA {periodo}", valor_ma
+    # No DCA, aceita ativos até 15% abaixo da EMA semanal (zona de suporte de longo prazo)
+    return (fechamento >= valor_ma * 0.85), f"EMA {periodo}", valor_ma
 
 def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_sem):
     # 1. Esticado demais no semanal: não aportar este mês
@@ -464,8 +469,8 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
-            df_antigo = pd.read_csv("painel_mercado.csv")
-            if {"Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
+            df_b3 = df_antigo[df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])]
+            if not df_b3.empty:
                 print("B3 fechada: reaproveitando dados da B3 do último pregão.")
                 return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
         except Exception:

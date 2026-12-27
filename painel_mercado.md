@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 12:06 (Horário de Brasília)
+**Última atualização:** 2026-12-27 12:18 (Horário de Brasília)
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -52,7 +52,7 @@
 
 ---
 ## 🏢 Fundos Imobiliários (FIIs)
-🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1,5M/dia, DY entre 8,5% e 14,5%, P/VP entre 0,80 e 1,05 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 35.
+🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1M/dia, DY entre 8,0% e 16,5%, P/VP entre 0,65 e 1,05 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.
 
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
@@ -104,6 +104,6 @@ _Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $808.0000 | +139.9% (EMA 200) | —             |      48.5 |         5   |      54.1 | 98.5 (D:95.9) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0607   | -9.7% (EMA 50)    | —             |      54.3 |        24.9 |      61.6 | 72.2 (D:81.3) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.9 |        43.1 |      47.8 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $810.5000 | +140.6% (EMA 200) | —             |      48.6 |         5.1 |      54.3 | 98.8 (D:96.0) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0608   | -9.6% (EMA 50)    | —             |      54.4 |        25   |      61.7 | 72.5 (D:81.4) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49   |        43.3 |      48   | 37.6 (D:48.5) | 🟢 APORTE FORTE (Desconto) |

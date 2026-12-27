@@ -17,10 +17,8 @@ RSI_PERIODO = 14
 K_SUAVIZACAO = 3
 D_SUAVIZACAO = 3
 NIVEL_SOBREVENDA = 20.0
-RSI_MINIMO_ALTA = 50.0
-
-
-TOP_N_CRIPTOS = 35
+RSI_MINIMO_LONGO_PRAZO = 40.0   # Aceita lateralização saudável (40 a 60) sem exigir euforia
+TOP_N_CRIPTOS = 15              # Foca apenas nas 15 líderes globais de maior liquidez
 VOL_MIN_ACOES_BRL = 15_000_000
 VOL_MIN_FIIS_ETFS_BRL = 2_000_000
 
@@ -44,9 +42,9 @@ def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
     ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo)
 
-    # 1. AÇÕES: Crescimento vs. Dividendos (via Fundamentus)
+        # 1. AÇÕES DE LONGO PRAZO: Crescimento Sólido vs. Dividendos Sustentáveis
     try:
-        resp_acoes = requests.get("https://www.fundamentus.com.br/resultado.php", headers=headers, timeout=20)
+        resp_acoes = requests.get("https://fundamentus.com.br", headers=headers, timeout=20)
         df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
         
         df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
@@ -54,26 +52,42 @@ def obter_universo_b3_dinamico():
         df_acoes["ROE_num"] = limpar_numero_br(df_acoes["ROE"])
         df_acoes["Cresc_num"] = limpar_numero_br(df_acoes["Cresc. Rec.5a"])
         df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
+        df_acoes["PVP_num"] = limpar_numero_br(df_acoes["P/VP"])
+        df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
+        df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes["Dív.Brut/ Patrim."])
 
-        # Filtro base de qualidade e liquidez (> R$ 10M e empresa lucrativa)
-        base_acoes = df_acoes[(df_acoes["Liq_num"] >= 10_000_000) & (df_acoes["PL_num"] > 0)]
+        # Filtro Rígido de Qualidade Secular: Liquidez > R$ 15M, lucrativa, margem > 8% e dívida controlada
+        base_acoes = df_acoes[
+            (df_acoes["Liq_num"] >= 15_000_000) &
+            (df_acoes["PL_num"] > 0) &
+            (df_acoes["Margem_num"] >= 8.0) &
+            (df_acoes["Div_PL_num"] <= 1.5)
+        ]
 
-        # Pagadoras de Dividendos (DY >= 6% e ROE >= 10%)
-        divs = base_acoes[(base_acoes["DY_num"] >= 6.0) & (base_acoes["ROE_num"] >= 10.0)]
+        # Pagadoras de Dividendos Sustentáveis (DY entre 6% e 14% evita armadilhas, ROE >= 12%, P/VP <= 2.5)
+        divs = base_acoes[
+            (base_acoes["DY_num"].between(6.0, 14.0)) &
+            (base_acoes["ROE_num"] >= 12.0) &
+            (base_acoes["PVP_num"] <= 2.5)
+        ]
         for papel in divs["Papel"].unique():
-            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 10_000_000))
+            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 15_000_000))
 
-        # Crescimento (Crescimento de Receita >= 10% e ROE >= 15%)
-        cresc = base_acoes[(base_acoes["Cresc_num"] >= 10.0) & (base_acoes["ROE_num"] >= 15.0)]
+        # Crescimento Consistente (Cresc. Receita 5a >= 10%, ROE >= 15%, Margem >= 10%)
+        cresc = base_acoes[
+            (base_acoes["Cresc_num"] >= 10.0) &
+            (base_acoes["ROE_num"] >= 15.0) &
+            (base_acoes["Margem_num"] >= 10.0)
+        ]
         for papel in cresc["Papel"].unique():
-            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 10_000_000))
+            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 15_000_000))
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
-    # 2. FUNDOS IMOBILIÁRIOS (via Fundamentus FIIs)
+    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE (P/VP sem ágio exagerado e liquidez alta)
     fiis_conhecidos = set()
     try:
-        resp_fiis = requests.get("https://www.fundamentus.com.br/fii_resultado.php", headers=headers, timeout=20)
+        resp_fiis = requests.get("https://fundamentus.com.br", headers=headers, timeout=20)
         df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
         
         df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
@@ -82,12 +96,12 @@ def obter_universo_b3_dinamico():
 
         fiis_conhecidos = set(df_fiis["Papel"].unique())
         fiis_filtrados = df_fiis[
-            (df_fiis["Liq_num"] >= 1_000_000) &
-            (df_fiis["DY_num"] >= 8.0) &
-            (df_fiis["PVP_num"].between(0.75, 1.10))
+            (df_fiis["Liq_num"] >= 1_500_000) &
+            (df_fiis["DY_num"].between(8.0, 14.5)) &
+            (df_fiis["PVP_num"].between(0.80, 1.05))
         ]
         for papel in fiis_filtrados["Papel"].unique():
-            ativos_categorizados.append((f"{papel}.SA", "FII", 1_000_000))
+            ativos_categorizados.append((f"{papel}.SA", "FII", 1_500_000))
     except Exception as e:
         print(f"Erro ao buscar FIIs no Fundamentus: {e}")
 
@@ -153,21 +167,6 @@ def calcular_indicadores(df):
     return df
 
 
-def verificar_tendencia_hibrida(df):
-    qtd = len(df)
-    if qtd >= 205:
-        periodo_ema = 200
-    elif qtd >= 55:
-        periodo_ema = 50
-    else:
-        return False, "Histórico Insuficiente", 0.0
-
-    ema = EMAIndicator(close=df["Close"], window=periodo_ema)
-    df["ema_filtro"] = ema.ema_indicator()
-    
-    fechamento = df["Close"].iloc[-1]
-    valor_ema = df["ema_filtro"].iloc[-1]
-    return (fechamento > valor_ema), f"EMA {periodo_ema}", valor_ema
 
 def obter_top_criptos_binance(top_n=35):
     urls = [
@@ -238,32 +237,47 @@ def obter_dados_yf(ticker, periodo, intervalo):
         df.columns = df.columns.get_level_values(0)
     return df.dropna()
 
-def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, d_dia):
-    if k_sem <= NIVEL_SOBREVENDA and k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia:
-        return "🔥 DUPLO FUNDO (Ouro)"
-    if k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia and rsi_dia >= 45.0:
-        return "🟢 PULLBACK RÁPIDO"
-    if k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia:
-        return "🟢 GATILHO DIÁRIO"
-    if k_sem <= NIVEL_SOBREVENDA or k_dia <= 30.0:
-        return "🟡 NO RADAR"
+def verificar_tendencia_hibrida(df):
+    qtd = len(df)
+    if qtd >= 205:
+        periodo = 200
+        ma = SMAIndicator(close=df["Close"], window=periodo).sma_indicator()
+        nome = "SMA 200"
+    elif qtd >= 55:
+        periodo = 50
+        ma = EMAIndicator(close=df["Close"], window=periodo).ema_indicator()
+        nome = "EMA 50"
+    else:
+        return False, "Histórico Insuficiente", 0.0
+
+    df["ma_filtro"] = ma
+    fechamento = float(df["Close"].iloc[-1])
+    valor_ma = float(df["ma_filtro"].iloc[-1])
+    # No DCA, aceita ativos até 5% abaixo da média secular (zona de suporte de longo prazo)
+    return (fechamento >= valor_ma * 0.95), nome, valor_ma
+
+def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem):
+    # 1. Esticado demais no semanal: não aportar este mês
+    if rsi_sem >= 70.0 and k_sem >= 80.0:
+        return "🔴 AGUARDAR (Esticado)"
+    # 2. Desconto profundo no ciclo semanal ou encostado na média de 200 semanas
+    if k_sem <= NIVEL_SOBREVENDA or dist_ma_sem <= 5.0:
+        return "🟢 APORTE FORTE (Desconto)"
+    # 3. Lateralização saudável (tempo a favor) ou pullback no diário
+    if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
+        return "🟡 ACUMULAÇÃO / DCA"
     return None
 
 def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
-    """Função única que valida Semanal + Diário, dispara alerta e retorna o registro para a tabela."""
-    tend_sem, nome_ema_sem, val_ema_sem = verificar_tendencia_hibrida(df_sem)
+    tend_sem, nome_ma_sem, val_ma_sem = verificar_tendencia_hibrida(df_sem)
     if not tend_sem:
-        return None
-
-    tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
-    if not tend_dia:
         return None
 
     df_sem = calcular_indicadores(df_sem)
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
     k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
 
-    if rsi_sem < RSI_MINIMO_ALTA:
+    if rsi_sem < RSI_MINIMO_LONGO_PRAZO:
         return None
 
     df_dia = calcular_indicadores(df_dia)
@@ -274,40 +288,35 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
     preco = float(dia_atual["Close"])
     preco_fmt = info["fmt_preco"](preco)
+    dist_ma_sem = round(((preco - val_ma_sem) / val_ma_sem) * 100, 1)
 
+    k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
+    status = classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia_r, dist_ma_sem)
+    if not status:
+        return None
+
+    # Dispara alerta imediato no Telegram apenas quando surgir janela de APORTE FORTE
     cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
-    em_sobrevenda = (k_ant < NIVEL_SOBREVENDA) or (k_atual < NIVEL_SOBREVENDA)
-
-    if permitir_alerta and cruzou_cima and em_sobrevenda and historico.get(info["chave_hist"]) != hoje_str:
-        cenario = "Duplo Fundo / Ouro (Sem + Dia <= 20)" if k_sem <= NIVEL_SOBREVENDA else "Pullback Rápido em Tendência Forte"
+    if permitir_alerta and status == "🟢 APORTE FORTE (Desconto)" and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
         msg = (
-            f"{info['emoji']} *OPORTUNIDADE {info['titulo']} ({hora_atual})*\n"
-            f"📌 *Cenário:* {cenario}\n"
+            f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
-            f"📊 *Gráfico Semanal (Macro):*\n"
-            f"• Preço > {nome_ema_sem} ({info['fmt_preco'](val_ema_sem)}) ✅\n"
-            f"• *RSI Padrão Semanal:* {rsi_sem} (>= 50 ✅)\n"
-            f"• *StochRSI Semanal:* {k_sem}\n\n"
-            f"🎯 *Gráfico Diário (Timing):*\n"
-            f"• Preço > {nome_ema_dia} ({info['fmt_preco'](val_ema_dia)}) ✅\n"
-            f"• *RSI Padrão Diário:* {rsi_dia}\n"
-            f"• *StochRSI Diário:* K ({k_atual:.1f}) cruzou acima de D ({d_atual:.1f})"
+            f"🏛️ *Longo Prazo (Semanal):*\n"
+            f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% ({info['fmt_preco'](val_ma_sem)})\n"
+            f"• *RSI Semanal:* {rsi_sem} | *StochRSI Semanal:* {k_sem}\n\n"
+            f"🎯 *Timing (Diário):*\n"
+            f"• *RSI Diário:* {rsi_dia} | *StochRSI Diário:* {k_dia_r} (D:{d_dia_r})"
         )
         enviar_telegram(msg)
         historico[info["chave_hist"]] = hoje_str
         salvar_historico(historico)
-        print(f"[{hora_atual}] Alerta enviado: {info['nome']} ({info['classe']})")
-
-    k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
-    status = classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia_r, d_dia_r)
-    if not status:
-        return None
 
     return {
         "Classe": info["classe"],
         "Ativo": info["nome"],
         "Preco": preco_fmt,
+        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}% ({nome_ma_sem})",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
@@ -315,6 +324,7 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "Stoch_Dia_Num": k_dia_r,
         "Status": status
     }
+
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
@@ -348,7 +358,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
-            if {"RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
+            if {"Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
                 print("B3 fechada: reaproveitando dados da B3 do último pregão.")
                 return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
         except Exception:
@@ -392,13 +402,17 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
-    colunas = ["Classe", "Ativo", "Preco", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
-    df_painel = pd.DataFrame(registros, columns=colunas)
+    colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
+df_painel = pd.DataFrame(registros, columns=colunas)
 
-    if not df_painel.empty:
-        ordem_status = {"🔥 DUPLO FUNDO (Ouro)": 1, "🟢 PULLBACK RÁPIDO": 2, "🟢 GATILHO DIÁRIO": 3, "🟡 NO RADAR": 4}
-        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(5)
-        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Dia_Num"]).drop(columns=["Ordem"])
+if not df_painel.empty:
+    ordem_status = {
+        "🟢 APORTE FORTE (Desconto)": 1,
+        "🟡 ACUMULAÇÃO / DCA": 2,
+        "🔴 AGUARDAR (Esticado)": 3
+    }
+    df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
+    df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
@@ -472,16 +486,15 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
         return
 
     total = len(df_export)
-    gatilhos = len(df_export[df_export["Status"].str.contains("DUPLO|PULLBACK|GATILHO", na=False)])
-    radar = total - gatilhos
-
-    # Link logo na primeira linha para aparecer direto na barra fixada do Telegram
+    aporte_forte = len(df_export[df_export["Status"].str.contains("APORTE FORTE", na=False)])
+    acumulacao = len(df_export[df_export["Status"].str.contains("ACUMULAÇÃO", na=False)])
+    
     texto_fixado = (
-        f"📊 [ABRIR TABELA COMPLETA EM TEMPO REAL]({link_painel})\n"
+        f"📊 [ABRIR TABELA COMPLETA DE APORTES DCA]({link_painel})\n"
         f"🕒 *Atualizado:* {hoje_str} às {hora_atual}\n\n"
-        f"🔥 *Gatilhos de Compra Ativos:* {gatilhos}\n"
-        f"🟡 *Ativos no Radar:* {radar}\n"
-        f"📋 *Total no Painel:* {total}"
+        f"🟢 *Aporte Forte (Desconto):* {aporte_forte}\n"
+        f"🟡 *Acumulação / Lateralizado:* {acumulacao}\n"
+        f"📋 *Total Aprovados nos Fundamentos:* {total}"
     )
 
     base_url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN

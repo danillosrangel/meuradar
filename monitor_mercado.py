@@ -116,47 +116,12 @@ def obter_universo_b3_dinamico():
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
-    # --- FILTRO ISOLADO 3: FUNDOS IMOBILIÁRIOS (FIIs) ---
-    fiis_conhecidos = set()
-    try:
-        url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
-        df_fiis = ler_tabela_fundamentus(url_fiis, headers)
-
-        df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
-        fiis_conhecidos = set(df_fiis["Papel"].unique())
-
-        df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
-        df_fiis["DY_num"] = limpar_numero_br(df_fiis["Dividend Yield"])
-        df_fiis["PVP_num"] = limpar_numero_br(df_fiis["P/VP"])
-
-        fiis_filtrados = (
-            df_fiis[
-                (df_fiis["Liq_num"] >= 1_000_000) &
-                (df_fiis["DY_num"].between(8.0, 16.5)) &
-                (df_fiis["PVP_num"].between(0.65, 1.05))
-            ]
-            .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
-            .drop_duplicates(subset=["Papel"])
-            .head(15)
-        )
-        for _, row in fiis_filtrados.iterrows():
-            ativos_categorizados.append((f"{row['Papel']}.SA", "FII", 1_000_000, f"{row['DY_num']:.1f}%"))
-    except Exception as e:
-        print(f"Erro ao buscar FIIs no Fundamentus: {e}")
-
-    # --- FILTROS ISOLADOS 4 & 5: ETFs REAIS E BDRs ---
-    etfs_principais = {
-        "BOVA11", "BOVV11", "BOVB11", "SMAL11", "IVVB11", "SPXI11", "NASD11",
-        "DIVO11", "NDIV11", "BBSD11", "IMAB11", "B5P211", "IRFM11", "IB5M11",
-        "FIXA11", "LFTB11", "LFTS11", "NTNS11", "DEBB11", "HASH11", "QBTC11",
-        "GOLD11", "MATB11", "FIND11", "ECOO11", "XFIX11"
-    }
-    termos_nao_etf = ("FIAGRO", "FI-INFRA", "INFRA", "AGRO", "FII", "IMOB")
-
+    # --- FILTROS ISOLADOS 3, 4 & 5: FIIs, ETFs E BDRs (100% DINÂMICO VIA BRAPI) ---
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
         resp_brapi = requests.get(url_brapi, timeout=20).json()
 
+        candidatos_fii = []
         candidatos_etf = []
         candidatos_bdr = []
 
@@ -168,25 +133,39 @@ def obter_universo_b3_dinamico():
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            if ticker.endswith("11") and ticker not in acoes_conhecidas and ticker not in fiis_conhecidos:
-                eh_etf_valido = ("ETF" in nome) or (ticker in etfs_principais)
-                eh_fundo_credito = any(t in nome for t in termos_nao_etf)
-                if eh_etf_valido and not eh_fundo_credito and vol_fin >= 2_000_000:
-                    candidatos_etf.append((vol_fin, f"{ticker}.SA"))
+            # 1. BDRs oficiais (classificados pela própria API pelo campo type == 'bdr')
+            if tipo == "bdr":
+                if vol_fin >= 2_000_000:
+                    candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
 
-            elif (tipo == "bdr" or ticker.endswith(("34", "35"))) and vol_fin >= 2_000_000:
-                candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
+            # 2. Fundos listados na B3 (type == 'fund' e fora da lista de ações/Units)
+            elif tipo == "fund" and ticker not in acoes_conhecidas:
+                # Na nomenclatura oficial da B3, todo Fundo Imobiliário contém 'FII' no nome
+                if "FII" in nome:
+                    if vol_fin >= 1_000_000:
+                        candidatos_fii.append((vol_fin, f"{ticker}.SA"))
+                else:
+                    if vol_fin >= 2_000_000:
+                        candidatos_etf.append((vol_fin, f"{ticker}.SA"))
 
+        # Top 15 FIIs mais líquidos
+        candidatos_fii.sort(key=lambda x: x[0], reverse=True)
+        for _, ticker_sa in candidatos_fii[:15]:
+            ativos_categorizados.append((ticker_sa, "FII", 1_000_000, "—"))
+
+        # Top 15 ETFs mais líquidos
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[:15]:
             ativos_categorizados.append((ticker_sa, "ETF", 2_000_000, "—"))
 
+        # Top 15 BDRs mais líquidos
         candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_bdr[:15]:
             ativos_categorizados.append((ticker_sa, "BDR", 2_000_000, "—"))
 
+        print(f"Brapi -> FIIs: {min(len(candidatos_fii), 15)} | ETFs: {min(len(candidatos_etf), 15)} | BDRs: {min(len(candidatos_bdr), 15)}")
     except Exception as e:
-        print(f"Erro ao buscar ETFs/BDRs na brapi: {e}")
+        print(f"Erro ao buscar FIIs/ETFs/BDRs na brapi: {e}")
 
     return ativos_categorizados
 
@@ -565,13 +544,13 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
-            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1M/dia, DY entre 8,0% e 16,5%, P/VP entre 0,65 e 1,05 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.",
+            "🔍 *Filtro Aplicado:* Top 15 FIIs por Liquidez >= R$ 1M/dia na B3 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
             "📦 ETFs (Renda Fixa e Índices)",
             "ETF",
-            "🔍 *Filtro Aplicado:* Top 15 ETFs reais por Liquidez >= R$ 2M/dia (exclui Units, FIIs, Fiagros e FI-Infras) | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
+            "🔍 *Filtro Aplicado:* Top 15 ETFs por Liquidez >= R$ 2M/dia na B3 | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
             "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (

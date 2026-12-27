@@ -103,6 +103,10 @@ def obter_universo_b3_dinamico():
             ativos_categorizados.append((f"{papel}.SA", "Crescimento", 15_000_000))
             
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
+    except Exception as e:
+        print(f"Erro ao buscar Ações no Fundamentus: {e}")
+
+    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
 
     # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
     fiis_conhecidos = set()

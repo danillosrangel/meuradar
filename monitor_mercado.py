@@ -8,7 +8,7 @@ import pandas as pd
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
-from ta.trend import EMAIndicator, SMAIndicator
+from ta.trend import EMAIndicator
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -243,20 +243,18 @@ def verificar_tendencia_hibrida(df):
     qtd = len(df)
     if qtd >= 205:
         periodo = 200
-        ma = SMAIndicator(close=df["Close"], window=periodo).sma_indicator()
-        nome = "SMA 200"
     elif qtd >= 55:
         periodo = 50
-        ma = EMAIndicator(close=df["Close"], window=periodo).ema_indicator()
-        nome = "EMA 50"
     else:
         return False, "Histórico Insuficiente", 0.0
 
-    df["ma_filtro"] = ma
+    ema = EMAIndicator(close=df["Close"], window=periodo).ema_indicator()
+    df["ma_filtro"] = ema
     fechamento = float(df["Close"].iloc[-1])
     valor_ma = float(df["ma_filtro"].iloc[-1])
-    # No DCA, aceita ativos até 5% abaixo da média secular (zona de suporte de longo prazo)
-    return (fechamento >= valor_ma * 0.95), nome, valor_ma
+    
+    # No DCA, aceita ativos até 5% abaixo da EMA semanal (zona de suporte de longo prazo)
+    return (fechamento >= valor_ma * 0.95), f"EMA {periodo}", valor_ma
 
 def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem):
     # 1. Esticado demais no semanal: não aportar este mês
@@ -432,7 +430,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     blocos_md = [
         f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
-        f"**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (SMA 200 Semanal) + **RSI Semanal >= 40**.\n",
+        f"**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.\n",
         f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na média secular (<= +5%)\n",
         f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"

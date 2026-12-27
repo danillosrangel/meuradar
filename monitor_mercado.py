@@ -1,5 +1,6 @@
 import os
 import json
+import hashlib
 from io import StringIO
 import requests
 import yfinance as yf
@@ -404,6 +405,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     if not df_painel.empty:
         df_painel = df_painel.sort_values(by=["Classe", "Stoch_Semanal_K", "Stoch_Diario_K"])
     df_painel.to_csv("painel_mercado.csv", index=False)
+    sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
 
     secoes = [
         ("🚀 Ações de Crescimento", "Crescimento"),
@@ -453,17 +455,99 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         historico["RESUMO_SEMANAL"] = hoje_str
         salvar_historico(historico)
 
+def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
+    link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"
+    
+    # Gera uma assinatura única do conteúdo atual da tabela (ignorando horário)
+    conteudo_tabela = df_export.to_csv(index=False)
+    hash_atual = hashlib.md5(conteudo_tabela.encode("utf-8")).hexdigest()
+    hash_anterior = historico.get("PAINEL_HASH", "")
+
+    # Se a tabela não mudou nada desde a última atualização, não faz nada
+    if hash_atual == hash_anterior and historico.get("PAINEL_MSG_ID"):
+        print("Tabela sem alterações. Nenhuma atualização necessária no Telegram.")
+        return
+
+    total = len(df_export)
+    gatilhos = len(df_export[df_export["Status"].str.contains("DUPLO|PULLBACK|GATILHO", na=False)])
+    radar = total - gatilhos
+
+    # Link logo na primeira linha para aparecer direto na barra fixada do Telegram
+    texto_fixado = (
+        f"📊 [ABRIR TABELA COMPLETA EM TEMPO REAL]({link_painel})\n"
+        f"🕒 *Atualizado:* {hoje_str} às {hora_atual}\n\n"
+        f"🔥 *Gatilhos de Compra Ativos:* {gatilhos}\n"
+        f"🟡 *Ativos no Radar:* {radar}\n"
+        f"📋 *Total no Painel:* {total}"
+    )
+
+    base_url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN
+    msg_id = historico.get("PAINEL_MSG_ID")
+
+    # Tenta editar a mensagem fixada existente
+    if msg_id:
+        resp_edit = requests.post(
+            f"{base_url}/editMessageText",
+            json={
+                "chat_id": CHAT_ID,
+                "message_id": msg_id,
+                "text": texto_fixado,
+                "parse_mode": "Markdown",
+                "disable_web_page_preview": True
+            },
+            timeout=15
+        ).json()
+
+        if resp_edit.get("ok"):
+            historico["PAINEL_HASH"] = hash_atual
+            salvar_historico(historico)
+            print("Mensagem fixada no Telegram editada com sucesso!")
+            return
+        else:
+            print(f"Não foi possível editar a mensagem anterior ({resp_edit.get('description')}). Criando nova...")
+
+    # Se não existia mensagem anterior (ou foi apagada), envia uma nova e fixa no topo
+    resp_send = requests.post(
+        f"{base_url}/sendMessage",
+        json={
+            "chat_id": CHAT_ID,
+            "text": texto_fixado,
+            "parse_mode": "Markdown",
+            "disable_web_page_preview": True
+        },
+        timeout=15
+    ).json()
+
+    if resp_send.get("ok"):
+        novo_msg_id = resp_send["result"]["message_id"]
+        historico["PAINEL_MSG_ID"] = novo_msg_id
+        historico["PAINEL_HASH"] = hash_atual
+        salvar_historico(historico)
+
+        # Fixa a mensagem automaticamente no topo do chat
+        requests.post(
+            f"{base_url}/pinChatMessage",
+            json={
+                "chat_id": CHAT_ID,
+                "message_id": novo_msg_id,
+                "disable_notification": True
+            },
+            timeout=10
+        )
+        print("Nova mensagem criada e fixada automaticamente no Telegram!")
+
+
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
     hora_atual = agora_br.strftime("%H:%M")
 
-    historico = carregar_historico()
 
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
-
-    historico = {k: v for k, v in historico.items() if v == hoje_str}
+    
+    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH"}
+    historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)

@@ -23,10 +23,46 @@ TOP_N_CRIPTOS = 15              # Foca apenas nas 15 líderes globais de maior l
 VOL_MIN_ACOES_BRL = 15_000_000
 VOL_MIN_FIIS_ETFS_BRL = 2_000_000
 
+ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
+
+CONFIG_PADRAO = {
+    "geral": {"rsi_periodo": 14, "k_suavizacao": 3, "d_suavizacao": 3, "nivel_sobrevenda": 20.0},
+    "classes": {
+        "Crescimento": {"top_n": 15, "liq_min": 5000000, "cresc_min": 3.0, "roe_min": 12.0, "margem_min": 3.0, "fator_ema": 0.90, "rsi_min": 42.0},
+        "Dividendos":  {"top_n": 15, "liq_min": 5000000, "dy_min": 6.0, "dy_max": 18.0, "roe_min": 10.0, "div_pl_max": 3.5, "fator_ema": 0.85, "rsi_min": 38.0},
+        "FII":         {"top_n": 15, "liq_min": 1000000, "fator_ema": 0.75, "rsi_min": 30.0},
+        "ETF":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
+        "BDR":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 42.0},
+        "Cripto":      {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
+    }
+}
+
 
 BINANCE_API_BASE_URL = "https://api.binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api.binance.vision"
+
+
+def carregar_config():
+    if os.path.exists(ARQUIVO_CONFIG):
+        try:
+            with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
+                dados = json.load(f)
+                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
+                classes = {
+                    k: {**CONFIG_PADRAO["classes"][k], **dados.get("classes", {}).get(k, {})}
+                    for k in CONFIG_PADRAO["classes"]
+                }
+                return geral, classes
+        except Exception as e:
+            print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
+    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["classes"]
+
+CFG_GERAL, CONFIG_CLASSES = carregar_config()
+RSI_PERIODO = CFG_GERAL["rsi_periodo"]
+K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
+D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
+NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
 
 
 def limpar_numero_br(serie):
@@ -527,42 +563,48 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
     sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
+    c_cr = CONFIG_CLASSES["Crescimento"]
+    c_dv = CONFIG_CLASSES["Dividendos"]
+    c_fi = CONFIG_CLASSES["FII"]
+    c_et = CONFIG_CLASSES["ETF"]
+    c_bd = CONFIG_CLASSES["BDR"]
+    c_cp = CONFIG_CLASSES["Cripto"]
 
     secoes = [
         (
             "🚀 Ações de Crescimento",
             "Crescimento",
-            "🔍 *Filtro Aplicado:* Top 15 por ROE | Liquidez >= R$ 5M/dia, P/L > 0, Cresc. Receita 5a >= 3%, ROE >= 12%, Margem Líq. >= 3% | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
+            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L > 0, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             "💰 Ações Pagadoras de Dividendos",
             "Dividendos",
-            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 5M/dia, P/L > 0, DY entre 6% e 18%, ROE >= 10%, Dív.Bruta/Patrim. <= 3,5 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 38.",
+            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L > 0, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
         ),
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
-            "🔍 *Filtro Aplicado:* Top 15 FIIs por Liquidez >= R$ 1M/dia na B3 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
             "📦 ETFs (Renda Fixa e Índices)",
             "ETF",
-            "🔍 *Filtro Aplicado:* Top 15 ETFs por Liquidez >= R$ 2M/dia na B3 | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
+            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (
             "🌎 BDRs (Empresas Globais)",
             "BDR",
-            "🔍 *Filtro Aplicado:* Top 15 BDRs por Liquidez >= R$ 2M/dia | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
+            f"🔍 *Filtro Aplicado:* Top {c_bd['top_n']} BDRs por Liquidez >= R$ {c_bd['liq_min']/1_000_000:g}M/dia | Técnico Semanal: Preço >= {int(c_bd['fator_ema']*100)}% da EMA 200 e RSI >= {c_bd['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
         ),
         (
-            "🪙 Criptomoedas (Top 15 Liquidez)",
+            "🪙 Criptomoedas (Top Liquidez)",
             "Cripto",
-            "🔍 *Filtro Aplicado:* Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40.",
+            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
         ),
     ]

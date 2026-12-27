@@ -80,8 +80,9 @@ def obter_universo_b3_dinamico():
         df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
         df_acoes["PVP_num"] = limpar_numero_br(df_acoes["P/VP"])
         df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
-        col_divida = [c for c in df_acoes.columns if "Dív" in str(c) or "Div" in str(c)][0]
+        col_divida = [c for c in df_acoes.columns if "Brut" in str(c)][0]
         df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
+
 
 
 

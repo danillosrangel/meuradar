@@ -1,7 +1,7 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 09:03 (Horário de Brasília)
+**Última atualização:** 2026-12-27 09:14 (Horário de Brasília)
 
-**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (SMA 200 Semanal) + **RSI Semanal >= 40**.
+**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.
 
 * **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na média secular (<= +5%)
 
@@ -95,5 +95,5 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 | Ativo   | Preco     | Dist_MA_Sem       |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $809.1000 | +275.2% (SMA 200) |      48.6 |         5   |      54.2 | 98.7 (D:95.9) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9996   | -0.0% (EMA 50)    |      48.9 |        43.1 |      47.8 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $807.6000 | +139.7% (EMA 200) |      48.5 |           5 |      54.1 | 98.5 (D:95.9) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9996   | -0.0% (EMA 50)    |      48.8 |          43 |      47.7 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

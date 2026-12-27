@@ -59,13 +59,11 @@ def ler_tabela_fundamentus(url, headers):
             linhas.append(celulas)
     return pd.DataFrame(linhas, columns=colunas)
 
-
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
-    ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo)
+    ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
     acoes_conhecidas = set()
 
-    # 1. AÇÕES DE LONGO PRAZO: Top 15 Maiores Pagadoras de Dividendos e Top 15 Crescimento
     try:
         url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
         df_acoes = ler_tabela_fundamentus(url_acoes, headers)
@@ -78,58 +76,47 @@ def obter_universo_b3_dinamico():
         df_acoes["ROE_num"] = limpar_numero_br(df_acoes["ROE"])
         df_acoes["Cresc_num"] = limpar_numero_br(df_acoes["Cresc. Rec.5a"])
         df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
-        df_acoes["PVP_num"] = limpar_numero_br(df_acoes["P/VP"])
         df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
         col_divida = [c for c in df_acoes.columns if "Brut" in str(c)][0]
         df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
 
-
-
-
-        print(f"Total linhas lidas no Fundamentus Ações: {len(df_acoes)} | Com Liq >= 5M: {len(df_acoes[df_acoes['Liq_num'] >= 5_000_000])}")
-
-        # Base de Liquidez e Lucratividade: Liquidez > R$ 5M e empresa lucrativa (P/L > 0)
-        base_acoes = df_acoes[
-            (df_acoes["Liq_num"] >= 5_000_000) &
-            (df_acoes["PL_num"] > 0)
-        ]
-
-        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 6% e 18%, ROE >= 10%, Dív/PL <= 3.5)
+        # --- FILTRO ISOLADO 1: AÇÕES PAGADORAS DE DIVIDENDOS ---
         divs = (
-            base_acoes[
-                (base_acoes["DY_num"].between(6.0, 18.0)) &
-                (base_acoes["ROE_num"] >= 10.0) &
-                (base_acoes["Div_PL_num"] <= 3.5)
+            df_acoes[
+                (df_acoes["Liq_num"] >= 5_000_000) &
+                (df_acoes["PL_num"] > 0) &
+                (df_acoes["DY_num"].between(6.0, 18.0)) &
+                (df_acoes["ROE_num"] >= 10.0) &
+                (df_acoes["Div_PL_num"] <= 3.5)
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
             .head(15)
         )
-        for papel in divs["Papel"]:
-            ativos_categorizados.append((f"{papel}.SA", "Dividendos", 5_000_000))
+        for _, row in divs.iterrows():
+            ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", 5_000_000, f"{row['DY_num']:.1f}%"))
 
-        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 5%, ROE >= 12%, Margem >= 5%, Dív/PL <= 3.0)
+        # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO ---
         cresc = (
-            base_acoes[
-                (base_acoes["Cresc_num"] >= 5.0) &
-                (base_acoes["ROE_num"] >= 12.0) &
-                (base_acoes["Margem_num"] >= 5.0) &
-                (base_acoes["Div_PL_num"] <= 3.0)
+            df_acoes[
+                (df_acoes["Liq_num"] >= 5_000_000) &
+                (df_acoes["PL_num"] > 0) &
+                (df_acoes["Cresc_num"] >= 3.0) &
+                (df_acoes["ROE_num"] >= 12.0) &
+                (df_acoes["Margem_num"] >= 3.0)
             ]
             .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
             .head(15)
         )
-        for papel in cresc["Papel"]:
-            ativos_categorizados.append((f"{papel}.SA", "Crescimento", 5_000_000))
+        for _, row in cresc.iterrows():
+            ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", 5_000_000, "—"))
 
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
-    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
-
-    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
+    # --- FILTRO ISOLADO 3: FUNDOS IMOBILIÁRIOS (FIIs) ---
     fiis_conhecidos = set()
     try:
         url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
@@ -152,12 +139,12 @@ def obter_universo_b3_dinamico():
             .drop_duplicates(subset=["Papel"])
             .head(15)
         )
-        for papel in fiis_filtrados["Papel"]:
-            ativos_categorizados.append((f"{papel}.SA", "FII", 1_500_000))
+        for _, row in fiis_filtrados.iterrows():
+            ativos_categorizados.append((f"{row['Papel']}.SA", "FII", 1_500_000, f"{row['DY_num']:.1f}%"))
     except Exception as e:
         print(f"Erro ao buscar FIIs no Fundamentus: {e}")
 
-    # 3. ETFs REAIS E BDRs: Top 15 por Liquidez (exclui Units, FIIs, Fiagros e FI-Infras)
+    # --- FILTROS ISOLADOS 4 & 5: ETFs REAIS E BDRs ---
     etfs_principais = {
         "BOVA11", "BOVV11", "BOVB11", "SMAL11", "IVVB11", "SPXI11", "NASD11",
         "DIVO11", "NDIV11", "BBSD11", "IMAB11", "B5P211", "IRFM11", "IB5M11",
@@ -181,25 +168,22 @@ def obter_universo_b3_dinamico():
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            # ETFs reais: termina em 11, NÃO é ação/Unit, NÃO é FII e NÃO é Fiagro/FI-Infra
             if ticker.endswith("11") and ticker not in acoes_conhecidas and ticker not in fiis_conhecidos:
                 eh_etf_valido = ("ETF" in nome) or (ticker in etfs_principais)
                 eh_fundo_credito = any(t in nome for t in termos_nao_etf)
                 if eh_etf_valido and not eh_fundo_credito and vol_fin >= 2_000_000:
                     candidatos_etf.append((vol_fin, f"{ticker}.SA"))
 
-            # BDRs líquidos
             elif (tipo == "bdr" or ticker.endswith(("34", "35"))) and vol_fin >= 2_000_000:
                 candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
 
-        # Ordena do maior volume financeiro para o menor e pega apenas os Top 15
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[:15]:
-            ativos_categorizados.append((ticker_sa, "ETF", 2_000_000))
+            ativos_categorizados.append((ticker_sa, "ETF", 2_000_000, "—"))
 
         candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_bdr[:15]:
-            ativos_categorizados.append((ticker_sa, "BDR", 2_000_000))
+            ativos_categorizados.append((ticker_sa, "BDR", 2_000_000, "—"))
 
     except Exception as e:
         print(f"Erro ao buscar ETFs/BDRs na brapi: {e}")
@@ -363,8 +347,16 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 
     return None
 
+REGRAS_TECNICAS_CLASSE = {
+    "Crescimento": {"fator_ema": 0.90, "rsi_min": 42.0},
+    "Dividendos":  {"fator_ema": 0.85, "rsi_min": 38.0},
+    "FII":         {"fator_ema": 0.85, "rsi_min": 35.0},
+    "ETF":         {"fator_ema": 0.90, "rsi_min": 40.0},
+    "BDR":         {"fator_ema": 0.90, "rsi_min": 42.0},
+    "Cripto":      {"fator_ema": 0.88, "rsi_min": 40.0},
+}
 
-def verificar_tendencia_hibrida(df):
+def verificar_tendencia_hibrida(df, fator_ema=0.85):
     qtd = len(df)
     if qtd >= 205:
         periodo = 200
@@ -377,27 +369,24 @@ def verificar_tendencia_hibrida(df):
     df["ma_filtro"] = ema
     fechamento = float(df["Close"].iloc[-1])
     valor_ma = float(df["ma_filtro"].iloc[-1])
-    
-    # No DCA, aceita ativos até 15% abaixo da EMA semanal (zona de suporte de longo prazo)
-    return (fechamento >= valor_ma * 0.85), f"EMA {periodo}", valor_ma
+
+    return (fechamento >= valor_ma * fator_ema), f"EMA {periodo}", valor_ma
 
 def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_sem):
-    # 1. Esticado demais no semanal: não aportar este mês
     if rsi_sem >= 70.0 and k_sem >= 80.0:
         return "🔴 AGUARDAR (Esticado)"
-    # 2. Divergência de alta confirmada no gráfico semanal (Sinal Institucional)
     if div_sem and rsi_sem <= 62.0:
         return "💎 APORTE OURO (Divergência)"
-    # 3. Desconto profundo no ciclo semanal ou encostado na EMA 200 semanal
     if k_sem <= NIVEL_SOBREVENDA or dist_ma_sem <= 5.0:
         return "🟢 APORTE FORTE (Desconto)"
-    # 4. Lateralização saudável (tempo a favor) ou pullback no diário
     if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
         return "🟡 ACUMULAÇÃO / DCA"
     return None
 
 def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
-    tend_sem, nome_ma_sem, val_ma_sem = verificar_tendencia_hibrida(df_sem)
+    regra = REGRAS_TECNICAS_CLASSE.get(info["classe"], {"fator_ema": 0.85, "rsi_min": 40.0})
+
+    tend_sem, nome_ma_sem, val_ma_sem = verificar_tendencia_hibrida(df_sem, fator_ema=regra["fator_ema"])
     if not tend_sem:
         return None
 
@@ -405,10 +394,9 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
     k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
 
-    if rsi_sem < RSI_MINIMO_LONGO_PRAZO:
+    if rsi_sem < regra["rsi_min"]:
         return None
 
-    # Detecta divergência clássica ou oculta no gráfico semanal
     div_sem = detectar_divergencia_alta(df_sem)
 
     df_dia = calcular_indicadores(df_dia)
@@ -426,16 +414,17 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     if not status:
         return None
 
-    # Dispara alerta imediato no Telegram quando surgir APORTE OURO (Divergência) ou APORTE FORTE com cruzamento diário
     cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
     eh_oportunidade_top = status in ["💎 APORTE OURO (Divergência)", "🟢 APORTE FORTE (Desconto)"]
 
     if permitir_alerta and eh_oportunidade_top and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
         linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
+        linha_dy = f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n" if info.get("dy", "—") != "—" else ""
         msg = (
             f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
             f"📌 *Classificação:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
+            f"{linha_dy}"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
             f"🏛️ *Longo Prazo (Semanal):*\n"
             f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% ({info['fmt_preco'](val_ma_sem)})\n"
@@ -452,6 +441,7 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "Classe": info["classe"],
         "Ativo": info["nome"],
         "Preco": preco_fmt,
+        "DY": info.get("dy", "—"),
         "Dist_MA_Sem": f"{dist_ma_sem:+.1f}% ({nome_ma_sem})",
         "Div_Semanal": div_sem if div_sem else "—",
         "RSI_Sem": rsi_sem,
@@ -480,7 +470,8 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                 "chave_hist": f"CRYPTO_{simbolo}",
                 "fmt_preco": lambda v: f"${v:,.4f}",
                 "extra_label": "Qualidade",
-                "extra_valor": f"Top {TOP_N_CRIPTOS} Liquidez Global Binance"
+                "extra_valor": f"Top {TOP_N_CRIPTOS} Liquidez Global Binance",
+                "dy": "—"
             }
             item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual)
             if item:
@@ -494,7 +485,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
-            colunas_necessarias = {"Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}
+            colunas_necessarias = {"DY", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}
             if colunas_necessarias.issubset(df_antigo.columns):
                 df_b3 = df_antigo[df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])]
                 if not df_b3.empty:
@@ -508,7 +499,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
-    for ticker, categoria, vol_minimo in lista_completa:
+    for ticker, categoria, vol_minimo, dy_str in lista_completa:
         try:
             df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
             if len(df_dia) < 60:
@@ -530,7 +521,8 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "chave_hist": f"B3_{categoria}_{ticker}",
                 "fmt_preco": lambda v: f"R$ {v:,.2f}",
                 "extra_label": "Liquidez Média (20d)",
-                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia"
+                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
+                "dy": dy_str
             }
             item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta)
             if item:
@@ -541,7 +533,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
-    colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
+    colunas = ["Classe", "Ativo", "Preco", "DY", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
 
     if not df_painel.empty:
@@ -562,81 +554,83 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         (
             "🚀 Ações de Crescimento",
             "Crescimento",
+            "🔍 *Filtro Aplicado:* Top 15 por ROE | Liquidez >= R$ 5M/dia, P/L > 0, Cresc. Receita 5a >= 3%, ROE >= 12%, Margem Líq. >= 3% | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             "💰 Ações Pagadoras de Dividendos",
             "Dividendos",
+            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 5M/dia, P/L > 0, DY entre 6% e 18%, ROE >= 10%, Dív.Bruta/Patrim. <= 3,5 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 38.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
         ),
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
-            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
-        ),
-        (
-            "📦 ETFs (Renda Fixa e Índices)",
-            "ETF",
-            "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
-        ),
-        (
-            "🌎 BDRs (Empresas Globais)",
-            "BDR",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
-        ),
-        (
-            "🪙 Criptomoedas (Top 15 Liquidez)",
-            "Cripto",
-            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
-        ),
-    ]
-
-    blocos_md = [
-        f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
-        f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
-        f"**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.\n",
-        f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
-        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
-        f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
-        f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
-    ]
-
-    resumo_blocos = {}
-
-    for titulo, chave_classe, nota_fiscal in secoes:
-        blocos_md.append(f"\n---\n## {titulo}\n{nota_fiscal}\n")
-        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
-
-        if df_classe.empty:
-            blocos_md.append("_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._\n")
-            resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
-        else:
-            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
-            top5 = df_classe.head(5)
-            resumo_blocos[chave_classe] = "\n".join(
-                [
-                    f"• *{row['Ativo']}* ({row['Preco']}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']} | RSI Dia: {row['RSI_Dia']} | Stoch Dia: {row['Stoch_Dia']}"
-                    for _, row in top5.iterrows()
-                ]
-            )
-
-    with open("painel_mercado.md", "w", encoding="utf-8") as f:
-        f.write("\n".join(blocos_md))
-
-    if enviar_resumo_domingo:
-        msg = (
-            f"📋 *RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)*\n"
-            f"_Chave Geral: Tendência de Alta + RSI Semanal >= 40:_\n\n"
-            f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
-            f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
-            f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
-            f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{resumo_blocos['ETF']}\n\n"
-            f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
-            f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
-        )
-        enviar_telegram(msg)
-        historico["RESUMO_SEMANAL"] = hoje_str
-        salvar_historico(historico)
+            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1,5M/dia, DY entre 8,5% e 14,5%, P/VP entre 0,80 e 1,05 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 35.",
+"🧾 Impostos (PF): Rendimentos mensais isentos de IR (fundos elegíveis). Venda de cotas com lucro: 20% IR (sem isenção de R$ 20 mil)."
+),
+(
+"📦 ETFs (Renda Fixa e Índices)",
+"ETF",
+"🔍 Filtro Aplicado: Top 15 ETFs reais por Liquidez >= R$ 2M/dia (exclui Units, FIIs, Fiagros e FI-Infras) | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.",
+"🧾 Impostos (PF): Reinvestem dividendos na cota. Venda com lucro: 15% IR em ETFs de Ações (sem isenção de R$ 20 mil) | 15% a 25% na fonte em ETFs de Renda Fixa."
+),
+(
+"🌎 BDRs (Empresas Globais)",
+"BDR",
+"🔍 Filtro Aplicado: Top 15 BDRs por Liquidez >= R$ 2M/dia | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42.",
+"🧾 Impostos (PF): Venda com lucro: 15% IR (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
+),
+(
+"🪙 Criptomoedas (Top 15 Liquidez)",
+"Cripto",
+"🔍 Filtro Aplicado: Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40.",
+"🧾 Impostos (PF): Corretora Nacional: 15% IR sobre lucro (isento se vendas no mês <= R$ 35 mil) | Corretora Exterior: 15% IR anual (sem isenção mensal)."
+),
+]
+blocos_md = [
+f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
+f"Última atualização: {hoje_str} {hora_atual} (Horário de Brasília)\n",
+f"* 💎 APORTE OURO (Divergência): Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
+f"* 🟢 APORTE FORTE (Desconto): StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
+f"* 🟡 ACUMULAÇÃO / DCA: Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
+f"* 🔴 AGUARDAR (Esticado): RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
+]
+resumo_blocos = {}
+for titulo, chave_classe, desc_filtro, nota_fiscal in secoes:
+blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_fiscal}\n")
+df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+# Mantém a coluna DY apenas na tabela de Dividendos (e FIIs se desejar, aqui exclusivo para Dividendos)
+if chave_classe != "Dividendos":
+df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+if df_classe.empty:
+blocos_md.append("Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.\n")
+resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
+else:
+blocos_md.append(df_classe.to_markdown(index=False) + "\n")
+top5 = df_classe.head(5)
+resumo_blocos[chave_classe] = "\n".join(
+[
+f"• {row['Ativo']} ({row['Preco']}{f' | DY: {row["DY"]}' if chave_classe == 'Dividendos' else ''}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']}"
+for _, row in top5.iterrows()
+]
+)
+with open("painel_mercado.md", "w", encoding="utf-8") as f:
+f.write("\n".join(blocos_md))
+if enviar_resumo_domingo:
+msg = (
+f"📋 RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)\n"
+f"Filtros Isolados por Classe + DCA Longo Prazo:\n\n"
+f"🚀 AÇÕES DE CRESCIMENTO:\n{resumo_blocos['Crescimento']}\n\n"
+f"💰 PAGADORAS DE DIVIDENDOS:\n{resumo_blocos['Dividendos']}\n\n"
+f"🏢 FUNDOS IMOBILIÁRIOS (FIIs):\n{resumo_blocos['FII']}\n\n"
+f"📦 ETFs (RENDA FIXA / ÍNDICES):\n{resumo_blocos['ETF']}\n\n"
+f"🌎 BDRs (EMPRESAS GLOBAIS):\n{resumo_blocos['BDR']}\n\n"
+f"🪙 CRIPTOMOEDAS (TOP 15 LIQUIDEZ):\n{resumo_blocos['Cripto']}"
+)
+enviar_telegram(msg)
+historico["RESUMO_SEMANAL"] = hoje_str
+salvar_historico(historico)
 
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"

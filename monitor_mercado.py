@@ -469,10 +469,13 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
-            df_b3 = df_antigo[df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])]
-            if not df_b3.empty:
-                print("B3 fechada: reaproveitando dados da B3 do último pregão.")
-                return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
+            df_antigo = pd.read_csv("painel_mercado.csv")
+            colunas_necessarias = {"Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}
+            if colunas_necessarias.issubset(df_antigo.columns):
+                df_b3 = df_antigo[df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])]
+                if not df_b3.empty:
+                    print("B3 fechada: reaproveitando dados da B3 do último pregão.")
+                    return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
         except Exception:
             pass
 

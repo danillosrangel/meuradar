@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 10:56 (Horário de Brasília)
+**Última atualização:** 2026-12-27 11:03 (Horário de Brasília)
 
 **Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.
 
@@ -30,21 +30,7 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 ## 🏢 Fundos Imobiliários (FIIs)
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
-| Ativo   | Preco       | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia      | Status                      |
-|:--------|:------------|:-----------------|:--------------------|----------:|------------:|----------:|:---------------|:----------------------------|
-| GARE11  | R$ 8.00     | +0.9% (EMA 50)   | Clássica (Exaustão) |      49.6 |         7.2 |      54   | 98.0 (D:85.5)  | 💎 APORTE OURO (Divergência) |
-| KNHF11  | R$ 87.95    | +0.8% (EMA 50)   | Clássica (Exaustão) |      49.5 |        19.5 |      60.2 | 100.0 (D:87.2) | 💎 APORTE OURO (Divergência) |
-| RZLC11  | R$ 1,009.38 | +6.4% (EMA 50)   | —                   |      86.7 |         4.9 |      74.5 | 27.3 (D:24.7)  | 🟢 APORTE FORTE (Desconto)   |
-| XPCI11  | R$ 74.80    | +11.2% (EMA 200) | —                   |      46.8 |         7.2 |      53.9 | 91.6 (D:79.9)  | 🟢 APORTE FORTE (Desconto)   |
-| KNSC11  | R$ 8.43     | +15.3% (EMA 200) | —                   |      49.2 |        14.4 |      58.3 | 99.0 (D:70.8)  | 🟢 APORTE FORTE (Desconto)   |
-| KNHY11  | R$ 93.24    | +14.9% (EMA 200) | —                   |      52.9 |        18.3 |      60.6 | 93.9 (D:72.6)  | 🟢 APORTE FORTE (Desconto)   |
-| MCCI11  | R$ 89.64    | +20.7% (EMA 200) | —                   |      51.8 |        18.7 |      57.6 | 97.1 (D:70.8)  | 🟢 APORTE FORTE (Desconto)   |
-| CPSH11  | R$ 9.27     | +0.7% (EMA 50)   | —                   |      49.6 |        28   |      54.7 | 69.2 (D:52.6)  | 🟢 APORTE FORTE (Desconto)   |
-| KNUQ11  | R$ 97.04    | +1.3% (EMA 50)   | —                   |      50.1 |        32.6 |      58.2 | 89.7 (D:69.9)  | 🟢 APORTE FORTE (Desconto)   |
-| KNCR11  | R$ 104.10   | +22.9% (EMA 200) | —                   |      59   |        23.9 |      62.8 | 100.0 (D:84.9) | 🟡 ACUMULAÇÃO / DCA          |
-| HGCR11  | R$ 88.87    | +12.5% (EMA 200) | —                   |      50.3 |        27.1 |      57.4 | 89.3 (D:67.8)  | 🟡 ACUMULAÇÃO / DCA          |
-| MXRF11  | R$ 8.80     | +11.6% (EMA 200) | —                   |      49.3 |        31.5 |      58.1 | 86.5 (D:63.7)  | 🟡 ACUMULAÇÃO / DCA          |
-| BTCI11  | R$ 7.88     | +5.3% (EMA 200)  | —                   |      44.9 |        33.5 |      52.2 | 87.2 (D:62.1)  | 🟡 ACUMULAÇÃO / DCA          |
+_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
 
 
 ---
@@ -86,6 +72,6 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $803.0000 | +138.4% (EMA 200) | —             |      48.4 |         4.8 |      53.7 | 97.8 (D:95.7) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $806.2000 | +139.3% (EMA 200) | —             |      48.5 |         4.9 |      54   | 98.3 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
 | STRK    | $0.0613   | -8.9% (EMA 50)    | —             |      54.5 |        25.1 |      62.2 | 73.3 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9995   | -0.0% (EMA 50)    | —             |      47.9 |        41.5 |      45.9 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.8 |        42.9 |      47.6 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

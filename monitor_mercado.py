@@ -454,9 +454,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
             f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
             f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
         )
-    enviar_telegram(msg)
-    historico["RESUMO_SEMANAL"] = hoje_str
-    salvar_historico(historico)
+        enviar_telegram(msg)
+        historico["RESUMO_SEMANAL"] = hoje_str
+        salvar_historico(historico)
 
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"

@@ -8,10 +8,9 @@
   },
   "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-    "foco_alocacao": "Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs de Tijolo descontados antes da queda da Selic."
+    "foco_alocacao": "Carteira 25/25/25/25: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
   },
   "classes": {
-
     "Crescimento": {
       "top_n": 15,
       "liq_min": 5000000,
@@ -45,12 +44,6 @@
       "liq_min": 2000000,
       "fator_ema": 0.90,
       "rsi_min": 40.0
-    },
-    "BDR": {
-      "top_n": 15,
-      "liq_min": 2000000,
-      "fator_ema": 0.90,
-      "rsi_min": 42.0
     },
     "Cripto": {
       "top_n": 15,

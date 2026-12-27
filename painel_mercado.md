@@ -1,5 +1,7 @@
-# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 16:45 (Horário de Brasília)
+# 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
+**Última atualização:** 2026-12-27 17:05 (Horário de Brasília)
+
+> 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -13,8 +15,10 @@
 
 
 ---
-## 🚀 Ações de Crescimento
+## 🚀 Ações de Crescimento (Pilar Ações — 25%)
 🔍 *Filtro Aplicado:* Top 15 por ROE | Liquidez >= R$ 5M/dia, P/L entre 0,1 e 25, Cresc. Receita 5a >= 3%, ROE >= 12%, Margem Líq. >= 3% | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42 (ou Desconto Profundo).
+
+📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo** (encarece dívida) | **Selic Cai = Muito Positivo** (expansão de múltiplos e alívio financeiro).
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
@@ -33,8 +37,10 @@
 
 
 ---
-## 💰 Ações Pagadoras de Dividendos
+## 💰 Ações Pagadoras de Dividendos (Pilar Ações — 25%)
 🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 5M/dia, P/L <= 18, P/VP <= 2.5, DY entre 6% e 18%, ROE >= 10%, Dív.Bruta/Patrim. <= 3.5 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 38 (ou Desconto Profundo).
+
+📉 *Ciclo de Juros (Selic):* **Selic Sobe = Misto** (favorece Bancos/Seguradoras; pressiona Elétricas) | **Selic Cai = Positivo** (fluxo migra da Renda Fixa para dividendos).
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes.
 
@@ -50,8 +56,10 @@
 
 
 ---
-## 🏢 Fundos Imobiliários (FIIs)
+## 🏢 Fundos Imobiliários (Pilar FIIs — 25%)
 🔍 *Filtro Aplicado:* Top 15 FIIs por Liquidez >= R$ 1M/dia na B3 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30 (ou Desconto Profundo).
+
+📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo p/ Tijolo** (Papel CDI segura) | **Selic Cai = Muito Positivo** (forte valorização das cotas de Tijolo).
 
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
@@ -73,8 +81,10 @@
 
 
 ---
-## 📦 ETFs (Renda Fixa e Índices)
+## 📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — 25%)
 🔍 *Filtro Aplicado:* Top 15 ETFs por Liquidez >= R$ 2M/dia na B3 | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40 (ou Desconto Profundo).
+
+📉 *Ciclo de Juros (Selic):* **Selic Sobe = Trava taxas altas** (prefixados caem na marcação) | **Selic Cai = Muito Positivo** (valorização na marcação a mercado de IRFM11/IMAB11).
 
 🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa.
 
@@ -90,33 +100,16 @@
 
 
 ---
-## 🌎 BDRs (Empresas Globais)
-🔍 *Filtro Aplicado:* Top 15 BDRs por Liquidez >= R$ 2M/dia | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 42 (ou Desconto Profundo).
-
-🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior).
-
-| Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                      |
-|:--------|:----------|:------------------|:--------------------|----------:|------------:|----------:|:--------------|:----------------------------|
-| GOGL34  | R$ 136.50 | +33.6% (EMA 200)  | Clássica (Exaustão) |      47.8 |        54.6 |      53.8 | 98.7 (D:88.1) | 💎 APORTE OURO (Divergência) |
-| MSFT34  | R$ 108.09 | +19.2% (EMA 200)  | —                   |      51.6 |         7   |      45.7 | 97.9 (D:90.1) | 🟢 APORTE FORTE (Desconto)   |
-| XPBR31  | R$ 93.60  | -5.1% (EMA 200)   | —                   |      49.4 |        15.3 |      56.7 | 97.2 (D:93.6) | 🟢 APORTE FORTE (Desconto)   |
-| MELI34  | R$ 71.44  | -7.5% (EMA 200)   | —                   |      45   |        42.1 |      55   | 99.6 (D:92.6) | 🟢 APORTE FORTE (Desconto)   |
-| AURA33  | R$ 126.00 | +87.9% (EMA 200)  | —                   |      48.8 |        22.9 |      44.9 | 5.9 (D:6.5)   | 🟡 ACUMULAÇÃO / DCA          |
-| MUTC34  | R$ 723.00 | +124.6% (EMA 200) | —                   |      50   |        34   |      51.2 | 53.5 (D:64.7) | 🟡 ACUMULAÇÃO / DCA          |
-| TSLA34  | R$ 69.36  | +30.1% (EMA 200)  | —                   |      56.2 |        53.7 |      55.5 | 62.1 (D:56.2) | 🟡 ACUMULAÇÃO / DCA          |
-| ROXO34  | R$ 12.44  | +10.9% (EMA 200)  | —                   |      52.3 |        62.8 |      57.9 | 88.0 (D:78.4) | 🟡 ACUMULAÇÃO / DCA          |
-| JBSS32  | R$ 77.11  | +56.0% (EMA 200)  | —                   |      61.2 |        93.1 |      59.2 | 39.3 (D:33.4) | 🟡 ACUMULAÇÃO / DCA          |
-
-
----
-## 🪙 Criptomoedas (Top Liquidez)
+## 🪙 Criptomoedas Top Liquidez (Pilar Cripto — 25%)
 🔍 *Filtro Aplicado:* Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40 (ou Desconto Profundo).
+
+🌎 *Ciclo de Juros & Liquidez Global:* **Alta de Juros EUA = Negativo** | **Corte de Juros EUA / Expansão de Liquidez = Muito Positivo** (protege também contra alta do dólar).
 
 🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal).
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $826.3000 | +145.2% (EMA 200) | —             |      49.1 |         5.6 |      55.5 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0034   | -1.1% (EMA 50)    | —             |      51   |        13.8 |      67.1 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0615   | -8.6% (EMA 50)    | —             |      54.5 |        25.1 |      62.3 | 73.5 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49.1 |        43.5 |      48.3 | 38.9 (D:48.9) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $821.3000 | +143.7% (EMA 200) | —             |      49   |         5.4 |      55.1 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0034   | -1.0% (EMA 50)    | —             |      51   |        13.8 |      67.1 | 97.0 (D:95.4) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0614   | -8.8% (EMA 50)    | —             |      54.5 |        25.1 |      62.3 | 73.4 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49   |        43.3 |      48   | 37.6 (D:48.5) | 🟢 APORTE FORTE (Desconto) |

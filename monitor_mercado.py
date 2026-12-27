@@ -453,64 +453,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         historico["RESUMO_SEMANAL"] = hoje_str
         salvar_historico(historico)
 
-def enviar_resumo_painel_curto(hoje_str, hora_atual):
-    if not os.path.exists("painel_mercado.csv"):
-        enviar_telegram("⚠️ *Ainda não há painel gerado.* Aguarde a conclusão da varredura atual.")
-        return
-
-    try:
-        df = pd.read_csv("painel_mercado.csv")
-        total = len(df)
-        gatilhos = len(df[df["Status"].str.contains("GATILHO|DUPLO|PULLBACK", na=False)])
-        radar = total - gatilhos
-
-        msg = (
-            f"📋 *ÚLTIMO PAINEL DE OPORTUNIDADES*\n"
-            f"🕒 *Atualizado em:* {hoje_str} às {hora_atual}\n\n"
-            f"• *Gatilhos de Compra Ativos:* {gatilhos}\n"
-            f"• *Ativos no Radar:* {radar}\n"
-            f"• *Total Monitorado no Painel:* {total}\n\n"
-            f"_Toque no link abaixo para abrir as 6 tabelas completas por classe:_"
-        )
-        enviar_telegram(msg)
-    except Exception as e:
-        print(f"Erro ao ler resumo do painel: {e}")
-
-def verificar_comandos_telegram(historico):
-    url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
-    ultimo_update_id = historico.get("LAST_UPDATE_ID", 0)
-    params = {"offset": ultimo_update_id + 1, "timeout": 5}
-
-    try:
-        resp = requests.get(url, params=params, timeout=10).json()
-        if not resp.get("ok"):
-            return False
-
-        pediu_mercado = False
-        maior_id = ultimo_update_id
-
-        for item in resp.get("result", []):
-            update_id = item.get("update_id", 0)
-            if update_id > maior_id:
-                maior_id = update_id
-
-            msg = item.get("message", {})
-            chat_remetente = str(msg.get("chat", {}).get("id", ""))
-            texto = msg.get("text", "").strip().lower()
-
-            if chat_remetente == str(CHAT_ID) and texto in ["/mercado", "/start", "mercado"]:
-                pediu_mercado = True
-
-        if maior_id > ultimo_update_id:
-            historico["LAST_UPDATE_ID"] = maior_id
-            salvar_historico(historico)
-
-        return pediu_mercado
-    except Exception as e:
-        print(f"Erro ao ler comandos do Telegram: {e}")
-        return False
-
-
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -518,13 +460,11 @@ def main():
 
     historico = carregar_historico()
 
-    last_update = historico.get("LAST_UPDATE_ID", 0)
-    historico = {k: v for k, v in historico.items() if v == hoje_str}
-    if last_update:
-        historico["LAST_UPDATE_ID"] = last_update
-    salvar_historico(historico)
+    if not os.path.exists(ARQUIVO_HISTORICO):
+        enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
 
-    pediu_mercado = verificar_comandos_telegram(historico)
+    historico = {k: v for k, v in historico.items() if v == hoje_str}
+    salvar_historico(historico)
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
     enviar_resumo_domingo = (agora_br.weekday() == 6) and (agora_br.hour == 20) and (historico.get("RESUMO_SEMANAL") != hoje_str)
@@ -534,9 +474,5 @@ def main():
 
     salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual, enviar_resumo_domingo)
 
-    if pediu_mercado:
-        enviar_resumo_painel_curto(hoje_str, hora_atual)
-
 if __name__ == "__main__":
     main()
-

@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 09:55 (Horário de Brasília)
+**Última atualização:** 2026-12-27 10:10 (Horário de Brasília)
 
 **Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.
 
@@ -14,24 +14,28 @@
 
 ---
 ## 🚀 Ações de Crescimento
+🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
 _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
 
 
 ---
 ## 💰 Ações Pagadoras de Dividendos
+🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes.
 
 _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
 
 
 ---
 ## 🏢 Fundos Imobiliários (FIIs)
+🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
 _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._
 
 
 ---
 ## 📦 ETFs (Renda Fixa e Índices)
+🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa.
 
 | Ativo   | Preco     | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                      |
 |:--------|:----------|:-----------------|:--------------------|----------:|------------:|----------:|:--------------|:----------------------------|
@@ -46,6 +50,7 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 ---
 ## 🌎 BDRs (Empresas Globais)
+🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior).
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                      |
 |:--------|:----------|:------------------|:--------------------|----------:|------------:|----------:|:--------------|:----------------------------|
@@ -60,8 +65,9 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 ---
 ## 🪙 Criptomoedas (Top 15 Liquidez)
+🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal).
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $806.3000 | +139.4% (EMA 200) | —             |      48.5 |         4.9 |      54   | 98.3 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9995   | -0.0% (EMA 50)    | —             |      47.9 |        41.5 |      45.9 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $806.8000 | +139.5% (EMA 200) | —             |      48.5 |         4.9 |        54 | 98.4 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9995   | -0.0% (EMA 50)    | —             |      48   |        41.6 |        46 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

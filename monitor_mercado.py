@@ -131,16 +131,16 @@ def obter_universo_b3_dinamico():
 
         fiis_filtrados = (
             df_fiis[
-                (df_fiis["Liq_num"] >= 1_500_000) &
-                (df_fiis["DY_num"].between(8.5, 14.5)) &
-                (df_fiis["PVP_num"].between(0.80, 1.05))
+                (df_fiis["Liq_num"] >= 1_000_000) &
+                (df_fiis["DY_num"].between(8.0, 16.5)) &
+                (df_fiis["PVP_num"].between(0.65, 1.05))
             ]
             .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
             .head(15)
         )
         for _, row in fiis_filtrados.iterrows():
-            ativos_categorizados.append((f"{row['Papel']}.SA", "FII", 1_500_000, f"{row['DY_num']:.1f}%"))
+            ativos_categorizados.append((f"{row['Papel']}.SA", "FII", 1_000_000, f"{row['DY_num']:.1f}%"))
     except Exception as e:
         print(f"Erro ao buscar FIIs no Fundamentus: {e}")
 
@@ -350,7 +350,7 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 REGRAS_TECNICAS_CLASSE = {
     "Crescimento": {"fator_ema": 0.90, "rsi_min": 42.0},
     "Dividendos":  {"fator_ema": 0.85, "rsi_min": 38.0},
-    "FII":         {"fator_ema": 0.85, "rsi_min": 35.0},
+    "FII":         {"fator_ema": 0.75, "rsi_min": 30.0},
     "ETF":         {"fator_ema": 0.90, "rsi_min": 40.0},
     "BDR":         {"fator_ema": 0.90, "rsi_min": 42.0},
     "Cripto":      {"fator_ema": 0.88, "rsi_min": 40.0},
@@ -565,7 +565,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
-            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1,5M/dia, DY entre 8,5% e 14,5%, P/VP entre 0,80 e 1,05 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 35.",
+            "🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1M/dia, DY entre 8,0% e 16,5%, P/VP entre 0,65 e 1,05 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (

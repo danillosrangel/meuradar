@@ -129,8 +129,6 @@ def obter_universo_b3_dinamico():
         )
         for _, row in divs.iterrows():
             val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
-
-
             ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", cfg_div["liq_min"], f"{row['DY_num']:.1f}%", val_str))
 
         # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO (Com teto de P/L) ---
@@ -149,7 +147,6 @@ def obter_universo_b3_dinamico():
         )
         for _, row in cresc.iterrows():
             val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
-
             ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", cfg_cresc["liq_min"], "—", val_str))
 
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
@@ -598,43 +595,50 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
             "🚀 Ações de Crescimento",
             "Crescimento",
             f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L entre 0,1 e {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g} (ou Desconto Profundo).",
+            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo** (encarece dívida) | **Selic Cai = Muito Positivo** (forte expansão de múltiplos e alívio financeiro).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             "💰 Ações Pagadoras de Dividendos",
             "Dividendos",
             f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g} (ou Desconto Profundo).",
+            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Misto** (favorece Bancos/Seguradoras; pressiona Elétricas) | **Selic Cai = Positivo** (fluxo migra da Renda Fixa para dividendos).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
         ),
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
             f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g} (ou Desconto Profundo).",
+            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo p/ Tijolo** (Papel CDI segura) | **Selic Cai = Muito Positivo** (forte valorização das cotas de Tijolo).",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
             "📦 ETFs (Renda Fixa e Índices)",
             "ETF",
             f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g} (ou Desconto Profundo).",
+            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Trava taxas altas** (prefixados caem na marcação) | **Selic Cai = Muito Positivo** (valorização na marcação a mercado de IRFM11/IMAB11).",
             "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (
             "🌎 BDRs (Empresas Globais)",
             "BDR",
             f"🔍 *Filtro Aplicado:* Top {c_bd['top_n']} BDRs por Liquidez >= R$ {c_bd['liq_min']/1_000_000:g}M/dia | Técnico Semanal: Preço >= {int(c_bd['fator_ema']*100)}% da EMA 200 e RSI >= {c_bd['rsi_min']:g} (ou Desconto Profundo).",
+            "🌎 *Ciclo de Juros (Brasil & EUA):* **Selic Sobe por risco fiscal = Positivo via Dólar** | **Queda de Juros nos EUA (Fed) = Muito Positivo** para empresas globais.",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
         ),
         (
             "🪙 Criptomoedas (Top Liquidez)",
             "Cripto",
             f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g} (ou Desconto Profundo).",
+            "🌎 *Ciclo de Juros & Liquidez Global:* **Alta de Juros EUA = Negativo** | **Corte de Juros EUA / Expansão de Liquidez = Muito Positivo** (atua também como proteção cambial em BRL).",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
         ),
     ]
 
     blocos_md = [
-        f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
+        f"# 🏛️ Painel de Aportes Mensais (DCA & Carteira 25/25/25/25)",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
+        f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
         f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
         f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
         f"* **🏷️ DESCONTO PROFUNDO:** Ativo excelente abaixo da EMA 200 semanal com exaustão de venda (RSI Semanal <= {RSI_DESCONTO_PROFUNDO:g} ou Banda Inferior de Bollinger) + estabilização no diário\n",
@@ -644,8 +648,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
 
     resumo_blocos = {}
 
-    for titulo, chave_classe, desc_filtro, nota_fiscal in secoes:
-        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_fiscal}\n")
+    for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
+        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
+
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
         if chave_classe != "Dividendos":

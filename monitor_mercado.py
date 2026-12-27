@@ -7,7 +7,7 @@ import yfinance as yf
 import pandas as pd
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from ta.momentum import StochRSIIndicator
+from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
@@ -17,6 +17,8 @@ RSI_PERIODO = 14
 K_SUAVIZACAO = 3
 D_SUAVIZACAO = 3
 NIVEL_SOBREVENDA = 20.0
+RSI_MINIMO_ALTA = 50.0
+
 
 TOP_N_CRIPTOS = 35
 VOL_MIN_ACOES_BRL = 15_000_000
@@ -138,7 +140,8 @@ def enviar_telegram(mensagem):
         print(f"Erro ao conectar Telegram: {e}")
 
 
-def calcular_stoch_rsi(df):
+def calcular_indicadores(df):
+    df["rsi_padrao"] = RSIIndicator(close=df["Close"], window=RSI_PERIODO).rsi()
     stoch = StochRSIIndicator(
         close=df["Close"],
         window=RSI_PERIODO,
@@ -148,6 +151,7 @@ def calcular_stoch_rsi(df):
     df["stoch_k"] = stoch.stochrsi_k() * 100
     df["stoch_d"] = stoch.stochrsi_d() * 100
     return df
+
 
 def verificar_tendencia_hibrida(df):
     qtd = len(df)
@@ -234,90 +238,124 @@ def obter_dados_yf(ticker, periodo, intervalo):
         df.columns = df.columns.get_level_values(0)
     return df.dropna()
 
+def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, d_dia):
+    if k_sem <= NIVEL_SOBREVENDA and k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia:
+        return "🔥 DUPLO FUNDO (Ouro)"
+    if k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia and rsi_dia >= 45.0:
+        return "🟢 PULLBACK RÁPIDO"
+    if k_dia <= NIVEL_SOBREVENDA and k_dia > d_dia:
+        return "🟢 GATILHO DIÁRIO"
+    if k_sem <= NIVEL_SOBREVENDA or k_dia <= 30.0:
+        return "🟡 NO RADAR"
+    return None
+
+def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
+    """Função única que valida Semanal + Diário, dispara alerta e retorna o registro para a tabela."""
+    tend_sem, nome_ema_sem, val_ema_sem = verificar_tendencia_hibrida(df_sem)
+    if not tend_sem:
+        return None
+
+    tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
+    if not tend_dia:
+        return None
+
+    df_sem = calcular_indicadores(df_sem)
+    rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
+    k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
+
+    if rsi_sem < RSI_MINIMO_ALTA:
+        return None
+
+    df_dia = calcular_indicadores(df_dia)
+    dia_atual, dia_ant = df_dia.iloc[-1], df_dia.iloc[-2]
+
+    rsi_dia = round(float(dia_atual["rsi_padrao"]), 1)
+    k_atual, d_atual = float(dia_atual["stoch_k"]), float(dia_atual["stoch_d"])
+    k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
+    preco = float(dia_atual["Close"])
+    preco_fmt = info["fmt_preco"](preco)
+
+    cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
+    em_sobrevenda = (k_ant < NIVEL_SOBREVENDA) or (k_atual < NIVEL_SOBREVENDA)
+
+    if permitir_alerta and cruzou_cima and em_sobrevenda and historico.get(info["chave_hist"]) != hoje_str:
+        cenario = "Duplo Fundo / Ouro (Sem + Dia <= 20)" if k_sem <= NIVEL_SOBREVENDA else "Pullback Rápido em Tendência Forte"
+        msg = (
+            f"{info['emoji']} *OPORTUNIDADE {info['titulo']} ({hora_atual})*\n"
+            f"📌 *Cenário:* {cenario}\n"
+            f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
+            f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
+            f"📊 *Gráfico Semanal (Macro):*\n"
+            f"• Preço > {nome_ema_sem} ({info['fmt_preco'](val_ema_sem)}) ✅\n"
+            f"• *RSI Padrão Semanal:* {rsi_sem} (>= 50 ✅)\n"
+            f"• *StochRSI Semanal:* {k_sem}\n\n"
+            f"🎯 *Gráfico Diário (Timing):*\n"
+            f"• Preço > {nome_ema_dia} ({info['fmt_preco'](val_ema_dia)}) ✅\n"
+            f"• *RSI Padrão Diário:* {rsi_dia}\n"
+            f"• *StochRSI Diário:* K ({k_atual:.1f}) cruzou acima de D ({d_atual:.1f})"
+        )
+        enviar_telegram(msg)
+        historico[info["chave_hist"]] = hoje_str
+        salvar_historico(historico)
+        print(f"[{hora_atual}] Alerta enviado: {info['nome']} ({info['classe']})")
+
+    k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
+    status = classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia_r, d_dia_r)
+    if not status:
+        return None
+
+    return {
+        "Classe": info["classe"],
+        "Ativo": info["nome"],
+        "Preco": preco_fmt,
+        "RSI_Sem": rsi_sem,
+        "Stoch_Sem": k_sem,
+        "RSI_Dia": rsi_dia,
+        "Stoch_Dia": f"{k_dia_r} (D:{d_dia_r})",
+        "Stoch_Dia_Num": k_dia_r,
+        "Status": status
+    }
+
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
-    print("Coletando e analisando Top Criptomoedas (Passada Única)...")
-    registros_painel = []
+    print("Coletando e analisando Top Criptomoedas...")
+    registros = []
 
     for simbolo in obter_top_criptos_binance(TOP_N_CRIPTOS):
         try:
             df_sem = obter_candles_binance(simbolo, "1w", limite=250)
-            tend_sem, nome_ema_sem, val_ema_sem = verificar_tendencia_hibrida(df_sem)
-            if not tend_sem:
-                continue
-
-            df_sem = calcular_stoch_rsi(df_sem)
-            k_sem = round(df_sem["stoch_k"].iloc[-1], 1)
-
             df_dia = obter_candles_binance(simbolo, "1d", limite=250)
-            tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
-            if not tend_dia:
-                continue
+            moeda = simbolo.replace("USDT", "")
 
-            df_dia = calcular_stoch_rsi(df_dia)
-            dia_atual = df_dia.iloc[-1]
-            dia_ant = df_dia.iloc[-2]
-
-            k_atual, d_atual = dia_atual["stoch_k"], dia_atual["stoch_d"]
-            k_ant, d_ant = dia_ant["stoch_k"], dia_ant["stoch_d"]
-            preco = float(dia_atual["Close"])
-
-            # 1. Dispara alerta imediato se cruzou para cima na sobrevenda
-            chave_hist = f"CRYPTO_{simbolo}"
-            cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
-            em_sobrevenda = (k_ant < NIVEL_SOBREVENDA) or (k_atual < NIVEL_SOBREVENDA)
-
-            if cruzou_cima and em_sobrevenda and historico.get(chave_hist) != hoje_str:
-                moeda = simbolo.replace("USDT", "")
-                msg = (
-                    f"🪙 *OPORTUNIDADE CRIPTO ({moeda}/USDT - {hora_atual})*\n\n"
-                    f"*Cotação Atual:* ${preco:,.4f}\n"
-                    f"*Qualidade:* Top {TOP_N_CRIPTOS} Liquidez Global Binance ✅\n\n"
-                    f"📊 *Filtro Semanal:*\n"
-                    f"• Preço > {nome_ema_sem} (${val_ema_sem:,.4f}) ✅\n"
-                    f"• StochRSI Semanal (K): {k_sem:.1f}\n\n"
-                    f"🎯 *Gatilho Diário:*\n"
-                    f"• Preço > {nome_ema_dia} (${val_ema_dia:,.4f}) ✅\n"
-                    f"• StochRSI Diário: K ({k_atual:.1f}) cruzou acima de D ({d_atual:.1f})"
-                )
-                enviar_telegram(msg)
-                historico[chave_hist] = hoje_str
-                salvar_historico(historico)
-                print(f"[{hora_atual}] Alerta Cripto enviado: {simbolo}")
-
-            # 2. Guarda para o painel e resumo semanal apenas se Stoch Semanal <= 20
-            if k_sem <= NIVEL_SOBREVENDA:
-                k_dia_r = round(k_atual, 1)
-                d_dia_r = round(d_atual, 1)
-                status = "🟢 GATILHO IMEDIATO" if (k_dia_r <= NIVEL_SOBREVENDA and k_dia_r > d_dia_r) else "🟡 ZONA DE COMPRA"
-                registros_painel.append({
-                    "Classe": "Cripto",
-                    "Ativo": simbolo.replace("USDT", ""),
-                    "Preco": f"${preco:,.4f}",
-                    "EMA_Semanal": nome_ema_sem,
-                    "Stoch_Semanal_K": k_sem,
-                    "EMA_Diaria": nome_ema_dia,
-                    "Stoch_Diario_K": k_dia_r,
-                    "Stoch_Diario_D": d_dia_r,
-                    "Status": status
-                })
+            info = {
+                "classe": "Cripto",
+                "nome": moeda,
+                "titulo": f"CRIPTO ({moeda}/USDT)",
+                "emoji": "🪙",
+                "chave_hist": f"CRYPTO_{simbolo}",
+                "fmt_preco": lambda v: f"${v:,.4f}",
+                "extra_label": "Qualidade",
+                "extra_valor": f"Top {TOP_N_CRIPTOS} Liquidez Global Binance"
+            }
+            item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual)
+            if item:
+                registros.append(item)
         except Exception as e:
             print(f"Erro Cripto {simbolo}: {e}")
 
-    return registros_painel
+    return registros
 
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
-    # Se a B3 estiver fechada e já houver painel salvo, reaproveita os dados da B3 sem baixar tudo de novo
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
-            df_b3_antigo = df_antigo[df_antigo["Classe"] != "Cripto"]
-            print("B3 fechada: reaproveitando dados da B3 do último pregão (economia de tempo).")
-            return df_b3_antigo.to_dict("records")
+            if {"RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
+                print("B3 fechada: reaproveitando dados da B3 do último pregão.")
+                return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
         except Exception:
             pass
 
-    print("Coletando e analisando Universo Dinâmico da B3 (Passada Única)...")
-    registros_painel = []
+    print("Coletando e analisando Universo Dinâmico da B3...")
+    registros = []
     lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
@@ -327,85 +365,44 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             if len(df_dia) < 60:
                 continue
 
-            vol_financeiro_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
-            if vol_financeiro_medio < vol_minimo:
-                continue
-
-            tend_dia, nome_ema_dia, val_ema_dia = verificar_tendencia_hibrida(df_dia)
-            if not tend_dia:
+            vol_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
+            if vol_medio < vol_minimo:
                 continue
 
             df_sem = obter_dados_yf(ticker, periodo="max", intervalo="1wk")
-            tend_sem, nome_ema_sem, val_ema_sem = verificar_tendencia_hibrida(df_sem)
-            if not tend_sem:
-                continue
+            nome_limpo = ticker.replace(".SA", "")
+            permitir_alerta = pregao_aberto and (str(df_dia.index[-1].date()) == hoje_str)
 
-            df_sem = calcular_stoch_rsi(df_sem)
-            k_sem = round(df_sem["stoch_k"].iloc[-1], 1)
-
-            df_dia = calcular_stoch_rsi(df_dia)
-            dia_atual = df_dia.iloc[-1]
-            dia_ant = df_dia.iloc[-2]
-
-            k_atual, d_atual = dia_atual["stoch_k"], dia_atual["stoch_d"]
-            k_ant, d_ant = dia_ant["stoch_k"], dia_ant["stoch_d"]
-            preco = float(dia_atual["Close"])
-
-            # 1. Dispara alerta imediato apenas durante o pregão de hoje
-            chave_hist = f"B3_{categoria}_{ticker}"
-            cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
-            em_sobrevenda = (k_ant < NIVEL_SOBREVENDA) or (k_atual < NIVEL_SOBREVENDA)
-
-            if pregao_aberto and str(dia_atual.name.date()) == hoje_str:
-                if cruzou_cima and em_sobrevenda and historico.get(chave_hist) != hoje_str:
-                    nome_limpo = ticker.replace(".SA", "")
-                    vol_milhoes = vol_financeiro_medio / 1_000_000
-                    msg = (
-                        f"🇧🇷 *OPORTUNIDADE B3 [{categoria.upper()}] ({hora_atual})*\n\n"
-                        f"*Ativo:* {nome_limpo}\n"
-                        f"*Classe:* {categoria}\n"
-                        f"*Cotação Atual:* R$ {preco:,.2f}\n"
-                        f"*Liquidez Média (20d):* R$ {vol_milhoes:,.1f} milhões/dia ✅\n\n"
-                        f"📊 *Filtro Semanal:*\n"
-                        f"• Preço > {nome_ema_sem} (R$ {val_ema_sem:,.2f}) ✅\n"
-                        f"• StochRSI Semanal (K): {k_sem:.1f}\n\n"
-                        f"🎯 *Gatilho Diário:*\n"
-                        f"• Preço > {nome_ema_dia} (R$ {val_ema_dia:,.2f}) ✅\n"
-                        f"• StochRSI Diário: K ({k_atual:.1f}) cruzou acima de D ({d_atual:.1f})"
-                    )
-                    enviar_telegram(msg)
-                    historico[chave_hist] = hoje_str
-                    salvar_historico(historico)
-                    print(f"[{hora_atual}] Alerta B3 ({categoria}) enviado: {nome_limpo}")
-
-            # 2. Guarda para o painel e resumo semanal apenas se Stoch Semanal <= 20
-            if k_sem <= NIVEL_SOBREVENDA:
-                k_dia_r = round(k_atual, 1)
-                d_dia_r = round(d_atual, 1)
-                status = "🟢 GATILHO IMEDIATO" if (k_dia_r <= NIVEL_SOBREVENDA and k_dia_r > d_dia_r) else "🟡 ZONA DE COMPRA"
-                registros_painel.append({
-                    "Classe": categoria,
-                    "Ativo": ticker.replace(".SA", ""),
-                    "Preco": f"R$ {preco:,.2f}",
-                    "EMA_Semanal": nome_ema_sem,
-                    "Stoch_Semanal_K": k_sem,
-                    "EMA_Diaria": nome_ema_dia,
-                    "Stoch_Diario_K": k_dia_r,
-                    "Stoch_Diario_D": d_dia_r,
-                    "Status": status
-                })
+            info = {
+                "classe": categoria,
+                "nome": nome_limpo,
+                "titulo": f"B3 [{categoria.upper()}]",
+                "emoji": "🇧🇷",
+                "chave_hist": f"B3_{categoria}_{ticker}",
+                "fmt_preco": lambda v: f"R$ {v:,.2f}",
+                "extra_label": "Liquidez Média (20d)",
+                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia"
+            }
+            item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta)
+            if item:
+                registros.append(item)
         except Exception as e:
             print(f"Erro B3 {ticker}: {e}")
 
-    return registros_painel
+    return registros
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
-    colunas = ["Classe", "Ativo", "Preco", "EMA_Semanal", "Stoch_Semanal_K", "EMA_Diaria", "Stoch_Diario_K", "Stoch_Diario_D", "Status"]
+    colunas = ["Classe", "Ativo", "Preco", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
+
     if not df_painel.empty:
-        df_painel = df_painel.sort_values(by=["Classe", "Stoch_Semanal_K", "Stoch_Diario_K"])
-    df_painel.to_csv("painel_mercado.csv", index=False)
-    sincronizar_mensagem_fixada(df_painel, historico, hoje_str, hora_atual)
+        ordem_status = {"🔥 DUPLO FUNDO (Ouro)": 1, "🟢 PULLBACK RÁPIDO": 2, "🟢 GATILHO DIÁRIO": 3, "🟡 NO RADAR": 4}
+        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(5)
+        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Dia_Num"]).drop(columns=["Ordem"])
+
+    df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
+    df_export.to_csv("painel_mercado.csv", index=False)
+    sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
 
     secoes = [
         ("🚀 Ações de Crescimento", "Crescimento"),
@@ -417,33 +414,39 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     ]
 
     blocos_md = [
-        f"# 🎯 Painel de Oportunidades de Compra (Cripto & B3)",
+        f"# 🎯 Painel de Monitoramento (4 Indicadores: Semanal + Diário)",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
-        f"**Critérios ativos:** Preço acima da EMA Semanal e Diária + **StochRSI Semanal (K) <= 20**.\n",
-        f"* **🟢 GATILHO IMEDIATO:** Semanal <= 20 e Diário cruzando para cima na sobrevenda (<= 20)\n",
-        f"* **🟡 ZONA DE COMPRA:** Semanal já descontado (<= 20), aguardando cruzamento no Diário\n"
+        f"**Chave Geral Ativa:** Preço > EMA Semanal/Diária + **RSI Padrão Semanal >= 50**.\n",
+        f"* **🔥 DUPLO FUNDO (Ouro):** StochRSI Semanal <= 20 e Diário <= 20 cruzando para cima\n",
+        f"* **🟢 PULLBACK RÁPIDO:** StochRSI Diário <= 20 cruzando para cima com RSI Padrão Diário >= 45\n",
+        f"* **🟢 GATILHO DIÁRIO:** StochRSI Diário <= 20 cruzando para cima (correção mais profunda no diário)\n",
+        f"* **🟡 NO RADAR:** StochRSI Semanal <= 20 ou Diário <= 30 (aguardando cruzamento de alta)\n"
     ]
 
     resumo_blocos = {}
     for titulo, chave_classe in secoes:
         blocos_md.append(f"\n---\n## {titulo}\n")
-        df_classe = df_painel[df_painel["Classe"] == chave_classe].drop(columns=["Classe"])
+        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
         if df_classe.empty:
-            blocos_md.append("_Nenhuma oportunidade com StochRSI Semanal <= 20 nesta classe no momento._\n")
-            resumo_blocos[chave_classe] = "• Nenhuma oportunidade com Stoch Semanal <= 20 no momento."
+            blocos_md.append("_Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no momento._\n")
+            resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
         else:
             blocos_md.append(df_classe.to_markdown(index=False) + "\n")
             top5 = df_classe.head(5)
             resumo_blocos[chave_classe] = "\n".join(
-                [f"• *{row['Ativo']}*: {row['Preco']} (Sem: {row['Stoch_Semanal_K']} | Dia: {row['Stoch_Diario_K']})" for _, row in top5.iterrows()]
+                [
+                    f"• *{row['Ativo']}* ({row['Preco']}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']} | RSI Dia: {row['RSI_Dia']} | Stoch Dia: {row['Stoch_Dia']}"
+                    for _, row in top5.iterrows()
+                ]
             )
 
     with open("painel_mercado.md", "w", encoding="utf-8") as f:
         f.write("\n".join(blocos_md))
+
     if enviar_resumo_domingo:
         msg = (
-            f"📋 *RADAR SEMANAL - APENAS OPORTUNIDADES DE COMPRA*\n"
-            f"_Filtro ativo: Tendência Semanal + Diária de alta e StochRSI Semanal <= 20:_\n\n"
+            f"📋 *RADAR SEMANAL - MATRIZ COMPLETA (SEM + DIA)*\n"
+            f"_Chave Geral: Tendência de Alta + RSI Padrão Semanal >= 50:_\n\n"
             f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
             f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
             f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
@@ -451,9 +454,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
             f"🌎 *BDRs (EMPRESAS GLOBAIS):*\n{resumo_blocos['BDR']}\n\n"
             f"🪙 *CRIPTOMOEDAS (TOP 35 LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
         )
-        enviar_telegram(msg)
-        historico["RESUMO_SEMANAL"] = hoje_str
-        salvar_historico(historico)
+    enviar_telegram(msg)
+    historico["RESUMO_SEMANAL"] = hoje_str
+    salvar_historico(historico)
 
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://github" + ".com/danillosrangel/meuradar/blob/main/painel_mercado.md"

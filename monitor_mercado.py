@@ -44,8 +44,6 @@ def limpar_numero_br(serie):
             return 0.0
     return serie.apply(converter)
 
-from bs4 import BeautifulSoup
-
 def ler_tabela_fundamentus(url, headers):
     resp = requests.get(url, headers=headers, timeout=20)
     resp.encoding = "ISO-8859-1"

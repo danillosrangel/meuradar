@@ -239,6 +239,51 @@ def obter_dados_yf(ticker, periodo, intervalo):
         df.columns = df.columns.get_level_values(0)
     return df.dropna()
 
+def detectar_divergencia_alta(df, janela=35, ordem=2):
+    """
+    Detecta Divergência Clássica ou Oculta de Alta nos últimos 'janela' candles.
+    Compara os dois últimos fundos locais (pivots) de Preço (Close/Low) vs RSI Padrão.
+    """
+    if len(df) < janela + ordem * 2:
+        return None
+
+    recorte = df.tail(janela).copy()
+    precos = recorte["Close"].values
+    rsis = recorte["rsi_padrao"].values
+
+    fundos = []
+    # Percorre candles procurando fundos locais (menores que 'ordem' vizinhos à esquerda e direita)
+    for i in range(ordem, len(recorte) - ordem):
+        eh_fundo = True
+        for k in range(1, ordem + 1):
+            if precos[i] > precos[i - k] or precos[i] > precos[i + k]:
+                eh_fundo = False
+                break
+        if eh_fundo:
+            fundos.append((i, precos[i], rsis[i]))
+
+    if len(fundos) < 2:
+        return None
+
+    # Pega os dois fundos mais recentes (fundo1 = anterior, fundo2 = atual)
+    idx1, preco1, rsi1 = fundos[-2]
+    idx2, preco2, rsi2 = fundos[-1]
+
+    # Garante que o fundo mais recente aconteceu nas últimas 6 semanas e há espaço entre eles
+    if (len(recorte) - 1 - idx2) > 6 or (idx2 - idx1) < 3:
+        return None
+
+    # 1. Divergência Clássica de Alta: Preço cai (fundo mais baixo), RSI sobe (fundo mais alto)
+    if preco2 < preco1 and rsi2 > rsi1 and rsi1 < 50:
+        return "Clássica (Exaustão)"
+
+    # 2. Divergência Oculta de Alta: Preço sobe (fundo mais alto), RSI cai (fundo mais baixo)
+    if preco2 > preco1 and rsi2 < rsi1:
+        return "Oculta (Continuação)"
+
+    return None
+
+
 def verificar_tendencia_hibrida(df):
     qtd = len(df)
     if qtd >= 205:
@@ -256,14 +301,17 @@ def verificar_tendencia_hibrida(df):
     # No DCA, aceita ativos até 5% abaixo da EMA semanal (zona de suporte de longo prazo)
     return (fechamento >= valor_ma * 0.95), f"EMA {periodo}", valor_ma
 
-def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem):
+def classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_sem):
     # 1. Esticado demais no semanal: não aportar este mês
     if rsi_sem >= 70.0 and k_sem >= 80.0:
         return "🔴 AGUARDAR (Esticado)"
-    # 2. Desconto profundo no ciclo semanal ou encostado na média de 200 semanas
+    # 2. Divergência de alta confirmada no gráfico semanal (Sinal Institucional)
+    if div_sem and rsi_sem <= 62.0:
+        return "💎 APORTE OURO (Divergência)"
+    # 3. Desconto profundo no ciclo semanal ou encostado na EMA 200 semanal
     if k_sem <= NIVEL_SOBREVENDA or dist_ma_sem <= 5.0:
         return "🟢 APORTE FORTE (Desconto)"
-    # 3. Lateralização saudável (tempo a favor) ou pullback no diário
+    # 4. Lateralização saudável (tempo a favor) ou pullback no diário
     if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
         return "🟡 ACUMULAÇÃO / DCA"
     return None
@@ -280,6 +328,9 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     if rsi_sem < RSI_MINIMO_LONGO_PRAZO:
         return None
 
+    # Detecta divergência clássica ou oculta no gráfico semanal
+    div_sem = detectar_divergencia_alta(df_sem)
+
     df_dia = calcular_indicadores(df_dia)
     dia_atual, dia_ant = df_dia.iloc[-1], df_dia.iloc[-2]
 
@@ -291,19 +342,24 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     dist_ma_sem = round(((preco - val_ma_sem) / val_ma_sem) * 100, 1)
 
     k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
-    status = classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia_r, dist_ma_sem)
+    status = classificar_oportunidade(rsi_sem, k_sem, rsi_dia, k_dia_r, dist_ma_sem, div_sem)
     if not status:
         return None
 
-    # Dispara alerta imediato no Telegram apenas quando surgir janela de APORTE FORTE
+    # Dispara alerta imediato no Telegram quando surgir APORTE OURO (Divergência) ou APORTE FORTE com cruzamento diário
     cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
-    if permitir_alerta and status == "🟢 APORTE FORTE (Desconto)" and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
+    eh_oportunidade_top = status in ["💎 APORTE OURO (Divergência)", "🟢 APORTE FORTE (Desconto)"]
+
+    if permitir_alerta and eh_oportunidade_top and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
+        linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
         msg = (
             f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
+            f"📌 *Classificação:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
             f"🏛️ *Longo Prazo (Semanal):*\n"
             f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% ({info['fmt_preco'](val_ma_sem)})\n"
+            f"{linha_div}"
             f"• *RSI Semanal:* {rsi_sem} | *StochRSI Semanal:* {k_sem}\n\n"
             f"🎯 *Timing (Diário):*\n"
             f"• *RSI Diário:* {rsi_dia} | *StochRSI Diário:* {k_dia_r} (D:{d_dia_r})"
@@ -317,6 +373,7 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "Ativo": info["nome"],
         "Preco": preco_fmt,
         "Dist_MA_Sem": f"{dist_ma_sem:+.1f}% ({nome_ma_sem})",
+        "Div_Semanal": div_sem if div_sem else "—",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
@@ -324,7 +381,6 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "Stoch_Dia_Num": k_dia_r,
         "Status": status
     }
-
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
@@ -358,7 +414,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
-            if {"Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
+            if {"Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}.issubset(df_antigo.columns):
                 print("B3 fechada: reaproveitando dados da B3 do último pregão.")
                 return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
         except Exception:
@@ -402,17 +458,18 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
-    colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
-    df_painel = pd.DataFrame(registros, columns=colunas)
+    colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
+df_painel = pd.DataFrame(registros, columns=colunas)
 
-    if not df_painel.empty:
-        ordem_status = {
-            "🟢 APORTE FORTE (Desconto)": 1,
-            "🟡 ACUMULAÇÃO / DCA": 2,
-            "🔴 AGUARDAR (Esticado)": 3
-        }
-        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
-        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
+if not df_painel.empty:
+    ordem_status = {
+        "💎 APORTE OURO (Divergência)": 0,
+        "🟢 APORTE FORTE (Desconto)": 1,
+        "🟡 ACUMULAÇÃO / DCA": 2,
+        "🔴 AGUARDAR (Esticado)": 3
+    }
+    df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
+    df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
@@ -486,7 +543,7 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
         return
 
     total = len(df_export)
-    aporte_forte = len(df_export[df_export["Status"].str.contains("APORTE FORTE", na=False)])
+    aporte_forte = len(df_export[df_export["Status"].str.contains("APORTE OURO|APORTE FORTE", na=False)])
     acumulacao = len(df_export[df_export["Status"].str.contains("ACUMULAÇÃO", na=False)])
     
     texto_fixado = (

@@ -54,6 +54,19 @@ function injetarBaseUI(paginaAtiva) {
   `;
   document.body.prepend(nav);
 }
+function parseCsvNativo(texto) {
+  const linhas = texto.trim().split(/\r?\n/);
+  if (linhas.length < 2) return [];
+  const cabecalhos = linhas[0].split(",").map(h => h.trim());
+  return linhas.slice(1).map(linha => {
+    const valores = linha.split(",");
+    const obj = {};
+    cabecalhos.forEach((col, i) => {
+      obj[col] = (valores[i] || "").trim();
+    });
+    return obj;
+  });
+}
 
 async function carregarDadosRadar() {
   const ts = Date.now();
@@ -68,10 +81,11 @@ async function carregarDadosRadar() {
 
   const config = await respCfg.json();
   const csvTexto = await respCsv.text();
-  const ativos = Papa.parse(csvTexto, { header: true, skipEmptyLines: true }).data;
+  const ativos = parseCsvNativo(csvTexto);
 
   return { config, ativos };
 }
+
 
 async function salvarConfigGitHub(novoConfig, mensagemCommit) {
   let token = localStorage.getItem("gh_pat_radar");

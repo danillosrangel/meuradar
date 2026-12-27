@@ -41,13 +41,17 @@ def limpar_numero_br(serie):
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
     ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo)
+    acoes_conhecidas = set()
 
-        # 1. AÇÕES DE LONGO PRAZO: Crescimento Sólido vs. Dividendos Sustentáveis
+    # 1. AÇÕES DE LONGO PRAZO: Top 15 Maiores Pagadoras de Dividendos e Top 15 Crescimento
     try:
-        url_acoes = "https://fundamentus.com.br" + "/resultado.php"
+        url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
         resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
         df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
-        
+
+        df_acoes["Papel"] = df_acoes["Papel"].astype(str).str.strip()
+        acoes_conhecidas = set(df_acoes["Papel"].unique())
+
         df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
         df_acoes["DY_num"] = limpar_numero_br(df_acoes["Div.Yield"])
         df_acoes["ROE_num"] = limpar_numero_br(df_acoes["ROE"])
@@ -65,62 +69,109 @@ def obter_universo_b3_dinamico():
             (df_acoes["Div_PL_num"] <= 1.5)
         ]
 
-        # Pagadoras de Dividendos Sustentáveis (DY entre 6% e 14% evita armadilhas, ROE >= 12%, P/VP <= 2.5)
-        divs = base_acoes[
-            (base_acoes["DY_num"].between(6.0, 14.0)) &
-            (base_acoes["ROE_num"] >= 12.0) &
-            (base_acoes["PVP_num"] <= 2.5)
-        ]
-        for papel in divs["Papel"].unique():
+        # Top 15 Melhores e Maiores Pagadoras de Dividendos (DY entre 7% e 15%, ROE >= 12%, P/VP <= 2.5)
+        divs = (
+            base_acoes[
+                (base_acoes["DY_num"].between(7.0, 15.0)) &
+                (base_acoes["ROE_num"] >= 12.0) &
+                (base_acoes["PVP_num"] <= 2.5)
+            ]
+            .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
+            .drop_duplicates(subset=["Papel"])
+            .head(15)
+        )
+        for papel in divs["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Dividendos", 15_000_000))
 
-        # Crescimento Consistente (Cresc. Receita 5a >= 10%, ROE >= 15%, Margem >= 10%)
-        cresc = base_acoes[
-            (base_acoes["Cresc_num"] >= 10.0) &
-            (base_acoes["ROE_num"] >= 15.0) &
-            (base_acoes["Margem_num"] >= 10.0)
-        ]
-        for papel in cresc["Papel"].unique():
+        # Top 15 Crescimento Consistente (Cresc. Receita 5a >= 10%, ROE >= 15%, Margem >= 10%)
+        cresc = (
+            base_acoes[
+                (base_acoes["Cresc_num"] >= 10.0) &
+                (base_acoes["ROE_num"] >= 15.0) &
+                (base_acoes["Margem_num"] >= 10.0)
+            ]
+            .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
+            .drop_duplicates(subset=["Papel"])
+            .head(15)
+        )
+        for papel in cresc["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "Crescimento", 15_000_000))
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
-    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE (P/VP sem ágio exagerado e liquidez alta)
+    # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE: Top 15 Maiores Pagadores com P/VP justo
     fiis_conhecidos = set()
     try:
-        url_fiis = "https://fundamentus.com.br" + "/fii_resultado.php"
+        url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
         resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
         df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
-        
+
+        df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
+        fiis_conhecidos = set(df_fiis["Papel"].unique())
+
         df_fiis["Liq_num"] = limpar_numero_br(df_fiis["Liquidez"])
         df_fiis["DY_num"] = limpar_numero_br(df_fiis["Dividend Yield"])
         df_fiis["PVP_num"] = limpar_numero_br(df_fiis["P/VP"])
 
-        fiis_conhecidos = set(df_fiis["Papel"].unique())
-        fiis_filtrados = df_fiis[
-            (df_fiis["Liq_num"] >= 1_500_000) &
-            (df_fiis["DY_num"].between(8.0, 14.5)) &
-            (df_fiis["PVP_num"].between(0.80, 1.05))
-        ]
-        for papel in fiis_filtrados["Papel"].unique():
+        fiis_filtrados = (
+            df_fiis[
+                (df_fiis["Liq_num"] >= 1_500_000) &
+                (df_fiis["DY_num"].between(8.5, 14.5)) &
+                (df_fiis["PVP_num"].between(0.80, 1.05))
+            ]
+            .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
+            .drop_duplicates(subset=["Papel"])
+            .head(15)
+        )
+        for papel in fiis_filtrados["Papel"]:
             ativos_categorizados.append((f"{papel}.SA", "FII", 1_500_000))
     except Exception as e:
         print(f"Erro ao buscar FIIs no Fundamentus: {e}")
 
-    # 3. ETFs e BDRs (via lista pública gratuita da brapi.dev)
+    # 3. ETFs REAIS E BDRs: Top 15 por Liquidez (exclui Units, FIIs, Fiagros e FI-Infras)
+    etfs_principais = {
+        "BOVA11", "BOVV11", "BOVB11", "SMAL11", "IVVB11", "SPXI11", "NASD11",
+        "DIVO11", "NDIV11", "BBSD11", "IMAB11", "B5P211", "IRFM11", "IB5M11",
+        "FIXA11", "LFTB11", "LFTS11", "NTNS11", "DEBB11", "HASH11", "QBTC11",
+        "GOLD11", "MATB11", "FIND11", "ECOO11", "XFIX11"
+    }
+    termos_nao_etf = ("FIAGRO", "FI-INFRA", "INFRA", "AGRO", "FII", "IMOB")
+
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
         resp_brapi = requests.get(url_brapi, timeout=20).json()
+
+        candidatos_etf = []
+        candidatos_bdr = []
+
         for item in resp_brapi.get("stocks", []):
-            ticker = item.get("stock", "")
+            ticker = str(item.get("stock", "")).strip()
+            nome = str(item.get("name", "")).upper()
+            tipo = str(item.get("type", "")).lower()
             vol = item.get("volume", 0) or 0
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            if ticker.endswith("11") and ticker not in fiis_conhecidos and vol_fin >= 2_000_000:
-                ativos_categorizados.append((f"{ticker}.SA", "ETF", 2_000_000))
-            elif (ticker.endswith("34") or ticker.endswith("35")) and vol_fin >= 2_000_000:
-                ativos_categorizados.append((f"{ticker}.SA", "BDR", 2_000_000))
+            # ETFs reais: termina em 11, NÃO é ação/Unit, NÃO é FII e NÃO é Fiagro/FI-Infra
+            if ticker.endswith("11") and ticker not in acoes_conhecidas and ticker not in fiis_conhecidos:
+                eh_etf_valido = ("ETF" in nome) or (ticker in etfs_principais)
+                eh_fundo_credito = any(t in nome for t in termos_nao_etf)
+                if eh_etf_valido and not eh_fundo_credito and vol_fin >= 2_000_000:
+                    candidatos_etf.append((vol_fin, f"{ticker}.SA"))
+
+            # BDRs líquidos
+            elif (tipo == "bdr" or ticker.endswith(("34", "35"))) and vol_fin >= 2_000_000:
+                candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
+
+        # Ordena do maior volume financeiro para o menor e pega apenas os Top 15
+        candidatos_etf.sort(key=lambda x: x[0], reverse=True)
+        for _, ticker_sa in candidatos_etf[:15]:
+            ativos_categorizados.append((ticker_sa, "ETF", 2_000_000))
+
+        candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
+        for _, ticker_sa in candidatos_bdr[:15]:
+            ativos_categorizados.append((ticker_sa, "BDR", 2_000_000))
+
     except Exception as e:
         print(f"Erro ao buscar ETFs/BDRs na brapi: {e}")
 

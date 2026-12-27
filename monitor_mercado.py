@@ -57,6 +57,8 @@ RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
 NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
+RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
+
 
 
 def limpar_numero_br(serie):
@@ -187,14 +189,13 @@ def obter_universo_b3_dinamico():
         candidatos_fii.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
             ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—", "—"))
-
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[:cfg_etf["top_n"]]:
-            ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—"))
+            ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—"))
 
         candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_bdr[:cfg_bdr["top_n"]]:
-            ativos_categorizados.append((ticker_sa, "BDR", cfg_bdr["liq_min"], "—"))
+            ativos_categorizados.append((ticker_sa, "BDR", cfg_bdr["liq_min"], "—", "—"))
 
         print(f"Brapi -> FIIs: {min(len(candidatos_fii), cfg_fii['top_n'])} | ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])} | BDRs: {min(len(candidatos_bdr), cfg_bdr['top_n'])}")
     except Exception as e:
@@ -532,7 +533,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
-    for ticker, categoria, vol_minimo, dy_str in lista_completa:
+    for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
         try:
             df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
             if len(df_dia) < 60:
@@ -589,42 +590,41 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     c_et = CONFIG_CLASSES["ETF"]
     c_bd = CONFIG_CLASSES["BDR"]
     c_cp = CONFIG_CLASSES["Cripto"]
-
     secoes = [
         (
             "🚀 Ações de Crescimento",
             "Crescimento",
-            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L > 0, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L entre 0,1 e {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             "💰 Ações Pagadoras de Dividendos",
             "Dividendos",
-            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L > 0, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
         ),
         (
             "🏢 Fundos Imobiliários (FIIs)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
             "📦 ETFs (Renda Fixa e Índices)",
             "ETF",
-            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (
             "🌎 BDRs (Empresas Globais)",
             "BDR",
-            f"🔍 *Filtro Aplicado:* Top {c_bd['top_n']} BDRs por Liquidez >= R$ {c_bd['liq_min']/1_000_000:g}M/dia | Técnico Semanal: Preço >= {int(c_bd['fator_ema']*100)}% da EMA 200 e RSI >= {c_bd['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_bd['top_n']} BDRs por Liquidez >= R$ {c_bd['liq_min']/1_000_000:g}M/dia | Técnico Semanal: Preço >= {int(c_bd['fator_ema']*100)}% da EMA 200 e RSI >= {c_bd['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (sem isenção de R$ 20 mil). Dividendos tributados (compensando retenção na fonte no exterior)."
         ),
         (
             "🪙 Criptomoedas (Top Liquidez)",
             "Cripto",
-            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g} (ou Desconto Profundo).",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
         ),
     ]
@@ -634,6 +634,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
         f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
         f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
+        f"* **🏷️ DESCONTO PROFUNDO:** Ativo excelente abaixo da EMA 200 semanal com exaustão de venda (RSI Semanal <= {RSI_DESCONTO_PROFUNDO:g} ou Banda Inferior de Bollinger) + estabilização no diário\n",
         f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]
@@ -644,9 +645,10 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_fiscal}\n")
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
-        # Mantém a coluna DY apenas na tabela de Dividendos
         if chave_classe != "Dividendos":
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+        if chave_classe not in ["Crescimento", "Dividendos"]:
+            df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
 
         if df_classe.empty:
             blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")

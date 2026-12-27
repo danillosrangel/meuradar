@@ -459,17 +459,17 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
     colunas = ["Classe", "Ativo", "Preco", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
-df_painel = pd.DataFrame(registros, columns=colunas)
+    df_painel = pd.DataFrame(registros, columns=colunas)
 
-if not df_painel.empty:
-    ordem_status = {
-        "💎 APORTE OURO (Divergência)": 0,
-        "🟢 APORTE FORTE (Desconto)": 1,
-        "🟡 ACUMULAÇÃO / DCA": 2,
-        "🔴 AGUARDAR (Esticado)": 3
-    }
-    df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
-    df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
+    if not df_painel.empty:
+        ordem_status = {
+            "💎 APORTE OURO (Divergência)": 0,
+            "🟢 APORTE FORTE (Desconto)": 1,
+            "🟡 ACUMULAÇÃO / DCA": 2,
+            "🔴 AGUARDAR (Esticado)": 3
+        }
+        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
+        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
@@ -488,7 +488,8 @@ if not df_painel.empty:
         f"# 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
         f"**Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.\n",
-        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na média secular (<= +5%)\n",
+        f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
+        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
         f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]

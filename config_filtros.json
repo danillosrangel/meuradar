@@ -8,13 +8,13 @@
   },
   "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-    "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
+    "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",
     "decisao_juros": {
-      "Crescimento": "✅ SIM (Acumular antes da queda da Selic) — Juros caindo aliviam dívidas e impulsionam empresas de crescimento.",
-      "Dividendos": "✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.",
-      "FII": "✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.",
-      "ETF": "✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.",
-      "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar."
+      "Crescimento": "🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.",
+      "Dividendos": "🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.",
+      "FII": "🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.",
+      "ETF": "🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.",
+      "Cripto": "⚖️ PILAR DE PROTEÇÃO (Manter DCA Regular) — Depende dos juros nos EUA (Fed); equilibra o risco Brasil e protege o patrimônio em dólar."
     }
   },
   "alocacao_pilares": {

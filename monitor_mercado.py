@@ -128,7 +128,9 @@ def obter_universo_b3_dinamico():
             .head(cfg_div["top_n"])
         )
         for _, row in divs.iterrows():
-            val_str = f"P/L: {row['PL_num']:.1f} | P/VP: {row['PVP_num']:.1f}"
+            val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
+
+
             ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", cfg_div["liq_min"], f"{row['DY_num']:.1f}%", val_str))
 
         # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO (Com teto de P/L) ---
@@ -146,7 +148,8 @@ def obter_universo_b3_dinamico():
             .head(cfg_cresc["top_n"])
         )
         for _, row in cresc.iterrows():
-            val_str = f"P/L: {row['PL_num']:.1f} | P/VP: {row['PVP_num']:.1f}"
+            val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
+
             ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", cfg_cresc["liq_min"], "—", val_str))
 
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")

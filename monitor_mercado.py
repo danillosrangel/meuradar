@@ -14,15 +14,6 @@ from bs4 import BeautifulSoup
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-RSI_PERIODO = 14
-K_SUAVIZACAO = 3
-D_SUAVIZACAO = 3
-NIVEL_SOBREVENDA = 20.0
-RSI_MINIMO_LONGO_PRAZO = 40.0   # Aceita lateralização saudável (40 a 60) sem exigir euforia
-TOP_N_CRIPTOS = 15              # Foca apenas nas 15 líderes globais de maior liquidez
-VOL_MIN_ACOES_BRL = 15_000_000
-VOL_MIN_FIIS_ETFS_BRL = 2_000_000
-
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
 
@@ -117,42 +108,48 @@ def obter_universo_b3_dinamico():
         df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
 
         # --- FILTRO ISOLADO 1: AÇÕES PAGADORAS DE DIVIDENDOS ---
+        cfg_div = CONFIG_CLASSES["Dividendos"]
         divs = (
             df_acoes[
-                (df_acoes["Liq_num"] >= 5_000_000) &
+                (df_acoes["Liq_num"] >= cfg_div["liq_min"]) &
                 (df_acoes["PL_num"] > 0) &
-                (df_acoes["DY_num"].between(6.0, 18.0)) &
-                (df_acoes["ROE_num"] >= 10.0) &
-                (df_acoes["Div_PL_num"] <= 3.5)
+                (df_acoes["DY_num"].between(cfg_div["dy_min"], cfg_div["dy_max"])) &
+                (df_acoes["ROE_num"] >= cfg_div["roe_min"]) &
+                (df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"])
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
-            .head(15)
+            .head(cfg_div["top_n"])
         )
         for _, row in divs.iterrows():
-            ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", 5_000_000, f"{row['DY_num']:.1f}%"))
+            ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", cfg_div["liq_min"], f"{row['DY_num']:.1f}%"))
 
         # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO ---
+        cfg_cresc = CONFIG_CLASSES["Crescimento"]
         cresc = (
             df_acoes[
-                (df_acoes["Liq_num"] >= 5_000_000) &
+                (df_acoes["Liq_num"] >= cfg_cresc["liq_min"]) &
                 (df_acoes["PL_num"] > 0) &
-                (df_acoes["Cresc_num"] >= 3.0) &
-                (df_acoes["ROE_num"] >= 12.0) &
-                (df_acoes["Margem_num"] >= 3.0)
+                (df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"]) &
+                (df_acoes["ROE_num"] >= cfg_cresc["roe_min"]) &
+                (df_acoes["Margem_num"] >= cfg_cresc["margem_min"])
             ]
             .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
-            .head(15)
+            .head(cfg_cresc["top_n"])
         )
         for _, row in cresc.iterrows():
-            ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", 5_000_000, "—"))
+            ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", cfg_cresc["liq_min"], "—"))
 
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
     # --- FILTROS ISOLADOS 3, 4 & 5: FIIs, ETFs E BDRs (100% DINÂMICO VIA BRAPI) ---
+    cfg_fii = CONFIG_CLASSES["FII"]
+    cfg_etf = CONFIG_CLASSES["ETF"]
+    cfg_bdr = CONFIG_CLASSES["BDR"]
+
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
         resp_brapi = requests.get(url_brapi, timeout=20).json()
@@ -169,42 +166,35 @@ def obter_universo_b3_dinamico():
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            # 1. BDRs oficiais (classificados pela própria API pelo campo type == 'bdr')
             if tipo == "bdr":
-                if vol_fin >= 2_000_000:
+                if vol_fin >= cfg_bdr["liq_min"]:
                     candidatos_bdr.append((vol_fin, f"{ticker}.SA"))
 
-            # 2. Fundos listados na B3 (type == 'fund' e fora da lista de ações/Units)
             elif tipo == "fund" and ticker not in acoes_conhecidas:
-                # Na nomenclatura oficial da B3, todo Fundo Imobiliário contém 'FII' no nome
                 if "FII" in nome:
-                    if vol_fin >= 1_000_000:
+                    if vol_fin >= cfg_fii["liq_min"]:
                         candidatos_fii.append((vol_fin, f"{ticker}.SA"))
                 else:
-                    if vol_fin >= 2_000_000:
+                    if vol_fin >= cfg_etf["liq_min"]:
                         candidatos_etf.append((vol_fin, f"{ticker}.SA"))
 
-        # Top 15 FIIs mais líquidos
         candidatos_fii.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_fii[:15]:
-            ativos_categorizados.append((ticker_sa, "FII", 1_000_000, "—"))
+        for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
+            ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—"))
 
-        # Top 15 ETFs mais líquidos
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_etf[:15]:
-            ativos_categorizados.append((ticker_sa, "ETF", 2_000_000, "—"))
+        for _, ticker_sa in candidatos_etf[:cfg_etf["top_n"]]:
+            ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—"))
 
-        # Top 15 BDRs mais líquidos
         candidatos_bdr.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_bdr[:15]:
-            ativos_categorizados.append((ticker_sa, "BDR", 2_000_000, "—"))
+        for _, ticker_sa in candidatos_bdr[:cfg_bdr["top_n"]]:
+            ativos_categorizados.append((ticker_sa, "BDR", cfg_bdr["liq_min"], "—"))
 
-        print(f"Brapi -> FIIs: {min(len(candidatos_fii), 15)} | ETFs: {min(len(candidatos_etf), 15)} | BDRs: {min(len(candidatos_bdr), 15)}")
+        print(f"Brapi -> FIIs: {min(len(candidatos_fii), cfg_fii['top_n'])} | ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])} | BDRs: {min(len(candidatos_bdr), cfg_bdr['top_n'])}")
     except Exception as e:
         print(f"Erro ao buscar FIIs/ETFs/BDRs na brapi: {e}")
 
     return ativos_categorizados
-
 
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):
@@ -362,14 +352,8 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 
     return None
 
-REGRAS_TECNICAS_CLASSE = {
-    "Crescimento": {"fator_ema": 0.90, "rsi_min": 42.0},
-    "Dividendos":  {"fator_ema": 0.85, "rsi_min": 38.0},
-    "FII":         {"fator_ema": 0.75, "rsi_min": 30.0},
-    "ETF":         {"fator_ema": 0.90, "rsi_min": 40.0},
-    "BDR":         {"fator_ema": 0.90, "rsi_min": 42.0},
-    "Cripto":      {"fator_ema": 0.88, "rsi_min": 40.0},
-}
+regra = CONFIG_CLASSES[info["classe"]]
+
 
 def verificar_tendencia_hibrida(df, fator_ema=0.85):
     qtd = len(df)
@@ -470,8 +454,9 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
     registros = []
+    top_criptos = CONFIG_CLASSES["Cripto"]["top_n"]
 
-    for simbolo in obter_top_criptos_binance(TOP_N_CRIPTOS):
+    for simbolo in obter_top_criptos_binance(top_criptos):
         try:
             df_sem = obter_candles_binance(simbolo, "1w", limite=250)
             df_dia = obter_candles_binance(simbolo, "1d", limite=250)
@@ -485,9 +470,10 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                 "chave_hist": f"CRYPTO_{simbolo}",
                 "fmt_preco": lambda v: f"${v:,.4f}",
                 "extra_label": "Qualidade",
-                "extra_valor": f"Top {TOP_N_CRIPTOS} Liquidez Global Binance",
+                "extra_valor": f"Top {top_criptos} Liquidez Global Binance",
                 "dy": "—"
             }
+
             item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual)
             if item:
                 registros.append(item)

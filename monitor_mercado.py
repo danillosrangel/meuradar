@@ -9,6 +9,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
+from bs4 import BeautifulSoup
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -43,6 +44,24 @@ def limpar_numero_br(serie):
             return 0.0
     return serie.apply(converter)
 
+from bs4 import BeautifulSoup
+
+def ler_tabela_fundamentus(url, headers):
+    resp = requests.get(url, headers=headers, timeout=20)
+    resp.encoding = "ISO-8859-1"
+    soup = BeautifulSoup(resp.text, "lxml")
+    tabela = soup.find("table")
+    if not tabela:
+        return pd.DataFrame()
+    colunas = [th.get_text(strip=True) for th in tabela.find_all("th")]
+    linhas = []
+    for tr in tabela.find_all("tr")[1:]:
+        celulas = [td.get_text(strip=True) for td in tr.find_all("td")]
+        if len(celulas) == len(colunas):
+            linhas.append(celulas)
+    return pd.DataFrame(linhas, columns=colunas)
+
+
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
     ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo)
@@ -52,7 +71,7 @@ def obter_universo_b3_dinamico():
     try:
         url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
         resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
-        df_acoes = pd.read_html(StringIO(resp_acoes.text), converters={i: str for i in range(25)})[0]
+        df_acoes = ler_tabela_fundamentus(url_acoes, headers)
 
         df_acoes["Papel"] = df_acoes["Papel"].astype(str).str.strip()
         acoes_conhecidas = set(df_acoes["Papel"].unique())
@@ -115,7 +134,7 @@ def obter_universo_b3_dinamico():
     try:
         url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
         resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
-        df_fiis = pd.read_html(StringIO(resp_fiis.text), converters={i: str for i in range(25)})[0]
+        df_fiis = ler_tabela_fundamentus(url_fiis, headers)
 
         df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
         fiis_conhecidos = set(df_fiis["Papel"].unique())

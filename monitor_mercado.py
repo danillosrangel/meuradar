@@ -44,7 +44,7 @@ def obter_universo_b3_dinamico():
 
         # 1. AÇÕES DE LONGO PRAZO: Crescimento Sólido vs. Dividendos Sustentáveis
     try:
-        url_acoes = "https://" + "https://fundamentus.com.br" + "/resultado.php"
+        url_acoes = "https://fundamentus.com.br" + "/resultado.php"
         resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
         df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
         
@@ -88,7 +88,7 @@ def obter_universo_b3_dinamico():
     # 2. FUNDOS IMOBILIÁRIOS DE QUALIDADE (P/VP sem ágio exagerado e liquidez alta)
     fiis_conhecidos = set()
     try:
-        url_fiis = "https://" + "https://fundamentus.com.br" + "/fii_resultado.php"
+        url_fiis = "https://fundamentus.com.br" + "/fii_resultado.php"
         resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
         df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
         

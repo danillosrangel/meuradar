@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 10:49 (Horário de Brasília)
+**Última atualização:** 2026-12-27 10:56 (Horário de Brasília)
 
 **Critérios Ativos:** Qualidade Fundamentalista Rígida + Suporte Secular (EMA 200 Semanal) + **RSI Semanal >= 40**.
 
@@ -86,6 +86,6 @@ _Nenhum ativo desta classe engatilhado ou no radar com RSI Semanal >= 50 no mome
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $800.0000 | +137.5% (EMA 200) | —             |      48.3 |         4.7 |      53.5 | 97.4 (D:95.5) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0614   | -8.8% (EMA 50)    | —             |      54.5 |        25.1 |      62.3 | 73.4 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9995   | -0.0% (EMA 50)    | —             |      47.9 |        41.4 |      45.8 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $803.0000 | +138.4% (EMA 200) | —             |      48.4 |         4.8 |      53.7 | 97.8 (D:95.7) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0613   | -8.9% (EMA 50)    | —             |      54.5 |        25.1 |      62.2 | 73.3 (D:81.7) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9995   | -0.0% (EMA 50)    | —             |      47.9 |        41.5 |      45.9 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

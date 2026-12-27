@@ -1,0 +1,52 @@
+{
+  "geral": {
+    "rsi_periodo": 14,
+    "k_suavizacao": 3,
+    "d_suavizacao": 3,
+    "nivel_sobrevenda": 20.0
+  },
+  "classes": {
+    "Crescimento": {
+      "top_n": 15,
+      "liq_min": 5000000,
+      "cresc_min": 3.0,
+      "roe_min": 12.0,
+      "margem_min": 3.0,
+      "fator_ema": 0.90,
+      "rsi_min": 42.0
+    },
+    "Dividendos": {
+      "top_n": 15,
+      "liq_min": 5000000,
+      "dy_min": 6.0,
+      "dy_max": 18.0,
+      "roe_min": 10.0,
+      "div_pl_max": 3.5,
+      "fator_ema": 0.85,
+      "rsi_min": 38.0
+    },
+    "FII": {
+      "top_n": 15,
+      "liq_min": 1000000,
+      "fator_ema": 0.75,
+      "rsi_min": 30.0
+    },
+    "ETF": {
+      "top_n": 15,
+      "liq_min": 2000000,
+      "fator_ema": 0.90,
+      "rsi_min": 40.0
+    },
+    "BDR": {
+      "top_n": 15,
+      "liq_min": 2000000,
+      "fator_ema": 0.90,
+      "rsi_min": 42.0
+    },
+    "Cripto": {
+      "top_n": 15,
+      "fator_ema": 0.88,
+      "rsi_min": 40.0
+    }
+  }
+}

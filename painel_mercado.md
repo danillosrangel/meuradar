@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 12:18 (Horário de Brasília)
+**Última atualização:** 2026-12-27 12:29 (Horário de Brasília)
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -52,29 +52,42 @@
 
 ---
 ## 🏢 Fundos Imobiliários (FIIs)
-🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 1M/dia, DY entre 8,0% e 16,5%, P/VP entre 0,65 e 1,05 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.
+🔍 *Filtro Aplicado:* Top 15 FIIs por Liquidez >= R$ 1M/dia na B3 | Técnico Semanal: Preço >= 75% da EMA 200 e RSI >= 30.
 
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
-_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._
+| Ativo   | Preco       | Dist_MA_Sem       | Div_Semanal          |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia       | Status                      |
+|:--------|:------------|:------------------|:---------------------|----------:|------------:|----------:|:----------------|:----------------------------|
+| XPLG11  | R$ 86.15    | +1.9% (EMA 200)   | Clássica (Exaustão)  |      45.4 |        12.5 |      49.2 | 75.7 (D:56.4)   | 💎 APORTE OURO (Divergência) |
+| VGIR11  | R$ 7.99     | +7.3% (EMA 200)   | —                    |      39.8 |         8.7 |      48.7 | 79.3 (D:60.4)   | 🟢 APORTE FORTE (Desconto)   |
+| VXXV11  | R$ 830.00   | +6.0% (EMA 50)    | —                    |      95.8 |         9.3 |      63.3 | nan (D:nan)     | 🟢 APORTE FORTE (Desconto)   |
+| RECR11  | R$ 54.37    | -18.9% (EMA 200)  | —                    |      31.7 |         9.9 |      37.7 | 52.3 (D:41.6)   | 🟢 APORTE FORTE (Desconto)   |
+| BTHF11  | R$ 7.89     | -2.6% (EMA 50)    | —                    |      45.2 |        12.5 |      51.3 | 96.3 (D:66.2)   | 🟢 APORTE FORTE (Desconto)   |
+| PCIP11  | R$ 68.10    | +0.7% (EMA 200)   | —                    |      46.6 |        14.4 |      59.6 | 98.6 (D:82.0)   | 🟢 APORTE FORTE (Desconto)   |
+| MCCI11  | R$ 89.64    | +20.7% (EMA 200)  | —                    |      51.8 |        18.7 |      57.6 | 97.1 (D:70.8)   | 🟢 APORTE FORTE (Desconto)   |
+| CPOF11  | R$ 122.00   | +10.8% (EMA 50)   | Oculta (Continuação) |      75.5 |        19.5 |      61.6 | 100.0 (D:100.0) | 🟢 APORTE FORTE (Desconto)   |
+| HFOF11  | R$ 5.60     | +1.0% (EMA 200)   | —                    |      43.8 |        26.3 |      52   | 95.1 (D:85.5)   | 🟢 APORTE FORTE (Desconto)   |
+| VGIP11  | R$ 64.78    | +0.2% (EMA 200)   | —                    |      44   |        28.3 |      59   | 100.0 (D:66.7)  | 🟢 APORTE FORTE (Desconto)   |
+| XPML11  | R$ 91.03    | +104.4% (EMA 200) | —                    |      48.8 |        27.7 |      59.3 | 98.9 (D:73.7)   | 🟡 ACUMULAÇÃO / DCA          |
+| MXRF11  | R$ 8.80     | +11.6% (EMA 200)  | —                    |      49.3 |        31.5 |      58.1 | 86.5 (D:63.7)   | 🟡 ACUMULAÇÃO / DCA          |
+| ISNT11  | R$ 1,186.60 | +4.8% (EMA 50)    | —                    |      84.8 |        81.7 |      60.1 | 18.3 (D:35.5)   | 🔴 AGUARDAR (Esticado)       |
 
 
 ---
 ## 📦 ETFs (Renda Fixa e Índices)
-🔍 *Filtro Aplicado:* Top 15 ETFs reais por Liquidez >= R$ 2M/dia (exclui Units, FIIs, Fiagros e FI-Infras) | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.
+🔍 *Filtro Aplicado:* Top 15 ETFs por Liquidez >= R$ 2M/dia na B3 | Técnico Semanal: Preço >= 90% da EMA 200 e RSI >= 40.
 
 🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa.
 
-| Ativo   | Preco     | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                      |
-|:--------|:----------|:-----------------|:--------------------|----------:|------------:|----------:|:--------------|:----------------------------|
-| DIVO11  | R$ 119.54 | +14.7% (EMA 200) | Clássica (Exaustão) |      43.8 |         5.3 |      44.7 | 79.4 (D:61.8) | 💎 APORTE OURO (Divergência) |
-| BOVB11  | R$ 171.55 | +13.9% (EMA 200) | —                   |      44   |         3.7 |      45.5 | 82.8 (D:60.4) | 🟢 APORTE FORTE (Desconto)   |
-| BOVV11  | R$ 172.85 | +14.5% (EMA 200) | —                   |      44   |         3.8 |      45.5 | 82.6 (D:60.1) | 🟢 APORTE FORTE (Desconto)   |
-| BOVA11  | R$ 164.69 | +14.4% (EMA 200) | —                   |      44   |         4.2 |      46   | 87.4 (D:69.2) | 🟢 APORTE FORTE (Desconto)   |
-| SMAL11  | R$ 98.77  | -7.5% (EMA 200)  | —                   |      44.3 |        14.5 |      42.4 | 44.9 (D:39.6) | 🟢 APORTE FORTE (Desconto)   |
-| IVVB11  | R$ 470.50 | +29.6% (EMA 200) | —                   |      58.2 |        41.8 |      54.4 | 93.5 (D:76.5) | 🟡 ACUMULAÇÃO / DCA          |
-| NASD11  | R$ 21.94  | +31.6% (EMA 200) | —                   |      55.6 |        42.7 |      56.6 | 87.0 (D:92.5) | 🟡 ACUMULAÇÃO / DCA          |
-| GOLD11  | R$ 21.20  | +14.2% (EMA 200) | —                   |      42.9 |        55.9 |      40.3 | 4.5 (D:15.5)  | 🟡 ACUMULAÇÃO / DCA          |
+| Ativo   | Preco     | Dist_MA_Sem      | Div_Semanal         |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia      | Status                      |
+|:--------|:----------|:-----------------|:--------------------|----------:|------------:|----------:|:---------------|:----------------------------|
+| DIVO11  | R$ 119.54 | +14.7% (EMA 200) | Clássica (Exaustão) |      43.8 |         5.3 |      44.7 | 79.4 (D:61.8)  | 💎 APORTE OURO (Divergência) |
+| BOVV11  | R$ 172.85 | +14.5% (EMA 200) | —                   |      44   |         3.8 |      45.5 | 82.6 (D:60.1)  | 🟢 APORTE FORTE (Desconto)   |
+| BOVA11  | R$ 164.69 | +14.4% (EMA 200) | —                   |      44   |         4.2 |      46   | 87.4 (D:69.2)  | 🟢 APORTE FORTE (Desconto)   |
+| SMAL11  | R$ 98.77  | -7.5% (EMA 200)  | —                   |      44.3 |        14.5 |      42.4 | 44.9 (D:39.6)  | 🟢 APORTE FORTE (Desconto)   |
+| KNCR11  | R$ 104.10 | +22.9% (EMA 200) | —                   |      59   |        23.9 |      62.8 | 100.0 (D:84.9) | 🟡 ACUMULAÇÃO / DCA          |
+| IVVB11  | R$ 470.50 | +29.6% (EMA 200) | —                   |      58.2 |        41.8 |      54.4 | 93.5 (D:76.5)  | 🟡 ACUMULAÇÃO / DCA          |
+| SPXB11  | R$ 18.41  | +27.6% (EMA 200) | —                   |      57.6 |        45   |      56   | 89.7 (D:74.6)  | 🟡 ACUMULAÇÃO / DCA          |
 
 
 ---
@@ -104,6 +117,6 @@ _Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $810.5000 | +140.6% (EMA 200) | —             |      48.6 |         5.1 |      54.3 | 98.8 (D:96.0) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0608   | -9.6% (EMA 50)    | —             |      54.4 |        25   |      61.7 | 72.5 (D:81.4) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49   |        43.3 |      48   | 37.6 (D:48.5) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $812.2000 | +141.1% (EMA 200) | —             |      48.7 |         5.1 |      54.5 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0609   | -9.5% (EMA 50)    | —             |      54.4 |        25   |      61.8 | 72.6 (D:81.4) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49.1 |        43.5 |      48.3 | 38.9 (D:48.9) | 🟢 APORTE FORTE (Desconto) |

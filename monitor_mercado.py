@@ -23,8 +23,16 @@ CONFIG_PADRAO = {
     "geral": {"rsi_periodo": 14, "k_suavizacao": 3, "d_suavizacao": 3, "nivel_sobrevenda": 20.0, "rsi_desconto_profundo": 35.0},
     "macro": {
         "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-        "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic."
+        "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
+        "decisao_juros": {
+            "Crescimento": "✅ SIM (Acumular antes da queda da Selic) — Juros caindo aliviam dívidas e impulsionam empresas de crescimento.",
+            "Dividendos": "✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.",
+            "FII": "✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.",
+            "ETF": "✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.",
+            "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar."
+        }
     },
+
     "alocacao_pilares": {
         "Acoes": 25,
         "FII": 25,
@@ -591,42 +599,43 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     p_etf = CFG_ALOCACAO["ETF"]
     p_cripto = CFG_ALOCACAO["Cripto"]
     resumo_pilares = f"{p_acoes}% Ações / {p_fii}% FIIs / {p_etf}% Renda Fixa (ETFs) / {p_cripto}% Cripto"
+    dj = CFG_MACRO["decisao_juros"]
 
     secoes = [
         (
             f"🚀 Ações de Crescimento (Pilar Ações — {p_acoes}%)",
             "Crescimento",
-            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L entre 0,1 e {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico Semanal: Preço >= {int(c_cr['fator_ema']*100)}% da EMA 200 e RSI >= {c_cr['rsi_min']:g} (ou Desconto Profundo).",
-            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo** (encarece dívida) | **Selic Cai = Muito Positivo** (expansão de múltiplos e alívio financeiro).",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
+            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L <= {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico: >= {int(c_cr['fator_ema']*100)}% EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
+            f"🧭 *Comprar no ciclo de juros atual?* {dj['Crescimento']}",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
             "Dividendos",
-            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por Dividend Yield | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY entre {c_dv['dy_min']:g}% e {c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív.Bruta/Patrim. <= {c_dv['div_pl_max']:g} | Técnico Semanal: Preço >= {int(c_dv['fator_ema']*100)}% da EMA 200 e RSI >= {c_dv['rsi_min']:g} (ou Desconto Profundo).",
-            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Misto** (favorece Bancos/Seguradoras; pressiona Elétricas) | **Selic Cai = Positivo** (fluxo migra da Renda Fixa para dividendos).",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes."
+            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY {c_dv['dy_min']:g}%–{c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív/PL <= {c_dv['div_pl_max']:g} | Técnico: >= {int(c_dv['fator_ema']*100)}% EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
+            f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
         (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_fi['fator_ema']*100)}% da EMA 200 e RSI >= {c_fi['rsi_min']:g} (ou Desconto Profundo).",
-            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Negativo p/ Tijolo** (Papel CDI segura) | **Selic Cai = Muito Positivo** (forte valorização das cotas de Tijolo).",
-            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR** (fundos elegíveis). Venda de cotas com lucro: **20% IR** (sem isenção de R$ 20 mil)."
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia | Técnico: >= {int(c_fi['fator_ema']*100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
+            f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
+            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
         (
             f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
             "ETF",
-            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia na B3 | Técnico Semanal: Preço >= {int(c_et['fator_ema']*100)}% da EMA 200 e RSI >= {c_et['rsi_min']:g} (ou Desconto Profundo).",
-            "📉 *Ciclo de Juros (Selic):* **Selic Sobe = Trava taxas altas** (prefixados caem na marcação) | **Selic Cai = Muito Positivo** (valorização na marcação a mercado de IRFM11/IMAB11).",
-            "🧾 *Impostos (PF):* Reinvestem dividendos na cota. Venda com lucro: **15% IR** em ETFs de Ações (sem isenção de R$ 20 mil) | **15% a 25% na fonte** em ETFs de Renda Fixa."
+            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia | Técnico: >= {int(c_et['fator_ema']*100)}% EMA 200 e RSI >= {c_et['rsi_min']:g}.",
+            f"🧭 *Comprar no ciclo de juros atual?* {dj['ETF']}",
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa."
         ),
         (
             f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
             "Cripto",
-            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= {int(c_cp['fator_ema']*100)}% da EMA 200 e RSI >= {c_cp['rsi_min']:g} (ou Desconto Profundo).",
-            "🌎 *Ciclo de Juros & Liquidez Global:* **Alta de Juros EUA = Negativo** | **Corte de Juros EUA / Expansão de Liquidez = Muito Positivo** (protege também contra alta do dólar).",
-            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal)."
+            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance | Técnico: >= {int(c_cp['fator_ema']*100)}% EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
+            f"🧭 *Comprar no ciclo de juros atual?* {dj['Cripto']}",
+            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual."
         ),
     ]
 

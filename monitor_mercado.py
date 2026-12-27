@@ -52,7 +52,7 @@ def obter_universo_b3_dinamico():
     try:
         url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
         resp_acoes = requests.get(url_acoes, headers=headers, timeout=20)
-        df_acoes = pd.read_html(StringIO(resp_acoes.text), decimal=",", thousands=".")[0]
+        df_acoes = pd.read_html(StringIO(resp_acoes.text), converters={i: str for i in range(25)})[0]
 
         df_acoes["Papel"] = df_acoes["Papel"].astype(str).str.strip()
         acoes_conhecidas = set(df_acoes["Papel"].unique())
@@ -115,7 +115,7 @@ def obter_universo_b3_dinamico():
     try:
         url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
         resp_fiis = requests.get(url_fiis, headers=headers, timeout=20)
-        df_fiis = pd.read_html(StringIO(resp_fiis.text), decimal=",", thousands=".")[0]
+        df_fiis = pd.read_html(StringIO(resp_fiis.text), converters={i: str for i in range(25)})[0]
 
         df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
         fiis_conhecidos = set(df_fiis["Papel"].unique())

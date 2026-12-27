@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (DCA de Longo Prazo)
-**Última atualização:** 2026-12-27 12:29 (Horário de Brasília)
+**Última atualização:** 2026-12-27 12:53 (Horário de Brasília)
 
 * **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
 
@@ -33,7 +33,7 @@
 
 ---
 ## 💰 Ações Pagadoras de Dividendos
-🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 5M/dia, P/L > 0, DY entre 6% e 18%, ROE >= 10%, Dív.Bruta/Patrim. <= 3,5 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 38.
+🔍 *Filtro Aplicado:* Top 15 por Dividend Yield | Liquidez >= R$ 5M/dia, P/L > 0, DY entre 6% e 18%, ROE >= 10%, Dív.Bruta/Patrim. <= 3.5 | Técnico Semanal: Preço >= 85% da EMA 200 e RSI >= 38.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isentas se vendas totais no mês <= **R$ 20 mil**). JCP: **15% na fonte**; Dividendos seguem regras de isenção/retenção vigentes.
 
@@ -110,13 +110,13 @@
 
 
 ---
-## 🪙 Criptomoedas (Top 15 Liquidez)
+## 🪙 Criptomoedas (Top Liquidez)
 🔍 *Filtro Aplicado:* Top 15 pares USDT por Volume 24h na Binance (exclui stablecoins e tokens alavancados) | Técnico Semanal: Preço >= 88% da EMA 200 e RSI >= 40.
 
 🧾 *Impostos (PF):* Corretora Nacional: **15% IR** sobre lucro (isento se vendas no mês <= **R$ 35 mil**) | Corretora Exterior: **15% IR** anual (sem isenção mensal).
 
 | Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $812.2000 | +141.1% (EMA 200) | —             |      48.7 |         5.1 |      54.5 | 99.0 (D:96.1) | 🟢 APORTE FORTE (Desconto) |
-| STRK    | $0.0609   | -9.5% (EMA 50)    | —             |      54.4 |        25   |      61.8 | 72.6 (D:81.4) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9997   | -0.0% (EMA 50)    | —             |      49.1 |        43.5 |      48.3 | 38.9 (D:48.9) | 🟢 APORTE FORTE (Desconto) |
+| ZEC     | $810.5000 | +140.6% (EMA 200) | —             |      48.6 |         5.1 |      54.3 | 98.8 (D:96.0) | 🟢 APORTE FORTE (Desconto) |
+| STRK    | $0.0609   | -9.4% (EMA 50)    | —             |      54.4 |        25   |      61.9 | 72.7 (D:81.5) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9996   | -0.0% (EMA 50)    | —             |      48.6 |        42.5 |      47.1 | 37.4 (D:48.4) | 🟢 APORTE FORTE (Desconto) |

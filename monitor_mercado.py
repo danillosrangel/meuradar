@@ -470,9 +470,10 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
             f"🎯 *Timing (Diário):*\n"
             f"• *RSI Diário:* {rsi_dia} | *StochRSI Diário:* {k_dia_r} (D:{d_dia_r})"
         )
-        enviar_telegram(msg)
+        enviar_telegram(msg, historico)
         historico[info["chave_hist"]] = hoje_str
         salvar_historico(historico)
+
 
     return {
         "Classe": info["classe"],
@@ -744,18 +745,11 @@ def main():
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
     
-    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH", "LAST_UPDATE_ID", "INSCRITOS"}
+        chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
     historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
 
     verificar_comando_start(historico)
-
-    # Se você enviou /start, envia a mensagem explicativa e recria a mensagem fixada no topo
-    if verificar_comando_start(historico):
-        historico.pop("PAINEL_MSG_ID", None)
-        historico.pop("PAINEL_HASH", None)
-        salvar_historico(historico)
-        print("Comando /start detectado: mensagem de boas-vindas enviada e painel recriado.")
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
 

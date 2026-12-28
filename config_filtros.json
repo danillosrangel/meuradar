@@ -32,6 +32,76 @@
       "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento."
     }
   ],
+  "indicadores": {
+    "Ativo": {
+      "rotulo": "Ativo",
+      "descricao": "Código que identifica o ativo na bolsa ou na corretora."
+    },
+    "Preco": {
+      "rotulo": "Preço",
+      "descricao": "Cotação mais recente disponível para o ativo."
+    },
+    "Liquidez": {
+      "rotulo": "Liquidez 20d",
+      "descricao": "Volume financeiro médio negociado por dia nos últimos 20 pregões."
+    },
+    "DY": {
+      "rotulo": "Dividend Yield",
+      "descricao": "Dividendos distribuídos nos últimos 12 meses em relação ao preço do ativo."
+    },
+    "PL": {
+      "rotulo": "P/L",
+      "descricao": "Relação entre o preço da ação e o lucro por ação."
+    },
+    "PVP": {
+      "rotulo": "P/VP",
+      "descricao": "Relação entre o preço da cota e seu valor patrimonial."
+    },
+    "Vacancia": {
+      "rotulo": "Vacância",
+      "descricao": "Percentual da área imobiliária que está desocupada."
+    },
+    "Cresc_Receita": {
+      "rotulo": "Cresc. Receita 5a",
+      "descricao": "Variação média anual da receita nos últimos cinco anos."
+    },
+    "ROE": {
+      "rotulo": "ROE",
+      "descricao": "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio."
+    },
+    "Margem": {
+      "rotulo": "Margem Líquida",
+      "descricao": "Percentual da receita que permanece como lucro líquido."
+    },
+    "Div_PL": {
+      "rotulo": "Dívida/PL",
+      "descricao": "Relação entre a dívida da empresa e seu patrimônio líquido."
+    },
+    "Dist_MA_Sem": {
+      "rotulo": "EMA 200 S",
+      "descricao": "Distância percentual entre a cotação e a média móvel semanal de longo prazo (EMA 200; EMA 50 quando o histórico é insuficiente)."
+    },
+    "RSI_Sem": {
+      "rotulo": "RSI S",
+      "descricao": "Oscilador de 0 a 100 calculado com dados semanais. O filtro usa o limite máximo configurado."
+    },
+    "Stoch_Sem": {
+      "rotulo": "StochRSI S",
+      "descricao": "StochRSI calculado com dados semanais; valores baixos indicam região de sobrevenda."
+    },
+    "RSI_Dia": {
+      "rotulo": "RSI D",
+      "descricao": "Oscilador de 0 a 100 calculado com dados diários."
+    },
+    "Stoch_Dia": {
+      "rotulo": "StochRSI D",
+      "descricao": "StochRSI calculado com dados diários, em uma escala de 0 a 100."
+    },
+    "Status": {
+      "rotulo": "Status",
+      "descricao": "Classificação técnica atual do ativo."
+    }
+  },
   "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
     "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",

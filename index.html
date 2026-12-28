@@ -40,10 +40,23 @@
     .filter-settings-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
     .filter-settings-fields { display: grid; gap: 10px; }
     .filter-settings-field { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; }
-    .filter-indicators { display: grid; gap: 7px; margin-bottom: 14px; }
-    .filter-indicators-title { color: var(--muted); font-size: 0.82rem; font-weight: 600; }
-    .filter-indicator { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 0.82rem; }
-    .filter-indicator input { width: auto; accent-color: var(--accent); }
+    .filter-indicators { display: grid; gap: 0; margin-bottom: 14px; }
+    .filter-indicators-header, .filter-indicator-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px;
+      gap: 6px; align-items: center;
+    }
+    .filter-indicators-header {
+      padding: 4px 0; color: var(--muted); font-size: 0.72rem; font-weight: 600;
+      text-align: center;
+    }
+    .filter-indicators-header span:first-child { text-align: left; }
+    .filter-indicator-row { min-height: 30px; border-top: 1px solid var(--border); }
+    .filter-indicator-name { min-width: 0; color: var(--text); font-size: 0.8rem; cursor: help; }
+    .filter-indicator-option {
+      display: flex; justify-content: center; align-items: center; cursor: pointer;
+    }
+    .filter-indicator-option input { width: auto; accent-color: var(--accent); }
+    .filter-indicator-placeholder { display: block; }
     .filter-settings-field input {
       width: 100%; padding: 8px; border: 1px solid var(--border);
       border-radius: 5px; background: var(--bg); color: var(--text); font: inherit;
@@ -118,112 +131,83 @@
     "ROE", "Margem", "Div_PL", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem",
     "RSI_Dia", "Stoch_Dia"
   ]);
-  const ROTULOS_COLUNAS = {
-    Preco: "Preço",
-    Liquidez: "Liquidez 20d",
-    DY: "Dividend Yield",
-    PL: "P/L",
-    PVP: "P/VP",
-    Vacancia: "Vacância",
-    Cresc_Receita: "Cresc. Receita 5a",
-    ROE: "ROE",
-    Margem: "Margem Líquida",
-    Div_PL: "Dívida/PL",
-    Dist_MA_Sem: "EMA 200 S",
-    RSI_Sem: "RSI S",
-    Stoch_Sem: "StochRSI S",
-    RSI_Dia: "RSI D",
-    Stoch_Dia: "StochRSI D"
+  const CAMPOS_POR_FILTRO = {
+    liquidez: ["liq_min"],
+    pl: ["pl_max"],
+    crescimento_receita: ["cresc_min"],
+    roe: ["roe_min"],
+    margem: ["margem_min"],
+    pvp: ["pvp_min", "pvp_max"],
+    dy: ["dy_min", "dy_max"],
+    divida_pl: ["div_pl_max"],
+    vacancia: ["vacancia_max"],
+    ema: ["fator_ema"],
+    rsi_semanal: ["rsi_max"],
+    stoch_semanal: ["stoch_semanal_max"]
   };
-  const DESCRICOES_INDICADORES = {
-    liquidez: {
-      descricao: "Volume financeiro médio negociado por dia; valores maiores tendem a indicar mais facilidade para negociar.",
-      campos: ["liq_min"]
-    },
-    pl: {
-      descricao: "Preço da ação em relação ao lucro por ação; indica quanto se paga pelo lucro.",
-      campos: ["pl_max"]
-    },
-    crescimento_receita: {
-      descricao: "Variação média anual da receita nos últimos cinco anos.",
-      campos: ["cresc_min"]
-    },
-    roe: {
-      descricao: "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio.",
-      campos: ["roe_min"]
-    },
-    margem: {
-      descricao: "Percentual da receita que permanece como lucro líquido.",
-      campos: ["margem_min"]
-    },
-    pvp: {
-      descricao: "Preço da cota em relação ao valor patrimonial por cota.",
-      campos: ["pvp_min", "pvp_max"]
-    },
-    dy: {
-      descricao: "Rendimento distribuído nos últimos 12 meses em relação ao preço do ativo.",
-      campos: ["dy_min", "dy_max"]
-    },
-    divida_pl: {
-      descricao: "Relação entre a dívida da empresa e seu patrimônio líquido.",
-      campos: ["div_pl_max"]
-    },
-    vacancia: {
-      descricao: "Percentual da área imobiliária que está desocupada.",
-      campos: ["vacancia_max"]
-    },
-    ema: {
-      descricao: "Compara o preço atual com a média móvel semanal de longo prazo.",
-      campos: ["fator_ema"]
-    },
-    rsi_semanal: {
-      descricao: "Oscilador de 0 a 100 calculado com dados semanais; o limite máximo seleciona ativos com RSI igual ou abaixo do valor configurado.",
-      campos: ["rsi_max"]
-    },
-    stoch_semanal: {
-      descricao: "StochRSI semanal, oscilador de 0 a 100 baseado no RSI; valores baixos indicam região de sobrevenda.",
-      campos: ["stoch_semanal_max"]
-    }
-  };
-  const DESCRICOES_COLUNAS = {
-    Liquidez: "Volume financeiro médio negociado por dia nos últimos 20 pregões.",
-    DY: "Rendimento distribuído nos últimos 12 meses em relação ao preço do ativo.",
-    PL: "Preço da ação em relação ao lucro por ação.",
-    PVP: "Preço da cota em relação ao valor patrimonial por cota.",
-    Vacancia: "Percentual da área imobiliária que está desocupada.",
-    Cresc_Receita: "Variação da receita nos últimos cinco anos.",
-    ROE: "Retorno sobre o patrimônio líquido.",
-    Margem: "Percentual da receita que permanece como lucro líquido.",
-    Div_PL: "Relação entre a dívida da empresa e seu patrimônio líquido.",
-    Dist_MA_Sem: "Distância percentual do preço até a média móvel semanal de longo prazo.",
-    RSI_Sem: "Valor do RSI calculado com dados semanais, em uma escala de 0 a 100.",
-    Stoch_Sem: "Valor do StochRSI calculado com dados semanais, em uma escala de 0 a 100.",
-    RSI_Dia: "Valor do RSI calculado com dados diários, em uma escala de 0 a 100.",
-    Stoch_Dia: "Valor do StochRSI calculado com dados diários, em uma escala de 0 a 100."
-  };
-  const COLUNAS_TABELA_POR_CLASSE = {
+  const INDICADORES_PAINEL_POR_CLASSE = {
     Crescimento: [
-      "Ativo", "Preco", "Liquidez", "PL", "PVP", "Cresc_Receita", "ROE",
-      "Margem", "Div_PL", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
-      "Stoch_Dia", "Status"
+      { coluna: "Liquidez", filtro: "liquidez" },
+      { coluna: "PL", filtro: "pl" },
+      { coluna: "PVP" },
+      { coluna: "Cresc_Receita", filtro: "crescimento_receita" },
+      { coluna: "ROE", filtro: "roe" },
+      { coluna: "Margem", filtro: "margem" },
+      { coluna: "Div_PL" },
+      { coluna: "Dist_MA_Sem", filtro: "ema" },
+      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
+      { coluna: "Stoch_Sem" },
+      { coluna: "RSI_Dia" },
+      { coluna: "Stoch_Dia" }
     ],
     Dividendos: [
-      "Ativo", "Preco", "Liquidez", "DY", "PL", "PVP", "ROE", "Div_PL",
-      "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
+      { coluna: "Liquidez", filtro: "liquidez" },
+      { coluna: "DY", filtro: "dy" },
+      { coluna: "PL", filtro: "pl" },
+      { coluna: "PVP", filtro: "pvp" },
+      { coluna: "ROE", filtro: "roe" },
+      { coluna: "Div_PL", filtro: "divida_pl" },
+      { coluna: "Dist_MA_Sem", filtro: "ema" },
+      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
+      { coluna: "Stoch_Sem" },
+      { coluna: "RSI_Dia" },
+      { coluna: "Stoch_Dia" }
     ],
     FII: [
-      "Ativo", "Preco", "Liquidez", "DY", "PVP", "Vacancia", "Dist_MA_Sem",
-      "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
+      { coluna: "Liquidez", filtro: "liquidez" },
+      { coluna: "DY", filtro: "dy" },
+      { coluna: "PVP", filtro: "pvp" },
+      { coluna: "Vacancia", filtro: "vacancia" },
+      { coluna: "Dist_MA_Sem", filtro: "ema" },
+      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
+      { coluna: "Stoch_Sem" },
+      { coluna: "RSI_Dia" },
+      { coluna: "Stoch_Dia" }
     ],
     ETF: [
-      "Ativo", "Preco", "Liquidez", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem",
-      "RSI_Dia", "Stoch_Dia", "Status"
+      { coluna: "Liquidez", filtro: "liquidez" },
+      { coluna: "Dist_MA_Sem", filtro: "ema" },
+      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
+      { coluna: "Stoch_Sem" },
+      { coluna: "RSI_Dia" },
+      { coluna: "Stoch_Dia" }
     ],
     Cripto: [
-      "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
-      "Stoch_Dia", "Status"
+      { coluna: "Dist_MA_Sem" },
+      { coluna: "RSI_Sem" },
+      { coluna: "Stoch_Sem", filtro: "stoch_semanal" },
+      { coluna: "RSI_Dia" },
+      { coluna: "Stoch_Dia" }
     ]
   };
+  function obterColunasTabela(classe) {
+    return [
+      "Ativo",
+      "Preco",
+      ...INDICADORES_PAINEL_POR_CLASSE[classe].map(indicador => indicador.coluna),
+      "Status"
+    ];
+  }
   const DEFINICOES_FILTROS_PAINEL = [
     {
       classe: "Crescimento",
@@ -289,43 +273,6 @@
       ]
     }
   ];
-  const INDICADORES_FILTRAVEIS_POR_CLASSE = {
-    Crescimento: [
-      { chave: "liquidez", rotulo: "Liquidez" },
-      { chave: "pl", rotulo: "P/L" },
-      { chave: "crescimento_receita", rotulo: "Crescimento da receita" },
-      { chave: "roe", rotulo: "ROE" },
-      { chave: "margem", rotulo: "Margem líquida" },
-      { chave: "ema", rotulo: "Média semanal (EMA)" },
-      { chave: "rsi_semanal", rotulo: "RSI semanal" }
-    ],
-    Dividendos: [
-      { chave: "liquidez", rotulo: "Liquidez" },
-      { chave: "pl", rotulo: "P/L" },
-      { chave: "pvp", rotulo: "P/VP" },
-      { chave: "dy", rotulo: "Dividend Yield" },
-      { chave: "roe", rotulo: "ROE" },
-      { chave: "divida_pl", rotulo: "Dívida/PL" },
-      { chave: "ema", rotulo: "Média semanal (EMA)" },
-      { chave: "rsi_semanal", rotulo: "RSI semanal" }
-    ],
-    FII: [
-      { chave: "liquidez", rotulo: "Liquidez" },
-      { chave: "dy", rotulo: "Dividend Yield" },
-      { chave: "pvp", rotulo: "P/VP" },
-      { chave: "vacancia", rotulo: "Vacância" },
-      { chave: "ema", rotulo: "Média semanal (EMA)" },
-      { chave: "rsi_semanal", rotulo: "RSI semanal" }
-    ],
-    ETF: [
-      { chave: "liquidez", rotulo: "Liquidez" },
-      { chave: "ema", rotulo: "Média semanal (EMA)" },
-      { chave: "rsi_semanal", rotulo: "RSI semanal" }
-    ],
-    Cripto: [
-      { chave: "stoch_semanal", rotulo: "StochRSI semanal" }
-    ]
-  };
   let configAtualRadar = null;
   let ativosAtuaisRadar = [];
 
@@ -455,37 +402,44 @@
 
   function renderizarCamposConfigFiltros(config) {
     const container = document.getElementById("campos-config-filtros");
+    const metadadosIndicadores = config.indicadores || {};
     container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
       const configClasse = config.classes[definicao.classe];
       const filtrosAtivos = configClasse.filtros_ativos || {};
-      const indicadores = INDICADORES_FILTRAVEIS_POR_CLASSE[definicao.classe]
-        .map(({ chave, rotulo }) => `
-          <label class="filter-indicator" title="${escaparHtml(DESCRICOES_INDICADORES[chave].descricao)}">
-            <input type="checkbox"
-              title="${escaparHtml(DESCRICOES_INDICADORES[chave].descricao)}"
-              data-filtro-indicador-classe="${definicao.classe}"
-              data-filtro-indicador-chave="${chave}"
-              ${filtrosAtivos[chave] !== false ? "checked" : ""}>
-            ${escaparHtml(rotulo)}
-          </label>`)
-        .join("");
       const colunasVisiveis = config.painel && config.painel.colunas_visiveis
         ? config.painel.colunas_visiveis[definicao.classe] || {}
         : {};
-      const seletoresColunas = COLUNAS_TABELA_POR_CLASSE[definicao.classe]
-        .filter(coluna => !["Ativo", "Preco", "Status"].includes(coluna))
-        .map(coluna => {
-          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
-          const descricao = DESCRICOES_COLUNAS[coluna] || `Exibir a coluna ${rotulo} na tabela.`;
+      const indicadores = INDICADORES_PAINEL_POR_CLASSE[definicao.classe]
+        .map(({ coluna, filtro }) => {
+          const metadados = metadadosIndicadores[coluna] || {};
+          const rotulo = metadados.rotulo || coluna;
+          const descricaoColuna = metadados.descricao || "";
+          const descricaoFiltro = descricaoColuna;
+          const controleFiltro = filtro
+            ? `<label class="filter-indicator-option" title="${escaparHtml(descricaoFiltro)}">
+                <input type="checkbox"
+                  aria-label="Usar ${escaparHtml(rotulo)} como filtro"
+                  title="${escaparHtml(descricaoFiltro)}"
+                  data-filtro-indicador-classe="${definicao.classe}"
+                  data-filtro-indicador-chave="${filtro}"
+                  ${filtrosAtivos[filtro] !== false ? "checked" : ""}>
+              </label>`
+            : '<span class="filter-indicator-placeholder" aria-hidden="true"></span>';
           return `
-            <label class="filter-indicator" title="${escaparHtml(descricao)}">
+            <div class="filter-indicator-row">
+              <span class="filter-indicator-name" title="${escaparHtml(descricaoColuna)}">
+                ${escaparHtml(rotulo)}
+              </span>
+              ${controleFiltro}
+              <label class="filter-indicator-option" title="${escaparHtml(descricaoColuna)}">
               <input type="checkbox"
-                title="${escaparHtml(descricao)}"
+                aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+                title="${escaparHtml(descricaoColuna)}"
                 data-coluna-visibilidade-classe="${definicao.classe}"
                 data-coluna-visibilidade-chave="${coluna}"
                 ${colunasVisiveis[coluna] !== false ? "checked" : ""}>
-              ${escaparHtml(rotulo)}
-            </label>`;
+              </label>
+            </div>`;
         })
         .join("");
       const campos = definicao.campos.map(campo => {
@@ -496,12 +450,15 @@
           : config.classes[definicao.classe][campo.chave];
         const valor = Number(valorSalvo) * escala;
         const maximo = campo.max === undefined ? "" : `max="${campo.max}"`;
-        const indicadorDoCampo = INDICADORES_FILTRAVEIS_POR_CLASSE[definicao.classe]
+        const indicadorDoCampo = INDICADORES_PAINEL_POR_CLASSE[definicao.classe]
           .find(indicador =>
-            DESCRICOES_INDICADORES[indicador.chave].campos.includes(campo.chave)
+            indicador.filtro &&
+            CAMPOS_POR_FILTRO[indicador.filtro].includes(campo.chave)
           );
-        const descricaoCampo = indicadorDoCampo
-          ? `title="${escaparHtml(DESCRICOES_INDICADORES[indicadorDoCampo.chave].descricao)}"`
+        const descricaoCampo = indicadorDoCampo &&
+          metadadosIndicadores[indicadorDoCampo.coluna] &&
+          metadadosIndicadores[indicadorDoCampo.coluna].descricao
+          ? `title="${escaparHtml(metadadosIndicadores[indicadorDoCampo.coluna].descricao)}"`
           : "";
         return `
           <label class="filter-settings-field" ${descricaoCampo}>
@@ -517,12 +474,10 @@
         <section class="card filter-settings-card">
           <h3>${escaparHtml(definicao.titulo)}</h3>
           <div class="filter-indicators">
-            <span class="filter-indicators-title">Indicadores usados como filtro</span>
+            <div class="filter-indicators-header">
+              <span>Indicador</span><span>Filtrar</span><span>Exibir</span>
+            </div>
             ${indicadores}
-          </div>
-          <div class="filter-indicators">
-            <span class="filter-indicators-title">Colunas exibidas na tabela</span>
-            ${seletoresColunas}
           </div>
           <div class="filter-settings-fields">${campos}</div>
         </section>`;
@@ -646,6 +601,7 @@
 
   function renderizarTabelas(config, ativos) {
     const c = config.classes;
+    const metadadosIndicadores = config.indicadores || {};
     const dj = (config.macro && config.macro.decisao_juros) || {};
     const linhasPainel = normalizarLinhasPainel(ativos);
     const obterRsiMaximo = cfg =>
@@ -746,7 +702,7 @@
     secoes.forEach(sec => {
       const linhas = linhasPainel.filter(r => r.Classe === sec.chave);
       const colunasDaClasse = colunasSalvas[sec.chave] || {};
-      const colunas = COLUNAS_TABELA_POR_CLASSE[sec.chave].filter(coluna =>
+      const colunas = obterColunasTabela(sec.chave).filter(coluna =>
         ["Ativo", "Preco", "Status"].includes(coluna) ||
         colunasDaClasse[coluna] !== false
       );
@@ -756,7 +712,9 @@
         const preferencias = obterPreferenciasTabela(sec.chave);
         const linhasOrdenadas = ordenarLinhas(linhas, sec.chave, colunas);
         const cabecalho = colunas.map(coluna => {
-          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
+          const rotulo = metadadosIndicadores[coluna]
+            ? metadadosIndicadores[coluna].rotulo || coluna
+            : coluna;
           const ordenacaoAtiva = preferencias.ordenacao &&
             preferencias.ordenacao.coluna === coluna &&
             ["asc", "desc"].includes(preferencias.ordenacao.direcao);

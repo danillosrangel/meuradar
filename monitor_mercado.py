@@ -150,24 +150,6 @@ CONFIG_PADRAO = {
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
-ROTULOS_COLUNAS_PAINEL = {
-    "Preco": "Preço",
-    "Liquidez": "Liquidez 20d",
-    "DY": "Dividend Yield",
-    "PL": "P/L",
-    "PVP": "P/VP",
-    "Vacancia": "Vacância",
-    "Cresc_Receita": "Cresc. Receita 5a",
-    "ROE": "ROE",
-    "Margem": "Margem Líquida",
-    "Div_PL": "Dívida/PL",
-    "Dist_MA_Sem": "EMA 200 S",
-    "RSI_Sem": "RSI S",
-    "Stoch_Sem": "StochRSI S",
-    "RSI_Dia": "RSI D",
-    "Stoch_Dia": "StochRSI D",
-}
-
 
 def carregar_config():
     if os.path.exists(ARQUIVO_CONFIG):
@@ -183,6 +165,7 @@ def carregar_config():
                     **CONFIG_PADRAO["alocacao_pilares"],
                     **dados.get("alocacao_pilares", {}),
                 }
+                indicadores = dados.get("indicadores", {})
                 classes = {}
                 for chave, padrao in CONFIG_PADRAO["classes"].items():
                     classe_salva = dados.get("classes", {}).get(chave, {})
@@ -194,7 +177,7 @@ def carregar_config():
                         **padrao.get("filtros_ativos", {}),
                         **classe_salva.get("filtros_ativos", {}),
                     }
-                return geral, legendas, macro, alocacao, classes
+                return geral, legendas, macro, alocacao, classes, indicadores
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
     return (
@@ -203,10 +186,18 @@ def carregar_config():
         CONFIG_PADRAO["macro"],
         CONFIG_PADRAO["alocacao_pilares"],
         CONFIG_PADRAO["classes"],
+        {},
     )
 
 
-CFG_GERAL, CFG_LEGENDAS, CFG_MACRO, CFG_ALOCACAO, CONFIG_CLASSES = carregar_config()
+(
+    CFG_GERAL,
+    CFG_LEGENDAS,
+    CFG_MACRO,
+    CFG_ALOCACAO,
+    CONFIG_CLASSES,
+    CFG_INDICADORES,
+) = carregar_config()
 
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
@@ -1266,6 +1257,10 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
         *linhas_legenda,
     ]
+    rotulos_colunas = {
+        chave: metadados.get("rotulo", chave)
+        for chave, metadados in CFG_INDICADORES.items()
+    }
 
     for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
         blocos_md.append(
@@ -1295,7 +1290,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         if chave_classe == "Cripto":
             df_classe = df_classe.drop(columns=["Liquidez"], errors="ignore")
 
-        df_classe = df_classe.rename(columns=ROTULOS_COLUNAS_PAINEL)
+        df_classe = df_classe.rename(columns=rotulos_colunas)
 
         if df_classe.empty:
             blocos_md.append(

@@ -28,6 +28,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { background: #1c2128; color: var(--muted); font-weight: 600; }
+    td a { color: var(--accent); }
     tr:hover td { background: rgba(255,255,255,0.03); }
     .empty-msg { padding: 16px; color: var(--muted); font-style: italic; }
   </style>
@@ -128,7 +129,18 @@
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.</div>`;
       if (linhas.length > 0) {
         const thead = `<thead><tr>${colunas.map(col => `<th>${col}</th>`).join("")}</tr></thead>`;
-        const tbody = `<tbody>${linhas.map(row => `<tr>${colunas.map(col => `<td>${row[col] || "—"}</td>`).join("")}</tr>`).join("")}</tbody>`;
+        const tbody = `<tbody>${linhas.map(row => `<tr>${colunas.map(col => {
+          const valor = row[col] || "—";
+          if (col !== "Ativo" || valor === "—") return `<td>${valor}</td>`;
+
+          const exchange = row.Classe === "Cripto" ? "BINANCE" : "BMFBOVESPA";
+          const ticker = row.Classe === "Cripto" ? `${valor}USDT` : valor;
+          const simbolo = encodeURIComponent(`${exchange}:${ticker}`);
+          const ativoHtml = String(valor).replace(/[&<>"']/g, caractere => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+          })[caractere]);
+          return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${ativoHtml}</a></td>`;
+        }).join("")}</tr>`).join("")}</tbody>`;
         tabelaHtml = `<table>${thead}${tbody}</table>`;
       }
 

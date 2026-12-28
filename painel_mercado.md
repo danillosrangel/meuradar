@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-28 00:18 (Horário de Brasília)
+**Última atualização:** 2026-12-28 03:26 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 

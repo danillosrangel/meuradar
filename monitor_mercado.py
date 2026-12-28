@@ -658,7 +658,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
         f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
         f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
-        f"* **🏷️ DESCONTO PROFUNDO:** Ativo excelente abaixo da EMA 200 semanal com exaustão de venda (RSI Semanal <= {RSI_DESCONTO_PROFUNDO:g} ou Banda Inferior de Bollinger) + estabilização no diário\n",
+        f"* **🏷️ DESCONTO PROFUNDO:** Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= {RSI_DESCONTO_PROFUNDO:g} ou Banda Inferior de Bollinger). *Gatilho de compra (Telegram):* exige **estabilização no diário** (StochRSI Diário cruzando para cima `K > D`, confirmando que parou de cair no curto prazo)\n",
         f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]

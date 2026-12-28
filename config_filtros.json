@@ -1,10 +1,10 @@
 {
-    "geral": {
+  "geral": {
     "rsi_periodo": 14,
     "k_suavizacao": 3,
     "d_suavizacao": 3,
-    "nivel_sobrevenda": 20.0,
-    "rsi_desconto_profundo": 35.0
+    "nivel_sobrevenda": 20,
+    "rsi_desconto_profundo": 35
   },
   "legendas_status": [
     {
@@ -32,7 +32,6 @@
       "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento."
     }
   ],
-
   "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
     "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",
@@ -54,60 +53,60 @@
     "Crescimento": {
       "top_n": 15,
       "liq_min": 5000000,
-      "cresc_min": 3.0,
-      "roe_min": 12.0,
-      "margem_min": 3.0,
-      "pl_max": 25.0,
+      "cresc_min": 3,
+      "roe_min": 12,
+      "margem_min": 3,
+      "pl_max": 25,
       "fator_ema": 0.85,
-      "rsi_min": 35.0,
+      "rsi_min": 35,
       "filtros_ativos": {
-        "liquidez": true,
-        "pl": true,
-        "crescimento_receita": true,
-        "roe": true,
-        "margem": true,
-        "ema": true,
+        "liquidez": false,
+        "pl": false,
+        "crescimento_receita": false,
+        "roe": false,
+        "margem": false,
+        "ema": false,
         "rsi_semanal": true
       }
     },
     "Dividendos": {
       "top_n": 15,
       "liq_min": 5000000,
-      "dy_min": 6.0,
-      "dy_max": 18.0,
-      "roe_min": 10.0,
+      "dy_min": 6,
+      "dy_max": 18,
+      "roe_min": 10,
       "div_pl_max": 3.5,
-      "pl_max": 18.0,
+      "pl_max": 18,
       "pvp_max": 2.5,
-      "fator_ema": 0.80,
-      "rsi_min": 35.0,
+      "fator_ema": 0.8,
+      "rsi_min": 35,
       "filtros_ativos": {
-        "liquidez": true,
-        "pl": true,
-        "pvp": true,
-        "dy": true,
-        "roe": true,
-        "divida_pl": true,
-        "ema": true,
+        "liquidez": false,
+        "pl": false,
+        "pvp": false,
+        "dy": false,
+        "roe": false,
+        "divida_pl": false,
+        "ema": false,
         "rsi_semanal": true
       }
     },
     "FII": {
       "top_n": 15,
       "liq_min": 1000000,
-      "dy_min": 8.0,
-      "dy_max": 16.0,
-      "pvp_min": 0.70,
+      "dy_min": 8,
+      "dy_max": 16,
+      "pvp_min": 0.7,
       "pvp_max": 1.05,
-      "vacancia_max": 12.0,
-      "fator_ema": 0.70,
-      "rsi_min": 28.0,
+      "vacancia_max": 12,
+      "fator_ema": 0.7,
+      "rsi_min": 28,
       "filtros_ativos": {
-        "liquidez": true,
-        "dy": true,
-        "pvp": true,
-        "vacancia": true,
-        "ema": true,
+        "liquidez": false,
+        "dy": false,
+        "pvp": false,
+        "vacancia": false,
+        "ema": false,
         "rsi_semanal": true
       }
     },
@@ -115,16 +114,16 @@
       "top_n": 15,
       "liq_min": 2000000,
       "fator_ema": 0.85,
-      "rsi_min": 35.0,
+      "rsi_min": 35,
       "filtros_ativos": {
-        "liquidez": true,
-        "ema": true,
+        "liquidez": false,
+        "ema": false,
         "rsi_semanal": true
       }
     },
     "Cripto": {
       "top_n": 15,
-      "stoch_semanal_max": 20.0,
+      "stoch_semanal_max": 20,
       "filtros_ativos": {
         "stoch_semanal": true
       }

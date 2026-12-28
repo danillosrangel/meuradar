@@ -610,7 +610,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
     print("Coletando e analisando Universo Dinâmico da B3...")
     registros = []
-        lista_completa = obter_universo_b3_dinamico()
+    lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
     for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:

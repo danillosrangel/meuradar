@@ -55,14 +55,14 @@ function injetarBaseUI(paginaAtiva) {
   document.body.prepend(nav);
 }
 function parseCsvNativo(texto) {
-  const linhas = texto.trim().split(/\r?\n/);
+  const linhas = texto.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (linhas.length < 2) return [];
-  const cabecalhos = linhas[0].split(",").map(h => h.trim());
+  const cabecalhos = linhas[0].split(",").map(h => h.replace(/^"|"$/g, "").trim());
   return linhas.slice(1).map(linha => {
-    const valores = linha.split(",");
+    const valores = linha.split(",").map(v => v.replace(/^"|"$/g, "").trim());
     const obj = {};
     cabecalhos.forEach((col, i) => {
-      obj[col] = (valores[i] || "").trim();
+      obj[col] = valores[i] || "—";
     });
     return obj;
   });

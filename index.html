@@ -188,9 +188,13 @@
       : (classe.indicadores_prontos || {})[id] || {};
     let rotulo = estado.rotulo || definicao.rotulo || id;
     if (grupo === "criados") {
-      const timeframe = definicao.timeframes &&
-        definicao.timeframes[estado.timeframe];
-      rotulo += ` ${estado.periodo || ""}${timeframe ? ` ${timeframe.abreviatura}` : ""}`;
+      if (definicao.exibir_parametros_no_rotulo === false) {
+        rotulo = definicao.rotulo || estado.tipo || id;
+      } else {
+        const timeframe = definicao.timeframes &&
+          definicao.timeframes[estado.timeframe];
+        rotulo += ` ${estado.periodo || ""}${timeframe ? ` ${timeframe.abreviatura}` : ""}`;
+      }
     }
     const unidade = obterUnidadeIndicador(config, classe, id, grupo);
     return unidade ? `${rotulo} (${unidade})` : rotulo;

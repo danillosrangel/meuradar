@@ -2221,12 +2221,15 @@ def metadados_indicador(classe_id, identificador):
     )
     if criado:
         definicao = CFG_INDICADORES["criados"][criado["tipo"]]
-        tempo = definicao["timeframes"][criado["timeframe"]]
-        rotulo = (
-            f"{definicao.get('rotulo', criado['tipo'])} {criado['periodo']} "
-            f"{tempo['abreviatura']}"
+        rotulo = definicao.get("rotulo", criado["tipo"])
+        if definicao.get("exibir_parametros_no_rotulo", True):
+            tempo = definicao["timeframes"][criado["timeframe"]]
+            rotulo = f"{rotulo} {criado['periodo']} {tempo['abreviatura']}"
+        unidade = (
+            classe.get("moeda", definicao.get("unidade", ""))
+            if criado["tipo"] == "EMA"
+            else definicao.get("unidade", "")
         )
-        unidade = classe.get("moeda", definicao.get("unidade", ""))
         descricao = (
             f"{definicao.get('descricao', '')} Período {criado['periodo']}; "
             f"gráfico {tempo['rotulo']}."

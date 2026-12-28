@@ -140,6 +140,7 @@
       },
       "RSI": {
         "rotulo": "RSI",
+        "exibir_parametros_no_rotulo": false,
         "descricao": "Oscilador de força relativa, em escala de 0 a 100.",
         "unidade": "0–100",
         "periodo": { "min": 2, "max": 1000, "padrao": 14 },
@@ -152,6 +153,7 @@
       },
       "SRSI": {
         "rotulo": "SRSI",
+        "exibir_parametros_no_rotulo": false,
         "descricao": "Stochastic RSI, que aplica um oscilador ao RSI e varia de 0 a 100.",
         "unidade": "0–100",
         "periodo": { "min": 2, "max": 1000, "padrao": 14 },

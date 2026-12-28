@@ -707,7 +707,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
-                if chave_classe not in ["Dividendos", "FII"]:
+        if chave_classe not in ["Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
         if chave_classe not in ["Crescimento", "Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")

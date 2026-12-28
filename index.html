@@ -118,9 +118,9 @@
     const container = document.getElementById("tabelas-container");
     container.innerHTML = "";
 
-    secoes.forEach(sec => {
+        secoes.forEach(sec => {
       const linhas = ativos.filter(r => r.Classe === sec.chave);
-      let colunas = ["Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
+      let colunas = ["Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
       if (sec.chave !== "Dividendos") colunas = colunas.filter(col => col !== "DY");
       if (!["Crescimento", "Dividendos"].includes(sec.chave)) colunas = colunas.filter(col => col !== "Valuation");
 

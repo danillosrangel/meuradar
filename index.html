@@ -77,8 +77,21 @@
 
   const CHAVE_PREFERENCIAS_TABELAS = "meuradar:filtros-painel:v1";
   const COLUNAS_NUMERICAS_TABELA = new Set([
-    "Preco", "DY", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"
+    "Preco", "DY", "PL", "PVP", "Vacancia", "Dist_MA_Sem",
+    "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"
   ]);
+  const ROTULOS_COLUNAS = {
+    Preco: "Preço",
+    DY: "Dividend Yield",
+    PL: "P/L",
+    PVP: "P/VP",
+    Vacancia: "Vacância",
+    Dist_MA_Sem: "EMA 200 S",
+    RSI_Sem: "RSI S",
+    Stoch_Sem: "StochRSI S",
+    RSI_Dia: "RSI D",
+    Stoch_Dia: "StochRSI D"
+  };
 
   function carregarPreferenciasTabelas() {
     let armazenadas;
@@ -206,7 +219,11 @@
   }
 
   function renderizarCelulaTabela(linha, coluna) {
-    const valor = linha[coluna] || "—";
+    let valor = linha[coluna] || "—";
+    if (coluna === "Dist_MA_Sem") {
+      const porcentagem = String(valor).match(/[+-]?\d+(?:[.,]\d+)?%/);
+      if (porcentagem) valor = porcentagem[0];
+    }
     const valorHtml = escaparHtml(valor);
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
 
@@ -214,6 +231,28 @@
     const ticker = linha.Classe === "Cripto" ? `${valor}USDT` : valor;
     const simbolo = encodeURIComponent(`${exchange}:${ticker}`);
     return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${valorHtml}</a></td>`;
+  }
+
+  function normalizarLinhasPainel(ativos) {
+    return ativos.map(({ Valuation = "", ...linha }) => {
+      const valuationAntigo = String(Valuation || "");
+      const extrair = expressao => {
+        const resultado = valuationAntigo.match(expressao);
+        return resultado ? resultado[1] : "—";
+      };
+      return {
+        ...linha,
+        PL: linha.PL && linha.PL !== "—"
+          ? linha.PL
+          : extrair(/P\/L:\s*([+-]?\d+(?:[.,]\d+)?)/i),
+        PVP: linha.PVP && linha.PVP !== "—"
+          ? linha.PVP
+          : extrair(/P\/VP:\s*([+-]?\d+(?:[.,]\d+)?)/i),
+        Vacancia: linha.Vacancia && linha.Vacancia !== "—"
+          ? linha.Vacancia
+          : extrair(/Vac:\s*([+-]?\d+(?:[.,]\d+)?%?)/i)
+      };
+    });
   }
 
   async function iniciarRadar() {
@@ -243,6 +282,7 @@
   function renderizarTabelas(config, ativos) {
     const c = config.classes;
     const dj = (config.macro && config.macro.decisao_juros) || {};
+    const linhasPainel = normalizarLinhasPainel(ativos);
     const descricaoTecnica = cfg =>
       `Preço atual >= ${Math.round(cfg.fator_ema * 100)}% da média semanal de referência (EMA 200; EMA 50 se o histórico for insuficiente) e RSI semanal >= ${cfg.rsi_min}.`;
 
@@ -289,16 +329,19 @@
 
     const dadosPorClasse = new Map();
     secoes.forEach(sec => {
-      const linhas = ativos.filter(r => r.Classe === sec.chave);
-      let colunas = ["Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
+      const linhas = linhasPainel.filter(r => r.Classe === sec.chave);
+      let colunas = ["Ativo", "Preco", "DY", "PL", "PVP", "Vacancia", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
       if (!["Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "DY");
-      if (!["Crescimento", "Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "Valuation");
+      if (!["Crescimento", "Dividendos"].includes(sec.chave)) colunas = colunas.filter(col => col !== "PL");
+      if (!["Crescimento", "Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "PVP");
+      if (sec.chave !== "FII") colunas = colunas.filter(col => col !== "Vacancia");
 
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.</div>`;
       if (linhas.length > 0) {
         const preferencias = obterPreferenciasTabela(sec.chave);
         const linhasVisiveis = filtrarOrdenarLinhas(linhas, sec.chave, colunas);
         const cabecalho = colunas.map(coluna => {
+          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
           const ordenacaoAtiva = preferencias.ordenacao &&
             preferencias.ordenacao.coluna === coluna &&
             ["asc", "desc"].includes(preferencias.ordenacao.direcao);
@@ -308,14 +351,15 @@
           const ariaSort = ordenacaoAtiva
             ? (preferencias.ordenacao.direcao === "asc" ? "ascending" : "descending")
             : "none";
-          return `<th aria-sort="${ariaSort}"><button class="sort-button" type="button" data-sort-table="${sec.chave}" data-sort-column="${coluna}" aria-label="Ordenar por ${escaparHtml(coluna)}"><span>${escaparHtml(coluna)}</span><span aria-hidden="true" data-sort-indicator="${coluna}">${indicador}</span></button></th>`;
+          return `<th aria-sort="${ariaSort}"><button class="sort-button" type="button" data-sort-table="${sec.chave}" data-sort-column="${coluna}" aria-label="Ordenar por ${escaparHtml(rotulo)}"><span>${escaparHtml(rotulo)}</span><span aria-hidden="true" data-sort-indicator="${coluna}">${indicador}</span></button></th>`;
         }).join("");
         const filtros = colunas.map(coluna => {
+          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
           const placeholder = COLUNAS_NUMERICAS_TABELA.has(coluna)
             ? ">=n, <=n ou min..max"
             : "Buscar...";
           const valor = escaparHtml(preferencias.filtros[coluna] || "");
-          return `<th><input type="text" data-filter-table="${sec.chave}" data-filter-column="${coluna}" value="${valor}" placeholder="${placeholder}" aria-label="Filtrar ${escaparHtml(coluna)}" autocomplete="off"></th>`;
+          return `<th><input type="text" data-filter-table="${sec.chave}" data-filter-column="${coluna}" value="${valor}" placeholder="${placeholder}" aria-label="Filtrar ${escaparHtml(rotulo)}" autocomplete="off"></th>`;
         }).join("");
         const corpo = linhasVisiveis.length
           ? linhasVisiveis.map(linha =>

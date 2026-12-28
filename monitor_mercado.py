@@ -1,6 +1,7 @@
 import os
 import json
 import hashlib
+import re
 from io import StringIO
 import requests
 import yfinance as yf
@@ -104,6 +105,18 @@ CONFIG_PADRAO = {
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
+ROTULOS_COLUNAS_PAINEL = {
+    "Preco": "Preço",
+    "DY": "Dividend Yield",
+    "PL": "P/L",
+    "PVP": "P/VP",
+    "Vacancia": "Vacância",
+    "Dist_MA_Sem": "EMA 200 S",
+    "RSI_Sem": "RSI S",
+    "Stoch_Sem": "StochRSI S",
+    "RSI_Dia": "RSI D",
+    "Stoch_Dia": "StochRSI D",
+}
 
 
 def carregar_config():
@@ -157,6 +170,8 @@ def limpar_numero_br(serie):
         s = str(val).replace("%", "").strip()
         if "," in s:
             s = s.replace(".", "").replace(",", ".")
+        elif re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+", s):
+            s = s.replace(".", "")
         try:
             return float(s)
         except ValueError:
@@ -183,7 +198,7 @@ def ler_tabela_fundamentus(url, headers):
 
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
-    ativos_categorizados = []  # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
+    ativos_categorizados = []  # ticker, classe, liquidez mínima, DY, P/L, P/VP, vacância
     acoes_conhecidas = set()
 
     try:
@@ -218,14 +233,15 @@ def obter_universo_b3_dinamico():
             .head(cfg_div["top_n"])
         )
         for _, row in divs.iterrows():
-            val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
             ativos_categorizados.append(
                 (
                     f"{row['Papel']}.SA",
                     "Dividendos",
                     cfg_div["liq_min"],
                     f"{row['DY_num']:.1f}%",
-                    val_str,
+                    f"{row['PL_num']:.1f}",
+                    f"{row['PVP_num']:.1f}",
+                    "—",
                 )
             )
 
@@ -244,14 +260,15 @@ def obter_universo_b3_dinamico():
             .head(cfg_cresc["top_n"])
         )
         for _, row in cresc.iterrows():
-            val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
             ativos_categorizados.append(
                 (
                     f"{row['Papel']}.SA",
                     "Crescimento",
                     cfg_cresc["liq_min"],
                     "—",
-                    val_str,
+                    f"{row['PL_num']:.1f}",
+                    f"{row['PVP_num']:.1f}",
+                    "—",
                 )
             )
 
@@ -296,14 +313,15 @@ def obter_universo_b3_dinamico():
                 .head(cfg_fii["top_n"])
             )
             for _, row in fiis_ok.iterrows():
-                val_fii_str = f"P/VP: {row['PVP_num']:.2f} • Vac: {row['Vac_num']:.1f}%"
                 ativos_categorizados.append(
                     (
                         f"{row['Papel']}.SA",
                         "FII",
                         cfg_fii["liq_min"],
                         f"{row['DY_num']:.1f}%",
-                        val_fii_str,
+                        "—",
+                        f"{row['PVP_num']:.2f}",
+                        f"{row['Vac_num']:.1f}%",
                     )
                 )
                 fiis_adicionados += 1
@@ -339,7 +357,7 @@ def obter_universo_b3_dinamico():
             candidatos_fii.sort(key=lambda x: x[0], reverse=True)
             for _, ticker_sa in candidatos_fii[: cfg_fii["top_n"]]:
                 ativos_categorizados.append(
-                    (ticker_sa, "FII", cfg_fii["liq_min"], "—", "—")
+                    (ticker_sa, "FII", cfg_fii["liq_min"], "—", "—", "—", "—")
                 )
             print(
                 f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}"
@@ -348,7 +366,7 @@ def obter_universo_b3_dinamico():
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[: cfg_etf["top_n"]]:
             ativos_categorizados.append(
-                (ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—")
+                (ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—", "—", "—")
             )
 
         print(f"Brapi -> ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
@@ -702,16 +720,20 @@ def avaliar_ativo_mtf(
             if info.get("dy", "—") != "—"
             else ""
         )
-        linha_val = (
-            f"• *Valuation:* {info.get('valuation', '—')}\n"
-            if info.get("valuation", "—") != "—"
-            else ""
+        linhas_fundamentais = "".join(
+            f"• *{rotulo}:* {info.get(chave, '—')}\n"
+            for chave, rotulo in (
+                ("pl", "P/L"),
+                ("pvp", "P/VP"),
+                ("vacancia", "Vacância"),
+            )
+            if info.get(chave, "—") != "—"
         )
         msg = (
             f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
             f"📌 *Classificação:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
-            f"{linha_dy}{linha_val}"
+            f"{linha_dy}{linhas_fundamentais}"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
             f"🏛️ *Longo Prazo (Semanal):*\n"
             f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% ({info['fmt_preco'](val_ma_sem)})\n"
@@ -729,8 +751,10 @@ def avaliar_ativo_mtf(
         "Ativo": info["nome"],
         "Preco": preco_fmt,
         "DY": info.get("dy", "—"),
-        "Valuation": info.get("valuation", "—"),
-        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}% ({nome_ma_sem})",
+        "PL": info.get("pl", "—"),
+        "PVP": info.get("pvp", "—"),
+        "Vacancia": info.get("vacancia", "—"),
+        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}%",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
@@ -761,7 +785,6 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                 "extra_label": "Qualidade",
                 "extra_valor": f"Top {top_criptos} Liquidez Global Binance",
                 "dy": "—",
-                "valuation": "—",
             }
 
             item = avaliar_ativo_mtf(
@@ -779,8 +802,25 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
+            if "Valuation" in df_antigo.columns:
+                valuation_legado = df_antigo["Valuation"].fillna("").astype(str)
+                for coluna, expressao in (
+                    ("PL", r"P/L:\s*([+-]?\d+(?:[.,]\d+)?)"),
+                    ("PVP", r"P/VP:\s*([+-]?\d+(?:[.,]\d+)?)"),
+                    ("Vacancia", r"Vac:\s*([+-]?\d+(?:[.,]\d+)?%?)"),
+                ):
+                    if coluna not in df_antigo.columns:
+                        df_antigo[coluna] = (
+                            valuation_legado.str.extract(
+                                expressao, flags=re.IGNORECASE, expand=False
+                            ).fillna("—")
+                        )
+                df_antigo = df_antigo.drop(columns=["Valuation"])
+
             colunas_necessarias = {
-                "Valuation",
+                "PL",
+                "PVP",
+                "Vacancia",
                 "DY",
                 "Dist_MA_Sem",
                 "Div_Semanal",
@@ -804,7 +844,15 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
-    for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
+    for (
+        ticker,
+        categoria,
+        vol_minimo,
+        dy_str,
+        pl_str,
+        pvp_str,
+        vacancia_str,
+    ) in lista_completa:
         try:
             df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
             if len(df_dia) < 60:
@@ -831,7 +879,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "extra_label": "Liquidez Média (20d)",
                 "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
                 "dy": dy_str,
-                "valuation": val_str,
+                "pl": pl_str,
+                "pvp": pvp_str,
+                "vacancia": vacancia_str,
             }
             item = avaliar_ativo_mtf(
                 df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta
@@ -858,7 +908,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Ativo",
         "Preco",
         "DY",
-        "Valuation",
+        "PL",
+        "PVP",
+        "Vacancia",
         "Dist_MA_Sem",
         "RSI_Sem",
         "Stoch_Sem",
@@ -959,8 +1011,14 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
 
         if chave_classe not in ["Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+        if chave_classe not in ["Crescimento", "Dividendos"]:
+            df_classe = df_classe.drop(columns=["PL"], errors="ignore")
         if chave_classe not in ["Crescimento", "Dividendos", "FII"]:
-            df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
+            df_classe = df_classe.drop(columns=["PVP"], errors="ignore")
+        if chave_classe != "FII":
+            df_classe = df_classe.drop(columns=["Vacancia"], errors="ignore")
+
+        df_classe = df_classe.rename(columns=ROTULOS_COLUNAS_PAINEL)
 
         if df_classe.empty:
             blocos_md.append(

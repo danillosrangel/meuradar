@@ -1,11 +1,34 @@
 {
-  "geral": {
+    "geral": {
     "rsi_periodo": 14,
     "k_suavizacao": 3,
     "d_suavizacao": 3,
     "nivel_sobrevenda": 20.0,
     "rsi_desconto_profundo": 35.0
   },
+  "legendas_status": [
+    {
+      "selo": "💎 APORTE OURO (Divergência)",
+      "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal."
+    },
+    {
+      "selo": "🟢 APORTE FORTE (Desconto)",
+      "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)."
+    },
+    {
+      "selo": "🏷️ DESCONTO PROFUNDO",
+      "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora)."
+    },
+    {
+      "selo": "🟡 ACUMULAÇÃO / DCA",
+      "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente."
+    },
+    {
+      "selo": "🔴 AGUARDAR (Esticado)",
+      "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês."
+    }
+  ],
+
   "macro": {
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
     "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",

@@ -635,7 +635,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 5000000
           }
@@ -643,7 +643,7 @@
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 6,
             "max": 18
@@ -652,7 +652,7 @@
         "PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 18
@@ -661,7 +661,7 @@
         "PVP": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 2.5
@@ -670,7 +670,7 @@
         "ROE": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 10
           }
@@ -678,7 +678,7 @@
         "Div_PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 3.5
           }
@@ -688,7 +688,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -700,7 +700,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 197,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -712,7 +712,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -724,7 +724,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -764,7 +764,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 1000000
           }
@@ -772,7 +772,7 @@
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 8,
             "max": 16
@@ -781,7 +781,7 @@
         "PVP": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.7,
             "max": 1.05
@@ -790,7 +790,7 @@
         "Vacancia": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 12
           }
@@ -800,11 +800,11 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 28
           }
@@ -812,19 +812,19 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "lte",
-            "valor": 20
+            "valor": 35
           }
         },
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -836,7 +836,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -873,7 +873,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 2000000
           }
@@ -883,7 +883,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -895,19 +895,19 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "lte",
-            "valor": 20
+            "valor": 35
           }
         },
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -919,7 +919,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -973,11 +973,11 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 20
           }
@@ -985,19 +985,19 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
             "ativo": true,
             "operador": "lte",
-            "valor": 20
+            "valor": 35
           }
         },
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1009,7 +1009,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1050,7 +1050,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 5000000
           }
@@ -1058,7 +1058,7 @@
         "PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 25
@@ -1076,7 +1076,7 @@
           "rotulo": "Crescimento da receita 1a",
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 3
           }
@@ -1084,7 +1084,7 @@
         "ROE": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 12
           }
@@ -1092,7 +1092,7 @@
         "Margem": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 3
           }
@@ -1110,7 +1110,19 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1120,21 +1132,9 @@
           }
         },
         {
-          "id": "srsi_1",
-          "tipo": "SRSI",
-          "periodo": 14,
-          "timeframe": "1wk",
-          "exibir": true,
-          "filtro": {
-            "ativo": false,
-            "operador": "lte",
-            "valor": 20
-          }
-        },
-        {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1146,7 +1146,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1186,7 +1186,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 5000000
           }
@@ -1194,7 +1194,7 @@
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 6,
             "max": 18
@@ -1203,7 +1203,7 @@
         "PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 18
@@ -1212,7 +1212,7 @@
         "PVP": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 2.5
@@ -1221,7 +1221,7 @@
         "ROE": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 10
           }
@@ -1229,7 +1229,7 @@
         "Div_PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 3.5
           }
@@ -1239,19 +1239,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 14,
-          "timeframe": "1wk",
-          "exibir": true,
-          "filtro": {
-            "ativo": true,
-            "operador": "lte",
-            "valor": 35
-          }
-        },
-        {
-          "id": "srsi_1",
-          "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1261,9 +1249,21 @@
           }
         },
         {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1275,7 +1275,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 14,
+          "periodo": 200,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {

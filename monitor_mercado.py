@@ -64,7 +64,7 @@ def carregar_config():
         try:
             with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
                 dados = json.load(f)
-                                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
+                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
                 legendas = dados.get("legendas_status", CONFIG_PADRAO["legendas_status"])
                 macro = {**CONFIG_PADRAO["macro"], **dados.get("macro", {})}
                 alocacao = {**CONFIG_PADRAO["alocacao_pilares"], **dados.get("alocacao_pilares", {})}

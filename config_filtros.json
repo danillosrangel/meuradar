@@ -69,9 +69,14 @@
       "fator_ema": 0.85,
       "rsi_min": 38.0
     },
-    "FII": {
+        "FII": {
       "top_n": 15,
       "liq_min": 1000000,
+      "dy_min": 8.0,
+      "dy_max": 16.0,
+      "pvp_min": 0.70,
+      "pvp_max": 1.05,
+      "vacancia_max": 12.0,
       "fator_ema": 0.75,
       "rsi_min": 30.0
     },

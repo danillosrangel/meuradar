@@ -25,12 +25,31 @@
       overflow-x: auto; border: 1px solid var(--border); border-top: none;
       border-radius: 0 0 10px 10px; background: var(--card);
     }
+    .table-tools {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 10px 12px; color: var(--muted); font-size: 0.8rem;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { background: #1c2128; color: var(--muted); font-weight: 600; }
+    button.sort-button {
+      display: inline-flex; align-items: center; gap: 5px; padding: 0;
+      border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+    }
+    button.sort-button:hover { color: var(--text); opacity: 1; }
+    .filter-row th { padding: 6px; }
+    .filter-row input {
+      width: 100%; min-width: 82px; padding: 6px;
+      border: 1px solid var(--border); border-radius: 5px;
+      background: var(--bg); color: var(--text); font: inherit;
+    }
+    .filter-row input::placeholder { color: var(--muted); }
     td a { color: var(--accent); }
     tr:hover td { background: rgba(255,255,255,0.03); }
     .empty-msg { padding: 16px; color: var(--muted); font-style: italic; }
+    @media (max-width: 640px) {
+      .table-tools { align-items: flex-start; flex-direction: column; }
+    }
   </style>
 </head>
 <body>
@@ -49,6 +68,147 @@
 
 <script>
   injetarBaseUI("radar");
+
+  const CHAVE_PREFERENCIAS_TABELAS = "meuradar:filtros-painel:v1";
+  const COLUNAS_NUMERICAS_TABELA = new Set([
+    "Preco", "DY", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"
+  ]);
+
+  function carregarPreferenciasTabelas() {
+    let armazenadas;
+    try {
+      armazenadas = localStorage.getItem(CHAVE_PREFERENCIAS_TABELAS);
+    } catch (erro) {
+      console.error("Não foi possível ler as preferências salvas das tabelas.", erro);
+      return {};
+    }
+    if (!armazenadas) return {};
+
+    try {
+      const preferencias = JSON.parse(armazenadas);
+      if (preferencias && typeof preferencias === "object" && !Array.isArray(preferencias)) {
+        return preferencias;
+      }
+      console.error("As preferências salvas das tabelas têm um formato inválido.");
+    } catch (erro) {
+      if (!(erro instanceof SyntaxError)) throw erro;
+      console.error("Não foi possível interpretar as preferências salvas das tabelas.", erro);
+    }
+    return {};
+  }
+
+  let preferenciasTabelas = carregarPreferenciasTabelas();
+
+  function salvarPreferenciasTabelas() {
+    try {
+      localStorage.setItem(
+        CHAVE_PREFERENCIAS_TABELAS,
+        JSON.stringify(preferenciasTabelas)
+      );
+    } catch (erro) {
+      console.error("Não foi possível salvar as preferências das tabelas.", erro);
+    }
+  }
+
+  function obterPreferenciasTabela(classe) {
+    let preferencias = preferenciasTabelas[classe];
+    if (!preferencias || typeof preferencias !== "object" || Array.isArray(preferencias)) {
+      preferencias = { filtros: {}, ordenacao: null };
+      preferenciasTabelas[classe] = preferencias;
+    }
+    if (!preferencias.filtros || typeof preferencias.filtros !== "object" ||
+        Array.isArray(preferencias.filtros)) {
+      preferencias.filtros = {};
+    }
+    return preferencias;
+  }
+
+  function escaparHtml(valor) {
+    return String(valor).replace(/[&<>"']/g, caractere => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[caractere]);
+  }
+
+  function obterNumeroDaCelula(coluna, valor) {
+    if (!COLUNAS_NUMERICAS_TABELA.has(coluna)) return null;
+    const correspondencia = String(valor || "").match(/[+-]?\d[\d,]*(?:\.\d+)?/);
+    if (!correspondencia) return null;
+    const numero = Number(correspondencia[0].replace(/,/g, ""));
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function correspondeAoFiltro(valor, coluna, filtro) {
+    const termo = filtro.trim();
+    if (!termo) return true;
+
+    const numero = obterNumeroDaCelula(coluna, valor);
+    if (numero !== null) {
+      const comparacao = termo.match(/^([<>]=?|=)\s*(-?\d+(?:[.,]\d+)?)$/);
+      if (comparacao) {
+        const limite = Number(comparacao[2].replace(",", "."));
+        if (comparacao[1] === ">") return numero > limite;
+        if (comparacao[1] === ">=") return numero >= limite;
+        if (comparacao[1] === "<") return numero < limite;
+        if (comparacao[1] === "<=") return numero <= limite;
+        return numero === limite;
+      }
+
+      const intervalo = termo.match(/^(-?\d+(?:[.,]\d+)?)\s*\.\.\s*(-?\d+(?:[.,]\d+)?)$/);
+      if (intervalo) {
+        const minimo = Number(intervalo[1].replace(",", "."));
+        const maximo = Number(intervalo[2].replace(",", "."));
+        return numero >= minimo && numero <= maximo;
+      }
+    }
+
+    return String(valor || "—").toLocaleLowerCase()
+      .includes(termo.toLocaleLowerCase());
+  }
+
+  function filtrarOrdenarLinhas(linhas, classe, colunas) {
+    const preferencias = obterPreferenciasTabela(classe);
+    const filtradas = linhas.filter(linha => colunas.every(coluna =>
+      correspondeAoFiltro(
+        linha[coluna] || "—",
+        coluna,
+        String(preferencias.filtros[coluna] || "")
+      )
+    ));
+    const ordenacao = preferencias.ordenacao;
+    if (!ordenacao || !colunas.includes(ordenacao.coluna)) return filtradas;
+    if (!["asc", "desc"].includes(ordenacao.direcao)) return filtradas;
+
+    return filtradas
+      .map((linha, indice) => ({ linha, indice }))
+      .sort((a, b) => {
+        const valorA = a.linha[ordenacao.coluna] || "—";
+        const valorB = b.linha[ordenacao.coluna] || "—";
+        const numeroA = obterNumeroDaCelula(ordenacao.coluna, valorA);
+        const numeroB = obterNumeroDaCelula(ordenacao.coluna, valorB);
+        if (numeroA === null && numeroB !== null) return 1;
+        if (numeroB === null && numeroA !== null) return -1;
+
+        const comparacao = numeroA !== null && numeroB !== null
+          ? numeroA - numeroB
+          : String(valorA).localeCompare(String(valorB), "pt-BR", {
+            numeric: true, sensitivity: "base"
+          });
+        if (comparacao === 0) return a.indice - b.indice;
+        return ordenacao.direcao === "asc" ? comparacao : -comparacao;
+      })
+      .map(item => item.linha);
+  }
+
+  function renderizarCelulaTabela(linha, coluna) {
+    const valor = linha[coluna] || "—";
+    const valorHtml = escaparHtml(valor);
+    if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
+
+    const exchange = linha.Classe === "Cripto" ? "BINANCE" : "BMFBOVESPA";
+    const ticker = linha.Classe === "Cripto" ? `${valor}USDT` : valor;
+    const simbolo = encodeURIComponent(`${exchange}:${ticker}`);
+    return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${valorHtml}</a></td>`;
+  }
 
   async function iniciarRadar() {
     document.getElementById("status-carregamento").innerText = "⏳ Sincronizando dados ao vivo...";
@@ -77,40 +237,42 @@
   function renderizarTabelas(config, ativos) {
     const c = config.classes;
     const dj = (config.macro && config.macro.decisao_juros) || {};
+    const descricaoTecnica = cfg =>
+      `Preço atual >= ${Math.round(cfg.fator_ema * 100)}% da média semanal de referência (EMA 200; EMA 50 se o histórico for insuficiente) e RSI semanal >= ${cfg.rsi_min}.`;
 
     const secoes = [
       {
         chave: "Crescimento",
         titulo: "🚀 Ações de Crescimento",
-        filtro: `Top ${c.Crescimento.top_n} por ROE | Liquidez >= R$ ${c.Crescimento.liq_min/1e6}M/dia, P/L <= ${c.Crescimento.pl_max}, Cresc. Receita 5a >= ${c.Crescimento.cresc_min}%, ROE >= ${c.Crescimento.roe_min}%, Margem >= ${c.Crescimento.margem_min}% | Técnico: >= ${Math.round(c.Crescimento.fator_ema*100)}% EMA 200 e RSI >= ${c.Crescimento.rsi_min}`,
+        filtro: `Top ${c.Crescimento.top_n} por ROE (desempate por crescimento da receita) | Liquidez >= R$ ${c.Crescimento.liq_min/1e6}M/dia, P/L entre 0,1 e ${c.Crescimento.pl_max}, Cresc. Receita 5a >= ${c.Crescimento.cresc_min}%, ROE >= ${c.Crescimento.roe_min}%, Margem >= ${c.Crescimento.margem_min}% | ${descricaoTecnica(c.Crescimento)}`,
         juros: dj.Crescimento || "",
         imposto: "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte."
       },
       {
         chave: "Dividendos",
         titulo: "💰 Ações Pagadoras de Dividendos",
-        filtro: `Top ${c.Dividendos.top_n} por DY | Liquidez >= R$ ${c.Dividendos.liq_min/1e6}M/dia, P/L <= ${c.Dividendos.pl_max}, P/VP <= ${c.Dividendos.pvp_max}, DY ${c.Dividendos.dy_min}%–${c.Dividendos.dy_max}%, ROE >= ${c.Dividendos.roe_min}%, Dív/PL <= ${c.Dividendos.div_pl_max} | Técnico: >= ${Math.round(c.Dividendos.fator_ema*100)}% EMA 200 e RSI >= ${c.Dividendos.rsi_min}`,
+        filtro: `Top ${c.Dividendos.top_n} por DY (desempate por ROE) | Liquidez >= R$ ${c.Dividendos.liq_min/1e6}M/dia, P/L entre 0,1 e ${c.Dividendos.pl_max}, P/VP entre 0,1 e ${c.Dividendos.pvp_max}, DY ${c.Dividendos.dy_min}%–${c.Dividendos.dy_max}%, ROE >= ${c.Dividendos.roe_min}%, Dív/PL <= ${c.Dividendos.div_pl_max} | ${descricaoTecnica(c.Dividendos)}`,
         juros: dj.Dividendos || "",
         imposto: "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte."
       },
-            {
+      {
         chave: "FII",
         titulo: "🏢 Fundos Imobiliários (FIIs)",
-        filtro: `Top ${c.FII.top_n} FIIs por DY | Liq >= R$ ${c.FII.liq_min/1e6}M/dia, DY ${c.FII.dy_min}%–${c.FII.dy_max}%, P/VP ${c.FII.pvp_min}–${c.FII.pvp_max}, Vacância <= ${c.FII.vacancia_max}% | Técnico: >= ${Math.round(c.FII.fator_ema*100)}% EMA 200 e RSI >= ${c.FII.rsi_min}`,
+        filtro: `Top ${c.FII.top_n} FIIs por DY (desempate por liquidez) | Liq >= R$ ${c.FII.liq_min/1e6}M/dia, DY ${c.FII.dy_min}%–${c.FII.dy_max}%, P/VP ${c.FII.pvp_min}–${c.FII.pvp_max}, Vacância <= ${c.FII.vacancia_max}% | ${descricaoTecnica(c.FII)}`,
         juros: dj.FII || "",
         imposto: "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
       },
       {
         chave: "ETF",
         titulo: "📦 ETFs (Renda Fixa e Índices)",
-        filtro: `Top ${c.ETF.top_n} ETFs por Liquidez >= R$ ${c.ETF.liq_min/1e6}M/dia | Técnico: >= ${Math.round(c.ETF.fator_ema*100)}% EMA 200 e RSI >= ${c.ETF.rsi_min}`,
+        filtro: `Top ${c.ETF.top_n} ETFs por Liquidez >= R$ ${c.ETF.liq_min/1e6}M/dia | ${descricaoTecnica(c.ETF)}`,
         juros: dj.ETF || "",
         imposto: "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa."
       },
       {
         chave: "Cripto",
         titulo: "🪙 Criptomoedas (Top Liquidez)",
-        filtro: `Top ${c.Cripto.top_n} pares USDT por Volume 24h na Binance | Técnico: >= ${Math.round(c.Cripto.fator_ema*100)}% EMA 200 e RSI >= ${c.Cripto.rsi_min}`,
+        filtro: `Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | ${descricaoTecnica(c.Cripto)}`,
         juros: dj.Cripto || "",
         imposto: "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
       }
@@ -119,31 +281,54 @@
     const container = document.getElementById("tabelas-container");
     container.innerHTML = "";
 
-        secoes.forEach(sec => {
+    const dadosPorClasse = new Map();
+    secoes.forEach(sec => {
       const linhas = ativos.filter(r => r.Classe === sec.chave);
       let colunas = ["Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
       if (!["Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "DY");
       if (!["Crescimento", "Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "Valuation");
 
-
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.</div>`;
       if (linhas.length > 0) {
-        const thead = `<thead><tr>${colunas.map(col => `<th>${col}</th>`).join("")}</tr></thead>`;
-        const tbody = `<tbody>${linhas.map(row => `<tr>${colunas.map(col => {
-          const valor = row[col] || "—";
-          if (col !== "Ativo" || valor === "—") return `<td>${valor}</td>`;
-
-          const exchange = row.Classe === "Cripto" ? "BINANCE" : "BMFBOVESPA";
-          const ticker = row.Classe === "Cripto" ? `${valor}USDT` : valor;
-          const simbolo = encodeURIComponent(`${exchange}:${ticker}`);
-          const ativoHtml = String(valor).replace(/[&<>"']/g, caractere => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-          })[caractere]);
-          return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${ativoHtml}</a></td>`;
-        }).join("")}</tr>`).join("")}</tbody>`;
-        tabelaHtml = `<table>${thead}${tbody}</table>`;
+        const preferencias = obterPreferenciasTabela(sec.chave);
+        const linhasVisiveis = filtrarOrdenarLinhas(linhas, sec.chave, colunas);
+        const cabecalho = colunas.map(coluna => {
+          const ordenacaoAtiva = preferencias.ordenacao &&
+            preferencias.ordenacao.coluna === coluna &&
+            ["asc", "desc"].includes(preferencias.ordenacao.direcao);
+          const indicador = ordenacaoAtiva
+            ? (preferencias.ordenacao.direcao === "asc" ? "↑" : "↓")
+            : "↕";
+          const ariaSort = ordenacaoAtiva
+            ? (preferencias.ordenacao.direcao === "asc" ? "ascending" : "descending")
+            : "none";
+          return `<th aria-sort="${ariaSort}"><button class="sort-button" type="button" data-sort-table="${sec.chave}" data-sort-column="${coluna}" aria-label="Ordenar por ${escaparHtml(coluna)}"><span>${escaparHtml(coluna)}</span><span aria-hidden="true" data-sort-indicator="${coluna}">${indicador}</span></button></th>`;
+        }).join("");
+        const filtros = colunas.map(coluna => {
+          const placeholder = COLUNAS_NUMERICAS_TABELA.has(coluna)
+            ? ">=n, <=n ou min..max"
+            : "Buscar...";
+          const valor = escaparHtml(preferencias.filtros[coluna] || "");
+          return `<th><input type="text" data-filter-table="${sec.chave}" data-filter-column="${coluna}" value="${valor}" placeholder="${placeholder}" aria-label="Filtrar ${escaparHtml(coluna)}" autocomplete="off"></th>`;
+        }).join("");
+        const corpo = linhasVisiveis.length
+          ? linhasVisiveis.map(linha =>
+            `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
+          ).join("")
+          : `<tr><td class="empty-msg" colspan="${colunas.length}">Nenhum ativo corresponde aos filtros desta tabela.</td></tr>`;
+        tabelaHtml = `
+          <div class="table-tools">
+            <span>Filtros atuam somente nos dados recebidos do CSV. Numéricos aceitam >=n, <=n ou min..max.</span>
+            <span data-table-count="${sec.chave}">${linhasVisiveis.length} de ${linhas.length} ativos</span>
+            <button class="secondary" type="button" data-clear-table="${sec.chave}">Limpar filtros e ordem</button>
+          </div>
+          <table>
+            <thead><tr>${cabecalho}</tr><tr class="filter-row">${filtros}</tr></thead>
+            <tbody data-table-body="${sec.chave}">${corpo}</tbody>
+          </table>`;
       }
 
+      dadosPorClasse.set(sec.chave, { linhas, colunas });
       container.innerHTML += `
         <div class="section">
           <div class="section-header">
@@ -156,6 +341,87 @@
         </div>
       `;
     });
+
+    function atualizarTabela(classe) {
+      const dados = dadosPorClasse.get(classe);
+      const corpo = container.querySelector(`[data-table-body="${classe}"]`);
+      if (!dados || !corpo) return;
+
+      const linhasVisiveis = filtrarOrdenarLinhas(
+        dados.linhas, classe, dados.colunas
+      );
+      corpo.innerHTML = linhasVisiveis.length
+        ? linhasVisiveis.map(linha =>
+          `<tr>${dados.colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
+        ).join("")
+        : `<tr><td class="empty-msg" colspan="${dados.colunas.length}">Nenhum ativo corresponde aos filtros desta tabela.</td></tr>`;
+      const contador = container.querySelector(`[data-table-count="${classe}"]`);
+      if (contador) {
+        contador.textContent = `${linhasVisiveis.length} de ${dados.linhas.length} ativos`;
+      }
+
+      const preferencias = obterPreferenciasTabela(classe);
+      container.querySelectorAll(`[data-sort-table="${classe}"]`).forEach(botao => {
+        const ativo = preferencias.ordenacao &&
+          preferencias.ordenacao.coluna === botao.dataset.sortColumn;
+        const indicador = botao.querySelector("[data-sort-indicator]");
+        indicador.textContent = ativo
+          ? (preferencias.ordenacao.direcao === "asc" ? "↑" : "↓")
+          : "↕";
+        botao.closest("th").setAttribute(
+          "aria-sort",
+          ativo
+            ? (preferencias.ordenacao.direcao === "asc" ? "ascending" : "descending")
+            : "none"
+        );
+      });
+    }
+
+    container.oninput = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      const campo = alvo ? alvo.closest("[data-filter-table]") : null;
+      if (!campo) return;
+
+      const preferencias = obterPreferenciasTabela(campo.dataset.filterTable);
+      preferencias.filtros[campo.dataset.filterColumn] = campo.value;
+      salvarPreferenciasTabelas();
+      atualizarTabela(campo.dataset.filterTable);
+    };
+
+    container.onclick = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+
+      const limpar = alvo.closest("[data-clear-table]");
+      if (limpar) {
+        const classe = limpar.dataset.clearTable;
+        const preferencias = obterPreferenciasTabela(classe);
+        preferencias.filtros = {};
+        preferencias.ordenacao = null;
+        container.querySelectorAll(`[data-filter-table="${classe}"]`).forEach(campo => {
+          campo.value = "";
+        });
+        salvarPreferenciasTabelas();
+        atualizarTabela(classe);
+        return;
+      }
+
+      const botao = alvo.closest("[data-sort-table]");
+      if (!botao) return;
+
+      const classe = botao.dataset.sortTable;
+      const coluna = botao.dataset.sortColumn;
+      const preferencias = obterPreferenciasTabela(classe);
+      if (!preferencias.ordenacao || preferencias.ordenacao.coluna !== coluna) {
+        preferencias.ordenacao = { coluna, direcao: "asc" };
+      } else if (preferencias.ordenacao.direcao === "asc") {
+        preferencias.ordenacao.direcao = "desc";
+      } else {
+        preferencias.ordenacao = null;
+      }
+      salvarPreferenciasTabelas();
+      atualizarTabela(classe);
+    };
   }
 
   iniciarRadar();

@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-28 15:27 (Horário de Brasília)
+**Última atualização:** 2026-12-28 15:49 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -18,73 +18,64 @@
 
 ---
 ## 🚀 Ações de Crescimento (Pilar Ações — 25%)
-🔍 *Filtro Aplicado:* Top 15 por ROE (desempate por crescimento da receita) | Liquidez >= R$ 5M/dia, P/L entre 0.1 e 25, Cresc. Receita 5a >= 3%, ROE >= 12%, Margem Líq. >= 3% | Técnico: preço >= 85% da média semanal (EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= 35.
+🔍 *Filtro Aplicado:* Top 15 por ROE (desempate por crescimento da receita) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal >= 35.
 
 🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
-| Ativo   | Preço     | Liquidez 20d   |   P/L |   P/VP | Cresc. Receita 5a   | ROE   | Margem Líquida   |   Dívida/PL | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status                                   |
-|:--------|:----------|:---------------|------:|-------:|:--------------------|:------|:-----------------|------------:|:------------|--------:|-------------:|--------:|:--------------|:-----------------------------------------|
-| TOTS3   | R$ 30.70  | R$ 111.6M/dia  |  12.7 |    3.4 | 16.3%               | 26.7% | 20.9%            |       71.3  | -5.6%       |    45.5 |          4.6 |    38.7 | 26.0 (D:34.5) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| TGMA3   | R$ 30.96  | R$ 12.4M/dia   |   7   |    2   | 20.2%               | 28.1% | 11.1%            |       18.35 | +15.2%      |    44.5 |          3.4 |    38.2 | 89.0 (D:69.9) | 🟢 APORTE FORTE (Desconto)                |
-| AURA33  | R$ 123.85 | R$ 114.0M/dia  |  12.5 |   10   | 32.1%               | 80.2% | 29.4%            |       59.36 | +83.1%      |    47.8 |         10.3 |    42.5 | 5.9 (D:6.3)   | 🟢 APORTE FORTE (Desconto)                |
-| JHSF3   | R$ 9.62   | R$ 33.5M/dia   |   3.1 |    0.8 | 20.4%               | 27.2% | 49.8%            |       63.52 | +43.0%      |    45.9 |         12.5 |    44.1 | 85.4 (D:75.0) | 🟢 APORTE FORTE (Desconto)                |
-| B3SA3   | R$ 15.13  | R$ 615.8M/dia  |  13.6 |    4.1 | 4.6%                | 30.2% | 46.4%            |       89.78 | +12.9%      |    46.4 |         14.8 |    45.3 | 81.6 (D:78.7) | 🟢 APORTE FORTE (Desconto)                |
-| VTRU3   | R$ 13.62  | R$ 12.1M/dia   |   1.9 |    0.5 | 7.8%                | 26.5% | 45.9%            |       66.1  | +0.4%       |    48.3 |         18.8 |    46.4 | 65.4 (D:59.0) | 🟢 APORTE FORTE (Desconto)                |
-| DIRR3   | R$ 9.22   | R$ 106.0M/dia  |   5.9 |    1.9 | 25.0%               | 32.9% | 22.3%            |       41.08 | -3.5%       |    44.2 |         56.9 |    50   | 70.0 (D:73.7) | 🟢 APORTE FORTE (Desconto)                |
-| UGPA3   | R$ 31.79  | R$ 244.9M/dia  |   6.6 |    1.8 | 4.7%                | 27.7% | 3.5%             |        9.96 | +49.0%      |    51   |         23.4 |    51.5 | 78.4 (D:85.0) | 🟡 ACUMULAÇÃO / DCA                       |
-| LEVE3   | R$ 31.99  | R$ 15.2M/dia   |   6.5 |    3.9 | 7.7%                | 59.9% | 12.5%            |       27.45 | +20.6%      |    50.6 |         27.8 |    56.2 | 97.7 (D:81.1) | 🟡 ACUMULAÇÃO / DCA                       |
-| CURY3   | R$ 26.31  | R$ 104.1M/dia  |   7.1 |    4.6 | 33.0%               | 65.1% | 20.3%            |       39.57 | +17.1%      |    45.9 |         32.2 |    49.2 | 82.7 (D:87.0) | 🟡 ACUMULAÇÃO / DCA                       |
-| VBBR3   | R$ 32.09  | R$ 378.7M/dia  |   5.4 |    1.5 | 5.0%                | 28.0% | 3.4%             |        7.36 | +38.5%      |    48.5 |         35.2 |    49.3 | 33.5 (D:38.0) | 🟡 ACUMULAÇÃO / DCA                       |
-| MILS3   | R$ 16.65  | R$ 19.7M/dia   |   7.6 |    1.9 | 17.6%               | 25.4% | 26.7%            |       60.77 | +46.9%      |    70   |         67.9 |    65.2 | 62.6 (D:50.2) | ⚪ SEM SINAL TÉCNICO                      |
+| Ativo   | Preço    | Liquidez 20d   |   P/L |   P/VP | Cresc. Receita 5a   | ROE     | Margem Líquida   |   Dívida/PL | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status               |
+|:--------|:---------|:---------------|------:|-------:|:--------------------|:--------|:-----------------|------------:|:------------|--------:|-------------:|--------:|:--------------|:---------------------|
+| LUPA3   | R$ 3.85  | R$ 0.0M/dia    |  -0.1 |   -1.5 | -20.7%              | 1113.6% | -330.6%          |       27.15 | -74.7%      |    35   |         74.2 |    46.4 | 32.9 (D:44.3) | 🏷️ DESCONTO PROFUNDO |
+| PCAR3   | R$ 4.07  | R$ 39.2M/dia   |  -0.6 |   -5.9 | 15.8%               | 932.1%  | -16.8%           |       29.71 | +33.2%      |    63   |         91.2 |    60.5 | 16.2 (D:18.3) | 🟡 ACUMULAÇÃO / DCA   |
+| TPIS3   | R$ 15.93 | R$ 2.9M/dia    |  -0.4 |   -3.2 | -12.3%              | 763.0%  | -313.6%          |       24.22 | +136.4%     |    67.6 |         95.4 |    69.7 | 85.0 (D:93.4) | ⚪ SEM SINAL TÉCNICO  |
 
 
 ---
 ## 💰 Ações Pagadoras de Dividendos (Pilar Ações — 25%)
-🔍 *Filtro Aplicado:* Top 15 por DY (desempate por ROE) | Liquidez >= R$ 5M/dia, P/L entre 0.1 e 18, P/VP entre 0.1 e 2.5, DY 6%–18%, ROE >= 10%, Dív/PL <= 3.5 | Técnico: preço >= 80% da média semanal (EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= 35.
+🔍 *Filtro Aplicado:* Top 15 por DY (desempate por ROE) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal >= 35.
 
 🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.
 
 🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
 
-| Ativo   | Preço    | Liquidez 20d   | Dividend Yield   |   P/L |   P/VP | ROE   |   Dívida/PL | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status                                   |
-|:--------|:---------|:---------------|:-----------------|------:|-------:|:------|------------:|:------------|--------:|-------------:|--------:|:--------------|:-----------------------------------------|
-| ABCB4   | R$ 23.61 | R$ 14.2M/dia   | 10.7%            |   6.1 |    0.8 | 13.8% |           0 | +20.2%      |    47.8 |         15.1 |    50   | 84.6 (D:59.9) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BBDC3   | R$ 13.08 | R$ 189.4M/dia  | 10.6%            |   5.7 |    0.8 | 13.6% |           0 | +2.4%       |    43.3 |         16.8 |    47.9 | 95.3 (D:91.1) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BBDC4   | R$ 14.21 | R$ 892.9M/dia  | 10.7%            |   6.2 |    0.8 | 13.6% |           0 | -2.6%       |    42.4 |         18.8 |    46   | 93.9 (D:90.3) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BRSR6   | R$ 11.88 | R$ 47.0M/dia   | 11.1%            |   3.6 |    0.4 | 11.7% |           0 | +3.4%       |    42.3 |          6.7 |    45.9 | 92.6 (D:82.3) | 🟢 APORTE FORTE (Desconto)                |
-| BMGB4   | R$ 4.89  | R$ 12.4M/dia   | 6.1%             |   5.2 |    0.7 | 14.1% |           0 | +29.4%      |    45   |         10.9 |    47.5 | 96.9 (D:97.6) | 🟢 APORTE FORTE (Desconto)                |
-| SANB11  | R$ 27.10 | R$ 70.9M/dia   | 8.1%             |   7.2 |    1   | 14.1% |           0 | +4.2%       |    48   |         64.4 |    51.6 | 97.9 (D:77.6) | 🟢 APORTE FORTE (Desconto)                |
-| PINE4   | R$ 11.21 | R$ 10.2M/dia   | 7.0%             |   4.3 |    1.6 | 36.7% |           0 | +49.2%      |    47.7 |         21.9 |    52.8 | 93.1 (D:96.7) | 🟡 ACUMULAÇÃO / DCA                       |
+| Ativo   | Preço       | Liquidez 20d   | Dividend Yield   |   P/L |   P/VP | ROE    |   Dívida/PL | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status                                   |
+|:--------|:------------|:---------------|:-----------------|------:|-------:|:-------|------------:|:------------|--------:|-------------:|--------:|:--------------|:-----------------------------------------|
+| LOGG3   | R$ 18.92    | R$ 11.0M/dia   | 22.7%            |   4.4 |    0.5 | 10.6%  |       95.8  | +4.1%       |    41.7 |          7   |    38.1 | 64.4 (D:65.1) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| ENJU3   | R$ 6.40     | R$ 0.6M/dia    | 30.5%            |  -2   |    0.7 | -34.2% |       52.43 | -54.3%      |    43.5 |         23   |    46.5 | 77.2 (D:83.5) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| JSLG3   | R$ 5.58     | R$ 5.1M/dia    | 31.2%            | -17.9 |    1.4 | -8.1%  |       15.37 | +0.9%       |    47   |          5.2 |    44.7 | 86.4 (D:85.3) | 🟢 APORTE FORTE (Desconto)                |
+| BAZA3   | R$ 60.78    | R$ 0.1M/dia    | 19.9%            |   5.5 |    0.5 | 8.3%   |        0    | +2.8%       |    43.7 |          9.7 |    47.6 | 81.9 (D:67.4) | 🟢 APORTE FORTE (Desconto)                |
+| HBTS5   | R$ 32.52    | R$ 0.0M/dia    | 22.2%            |   4.5 |    0.5 | 10.2%  |       88.89 | +7.2%       |    49.9 |         10.8 |    36.8 | 0.0 (D:0.0)   | 🟢 APORTE FORTE (Desconto)                |
+| PATI3   | R$ 28.00    | R$ 0.0M/dia    | 19.1%            |   9.4 |    1   | 10.5%  |       11.97 | +2.9%       |    46.9 |         48   |    26   | 33.3 (D:66.7) | 🟢 APORTE FORTE (Desconto)                |
+| WEST3   | R$ 3.35     | R$ 0.0M/dia    | 160.6%           |  -2.5 |    0.3 | -10.3% |       40.1  | -47.2%      |    47.8 |          0   |    44.7 | 18.8 (D:15.4) | 🏷️ DESCONTO PROFUNDO                     |
+| GRND3   | R$ 3.48     | R$ 10.0M/dia   | 38.7%            |   5.7 |    1   | 17.1%  |       43.92 | -10.6%      |    44.1 |          4.2 |    40.6 | 82.2 (D:74.1) | 🏷️ DESCONTO PROFUNDO                     |
+| MDNE3   | R$ 15.83    | R$ 26.0M/dia   | 20.9%            |   2.9 |    0.7 | 24.3%  |       36.73 | -10.8%      |    37.7 |         11.3 |    36   | 8.4 (D:12.1)  | 🏷️ DESCONTO PROFUNDO                     |
+| HBRE3   | R$ 1.41     | R$ 2.2M/dia    | 42.2%            |   7.6 |    0.2 | 2.1%   |       40.12 | -66.1%      |    37.2 |         12.6 |    41.5 | 59.4 (D:67.6) | 🏷️ DESCONTO PROFUNDO                     |
+| MMAQ4   | R$ 2,550.01 | R$ 0.0M/dia    | 30.3%            |   2.6 |    0.4 | 14.2%  |        7.67 | +10.7%      |   100   |        nan   |   100   | nan (D:nan)   | 🏷️ DESCONTO PROFUNDO                     |
 
 
 ---
 ## 🏢 Fundos Imobiliários (Pilar FIIs — 25%)
-🔍 *Filtro Aplicado:* Top 15 FIIs por DY (desempate por liquidez) | Liquidez >= R$ 1M/dia, DY 8%–16%, P/VP 0.7–1.05, Vacância <= 12% | Técnico: preço >= 70% da média semanal (EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= 28. No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.
+🔍 *Filtro Aplicado:* Top 15 FIIs por DY (desempate por liquidez) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal >= 28. No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.
 
 🧭 *Comprar no ciclo de juros atual?* 🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.
 
 🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).
 
-| Ativo   | Preço    | Liquidez 20d   | Dividend Yield   |   P/VP | Vacância   | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D     | Status                                   |
-|:--------|:---------|:---------------|:-----------------|-------:|:-----------|:------------|--------:|-------------:|--------:|:---------------|:-----------------------------------------|
-| KNHF11  | R$ 87.84 | R$ 5.5M/dia    | 15.6%            |   0.9  | 0.8%       | +0.6%       |    49.3 |         30.4 |    59.6 | 99.2 (D:98.9)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| VGIA11  | R$ 8.10  | R$ 1.5M/dia    | 13.3%            |   0.84 | 0.0%       | +16.5%      |    47.2 |         33.1 |    54.4 | 87.7 (D:61.6)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| VGIP11  | R$ 64.13 | R$ 1.8M/dia    | 13.3%            |   0.71 | 0.0%       | -0.8%       |    43   |         37.1 |    55.6 | 95.6 (D:87.4)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| ICRI11  | R$ 87.55 | R$ 1.4M/dia    | 13.3%            |   0.89 | 0.0%       | +3.6%       |    53.4 |         42.2 |    63.9 | 94.6 (D:88.8)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| JSAF11  | R$ 6.44  | R$ 1.1M/dia    | 15.2%            |   0.75 | 0.0%       | +1.7%       |    45.4 |         12.8 |    51.8 | 93.2 (D:87.0)  | 🟢 APORTE FORTE (Desconto)                |
-| XPCI11  | R$ 75.47 | R$ 1.8M/dia    | 13.8%            |   0.85 | 0.0%       | +12.1%      |    48.8 |         17.2 |    56.2 | 93.6 (D:90.9)  | 🟢 APORTE FORTE (Desconto)                |
-| HFOF11  | R$ 5.52  | R$ 2.6M/dia    | 13.6%            |   0.77 | 0.0%       | -0.5%       |    42.4 |         30.6 |    48.6 | 87.9 (D:90.7)  | 🟢 APORTE FORTE (Desconto)                |
-| ITRI11  | R$ 72.76 | R$ 1.1M/dia    | 14.4%            |   0.87 | 0.0%       | +0.1%       |    50.8 |         34.1 |    64.3 | 100.0 (D:92.1) | 🟢 APORTE FORTE (Desconto)                |
-| BTCI11  | R$ 7.75  | R$ 1.9M/dia    | 13.9%            |   0.8  | 0.0%       | +3.5%       |    43.2 |         37.4 |    48.4 | 93.6 (D:82.4)  | 🟢 APORTE FORTE (Desconto)                |
-| TVRI11  | R$ 81.38 | R$ 1.2M/dia    | 13.4%            |   0.81 | 2.5%       | -2.4%       |    43   |         37.5 |    53.5 | 91.0 (D:92.5)  | 🟢 APORTE FORTE (Desconto)                |
-| RURA11  | R$ 7.42  | R$ 2.4M/dia    | 14.6%            |   0.72 | 0.0%       | +6.3%       |    45.9 |         35.4 |    57.1 | 100.0 (D:92.9) | 🟡 ACUMULAÇÃO / DCA                       |
+| Ativo   | Preço     | Liquidez 20d   | Dividend Yield   |   P/VP | Vacância   | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D      | Status                    |
+|:--------|:----------|:---------------|:-----------------|-------:|:-----------|:------------|--------:|-------------:|--------:|:----------------|:--------------------------|
+| CPTR11  | R$ 6.25   | R$ 0.2M/dia    | 153.5%           |   0.63 | 0.0%       | +12.0%      |    36.8 |          7.2 |    39.3 | 90.1 (D:77.3)   | 🟢 APORTE FORTE (Desconto) |
+| MMPD11  | R$ 64.10  | R$ 0.0M/dia    | 44.4%            |   0.95 | 0.0%       | -8.2%       |    30.7 |          0   |     3.1 | 0.0 (D:0.0)     | 🏷️ DESCONTO PROFUNDO      |
+| KOPA11  | R$ 155.44 | R$ 0.1M/dia    | 79.0%            |   0.15 | 0.0%       | -22.5%      |    28.6 |         20.7 |    35.2 | 50.9 (D:24.3)   | 🏷️ DESCONTO PROFUNDO      |
+| HCTR11  | R$ 9.22   | R$ 0.3M/dia    | 36.1%            |   0.09 | 0.0%       | -58.7%      |    28.3 |         43.2 |    44.5 | 93.6 (D:95.7)   | 🏷️ DESCONTO PROFUNDO      |
+| HDEL11  | R$ 3.51   | R$ 0.0M/dia    | 343.2%           |   0.74 | 0.0%       | -32.9%      |    30.9 |        100   |    99.8 | nan (D:nan)     | 🏷️ DESCONTO PROFUNDO      |
+| DRIT11  | R$ 8.68   | R$ 0.0M/dia    | 69.7%            |   0.06 | 0.0%       | +4.3%       |    53.3 |        nan   |    58.4 | 100.0 (D:100.0) | 🏷️ DESCONTO PROFUNDO      |
+| LRDI11  | R$ 180.00 | R$ 0.0M/dia    | 52.4%            |   2.18 | 0.0%       | +23.5%      |    61.1 |         22.3 |    35.9 | 0.0 (D:8.1)     | 🟡 ACUMULAÇÃO / DCA        |
 
 
 ---
 ## 📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — 25%)
-🔍 *Filtro Aplicado:* Top 15 ETFs por volume | Liquidez >= R$ 2M/dia | Técnico: preço >= 85% da média semanal (EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= 35.
+🔍 *Filtro Aplicado:* Top 15 ETFs por volume | Nenhum filtro fundamental selecionado | Técnico: RSI semanal >= 35.
 
 🧭 *Comprar no ciclo de juros atual?* 🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.
 
@@ -92,13 +83,17 @@
 
 | Ativo   | Preço     | Liquidez 20d   | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D      | Status                                   |
 |:--------|:----------|:---------------|:------------|--------:|-------------:|--------:|:----------------|:-----------------------------------------|
-| BOVV11  | R$ 171.98 | R$ 168.8M/dia  | +13.7%      |    43.5 |          5   |    43.9 | 86.4 (D:76.1)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BOVA11  | R$ 163.99 | R$ 775.0M/dia  | +13.7%      |    43.6 |          5.3 |    44.6 | 86.3 (D:80.4)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| DIVO11  | R$ 119.13 | R$ 42.9M/dia   | +14.2%      |    43.5 |          6.2 |    43.6 | 80.8 (D:74.4)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| SMAL11  | R$ 97.90  | R$ 287.3M/dia  | -8.2%       |    43.8 |         14.3 |    40.4 | 30.5 (D:38.4)   | 🟢 APORTE FORTE (Desconto)                |
-| IVVB11  | R$ 475.36 | R$ 133.6M/dia  | +30.5%      |    59.7 |         51.2 |    58.2 | 96.0 (D:88.7)   | 🟡 ACUMULAÇÃO / DCA                       |
-| LFTB11  | R$ 130.99 | R$ 59.4M/dia   | +5.2%       |    84.2 |         32.5 |    81.6 | 91.1 (D:97.0)   | ⚪ SEM SINAL TÉCNICO                      |
-| LFTS11  | R$ 165.32 | R$ 21.6M/dia   | +5.8%       |   100   |        nan   |    98.5 | 100.0 (D:100.0) | ⚪ SEM SINAL TÉCNICO                      |
+| BOVV11  | R$ 172.25 | R$ 168.8M/dia  | +13.9%      |    43.7 |          5.1 |    44.4 | 87.8 (D:76.6)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| BOVA11  | R$ 164.17 | R$ 776.2M/dia  | +13.9%      |    43.7 |          5.4 |    45   | 87.3 (D:80.8)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| DIVO11  | R$ 119.24 | R$ 43.0M/dia   | +14.3%      |    43.6 |          6.3 |    43.9 | 81.6 (D:74.7)   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| SMAL11  | R$ 97.84  | R$ 287.6M/dia  | -8.3%       |    43.8 |         14.3 |    40.3 | 29.9 (D:38.2)   | 🟢 APORTE FORTE (Desconto)                |
+| LTBX11  | R$ 27.53  | R$ 18.7M/dia   | —           |    79.1 |         18.6 |    72   | 88.5 (D:82.5)   | 🟢 APORTE FORTE (Desconto)                |
+| SPXI11  | R$ 58.04  | R$ 25.5M/dia   | —           |    60   |         54.4 |    59.2 | 95.8 (D:89.4)   | 🟢 APORTE FORTE (Desconto)                |
+| LFTI11  | R$ 57.04  | R$ 3.7M/dia    | —           |   100   |        nan   |    99.4 | 100.0 (D:100.0) | 🟢 APORTE FORTE (Desconto)                |
+| IVVB11  | R$ 476.17 | R$ 133.7M/dia  | +30.8%      |    60   |         51.6 |    58.8 | 96.0 (D:88.7)   | 🟡 ACUMULAÇÃO / DCA                       |
+| LFTB11  | R$ 131.08 | R$ 59.8M/dia   | +5.3%       |    85.2 |         34   |    85.2 | 100.0 (D:100.0) | ⚪ SEM SINAL TÉCNICO                      |
+| B5P211  | R$ 117.71 | R$ 21.0M/dia   | +35.6%      |    78.9 |         47.7 |    84.5 | 100.0 (D:100.0) | ⚪ SEM SINAL TÉCNICO                      |
+| LFTS11  | R$ 165.31 | R$ 21.6M/dia   | +5.8%       |   100   |        nan   |    98.5 | 100.0 (D:100.0) | ⚪ SEM SINAL TÉCNICO                      |
 
 
 ---
@@ -111,11 +106,11 @@
 
 | Ativo   | Preço        | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status                    |
 |:--------|:-------------|:------------|--------:|-------------:|--------:|:--------------|:--------------------------|
-| ZEC     | $791.4000    | +129.9%     |    48   |         10.9 |    52.7 | 93.7 (D:96.5) | 🟢 APORTE FORTE (Desconto) |
-| NEAR    | $2.1220      | -44.3%      |    41.3 |          0   |    32.2 | 56.6 (D:69.2) | 🏷️ DESCONTO PROFUNDO      |
+| ZEC     | $795.2000    | +131.0%     |    48.1 |         11   |    53   | 94.3 (D:96.7) | 🟢 APORTE FORTE (Desconto) |
+| NEAR    | $2.1320      | -44.0%      |    41.4 |          0   |    32.5 | 57.7 (D:69.6) | 🏷️ DESCONTO PROFUNDO      |
 | DOGE    | $0.0472      | -63.7%      |    31   |          2.2 |    41.4 | 67.0 (D:76.9) | 🏷️ DESCONTO PROFUNDO      |
-| XRP     | $0.7619      | -43.9%      |    30.9 |          3.6 |    40   | 73.3 (D:85.8) | 🏷️ DESCONTO PROFUNDO      |
-| BNB     | $458.9000    | -23.9%      |    31.2 |          4.6 |    43.3 | 91.6 (D:96.2) | 🏷️ DESCONTO PROFUNDO      |
-| SOL     | $59.1700     | -47.3%      |    33.3 |          5.1 |    43.5 | 82.0 (D:88.9) | 🏷️ DESCONTO PROFUNDO      |
-| BTC     | $48,575.7900 | -30.8%      |    30.9 |          9.5 |    45.6 | 90.0 (D:94.4) | 🏷️ DESCONTO PROFUNDO      |
-| ETH     | $1,544.0200  | -39.3%      |    34.5 |         15   |    48.7 | 90.9 (D:95.6) | 🏷️ DESCONTO PROFUNDO      |
+| XRP     | $0.7639      | -43.7%      |    31   |          3.7 |    40.3 | 73.8 (D:85.9) | 🏷️ DESCONTO PROFUNDO      |
+| BNB     | $459.1000    | -23.9%      |    31.2 |          4.6 |    43.4 | 91.7 (D:96.2) | 🏷️ DESCONTO PROFUNDO      |
+| SOL     | $59.1000     | -47.4%      |    33.3 |          5.1 |    43.4 | 81.7 (D:88.9) | 🏷️ DESCONTO PROFUNDO      |
+| BTC     | $48,531.1800 | -30.8%      |    30.8 |          9.5 |    45.5 | 89.8 (D:94.3) | 🏷️ DESCONTO PROFUNDO      |
+| ETH     | $1,543.0700  | -39.3%      |    34.5 |         14.9 |    48.6 | 90.8 (D:95.6) | 🏷️ DESCONTO PROFUNDO      |

@@ -696,12 +696,12 @@ def verificar_comando_start(historico):
 
             if chat_remetente == str(CHAT_ID) and (texto.startswith("/start") or texto.startswith("/mercado")):
                 pediu_start = True
-
+       
         if maior_id > ultimo_id:
             historico["LAST_UPDATE_ID"] = maior_id
             salvar_historico(historico)
 
-                if pediu_start:
+        if pediu_start:
             boas_vindas = (
                 f"🤖 *Radar de Investimentos Ativo!*\n\n"
                 f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"

@@ -402,21 +402,18 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 
     return None
 
-def verificar_tendencia_hibrida(df, fator_ema=0.85):
+def obter_media_referencia(df):
     qtd = len(df)
     if qtd >= 205:
         periodo = 200
     elif qtd >= 55:
         periodo = 50
     else:
-        return False, "Histórico Insuficiente", 0.0
+        return "Histórico Insuficiente", 0.0
 
     ema = EMAIndicator(close=df["Close"], window=periodo).ema_indicator()
-    df["ma_filtro"] = ema
-    fechamento = float(df["Close"].iloc[-1])
-    valor_ma = float(df["ma_filtro"].iloc[-1])
-
-    return (fechamento >= valor_ma * fator_ema), f"EMA {periodo}", valor_ma
+    valor_ma = float(ema.iloc[-1])
+    return f"EMA {periodo}", valor_ma
 
 def calcular_indicadores(df):
     df["rsi_padrao"] = RSIIndicator(close=df["Close"], window=RSI_PERIODO).rsi()
@@ -438,39 +435,24 @@ def calcular_indicadores(df):
 
     return df
 
-def classificar_oportunidade(acima_ema, rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_sem, tocou_bb_low, cruzou_dia_cima):
-    # PORTA 1: Ativo na zona da EMA 200 Semanal (até -12% abaixo ou acima dela)
-    if acima_ema:
-        if rsi_sem >= 70.0 and k_sem >= 80.0:
-            return "🔴 AGUARDAR (Esticado)"
-        if div_sem and rsi_sem <= 62.0:
-            return f"💎 APORTE OURO (Div. {div_sem})"
-        if k_sem <= NIVEL_SOBREVENDA or dist_ma_sem <= 5.0:
-            return "🟢 APORTE FORTE (Desconto)"
-        if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
-            return "🟡 ACUMULAÇÃO / DCA"
-        return None
-
-    # PORTA 2: Ativo aprovado nos fundamentos bem abaixo da EMA 200 Semanal (< -12%)
+    def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
     extra_div = f" + Div. {div_sem}" if div_sem else ""
-    if dist_ma_sem <= -15.0 or rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
+
+    if rsi_sem >= 70.0 and k_sem >= 80.0:
+        return "🔴 AGUARDAR (Esticado)"
+    if div_sem and rsi_sem <= 62.0:
+        return f"💎 APORTE OURO (Div. {div_sem})"
+    if dist_ma_sem <= -10.0 or rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
         return f"🏷️ DESCONTO PROFUNDO{extra_div}"
-
-    return None
-
-    # PORTA 2: Ativo excelente abaixo da EMA 200 Semanal (Desconto Profundo / Contrarian)
-    # Exige RSI Semanal descontado (<= 35) ou toque na Banda Inferior de Bollinger + sinal de estabilização no diário
-    exaustao_venda = (rsi_sem <= RSI_DESCONTO_PROFUNDO) or tocou_bb_low
-    estabilizando = cruzou_dia_cima or (k_dia <= NIVEL_SOBREVENDA)
-    if exaustao_venda and estabilizando:
-        return "🏷️ DESCONTO PROFUNDO"
+    if dist_ma_sem <= 5.0 or k_sem <= NIVEL_SOBREVENDA:
+        return "🟢 APORTE FORTE (Desconto)"
+    if rsi_sem <= 62.0 or k_dia <= NIVEL_SOBREVENDA:
+        return "🟡 ACUMULAÇÃO / DCA"
 
     return None
 
 def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
-    regra = CONFIG_CLASSES[info["classe"]]
-
-    acima_ema, nome_ma_sem, val_ma_sem = verificar_tendencia_hibrida(df_sem, fator_ema=regra["fator_ema"])
+    nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
     if val_ma_sem == 0.0:
         return None
 
@@ -478,10 +460,6 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
     k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
     bb_low_sem = float(df_sem["bb_low"].iloc[-1])
-
-    # Se estiver acima da EMA, respeita o RSI mínimo da classe; se estiver abaixo, avalia pela Porta 2
-    if acima_ema and rsi_sem < regra["rsi_min"]:
-        return None
 
     div_sem = detectar_divergencia_alta(df_sem)
 
@@ -500,8 +478,9 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
 
     status = classificar_oportunidade(
-        acima_ema, rsi_sem, k_sem, rsi_dia, k_dia_r, dist_ma_sem, div_sem, tocou_bb_low, cruzou_cima
+        rsi_sem, k_sem, k_dia_r, dist_ma_sem, div_sem, tocou_bb_low
     )
+
     if not status:
         return None
 

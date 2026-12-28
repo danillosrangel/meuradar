@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-28 13:44 (Horário de Brasília)
+**Última atualização:** 2026-12-28 14:07 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -24,17 +24,17 @@
 
 | Ativo   | Preco     | Valuation              | Dist_MA_Sem      |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                                   |
 |:--------|:----------|:-----------------------|:-----------------|----------:|------------:|----------:|:--------------|:-----------------------------------------|
-| TOTS3   | R$ 30.75  | P/L: 12.7 • P/VP: 3.4  | -5.4% (EMA 200)  |      45.6 |         4.7 |      38.9 | 27.2 (D:34.9) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| TGMA3   | R$ 30.95  | P/L: 7.0 • P/VP: 2.0   | +15.2% (EMA 200) |      44.4 |         3.4 |      38.2 | 88.8 (D:69.8) | 🟢 APORTE FORTE (Desconto)                |
+| TOTS3   | R$ 30.85  | P/L: 12.7 • P/VP: 3.4  | -5.1% (EMA 200)  |      45.7 |         4.9 |      39.4 | 29.6 (D:35.7) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| TGMA3   | R$ 31.01  | P/L: 7.0 • P/VP: 2.0   | +15.4% (EMA 200) |      44.6 |         3.5 |      38.6 | 89.2 (D:70.0) | 🟢 APORTE FORTE (Desconto)                |
 | AURA33  | R$ 123.70 | P/L: 12.5 • P/VP: 10.0 | +82.9% (EMA 200) |      47.7 |        10.1 |      42.3 | 5.9 (D:6.3)   | 🟢 APORTE FORTE (Desconto)                |
-| JHSF3   | R$ 9.60   | P/L: 3.1 • P/VP: 0.8   | +42.7% (EMA 200) |      45.8 |        12.4 |      43.7 | 84.1 (D:74.6) | 🟢 APORTE FORTE (Desconto)                |
-| B3SA3   | R$ 15.15  | P/L: 13.6 • P/VP: 4.1  | +13.0% (EMA 200) |      46.5 |        14.8 |      45.5 | 82.5 (D:79.0) | 🟢 APORTE FORTE (Desconto)                |
-| VTRU3   | R$ 13.63  | P/L: 1.9 • P/VP: 0.5   | +0.5% (EMA 50)   |      48.4 |        18.8 |      46.6 | 65.9 (D:59.2) | 🟢 APORTE FORTE (Desconto)                |
-| DIRR3   | R$ 9.21   | P/L: 5.9 • P/VP: 1.9   | -3.7% (EMA 200)  |      44.1 |        56.9 |      49.8 | 69.7 (D:73.6) | 🟢 APORTE FORTE (Desconto)                |
-| UGPA3   | R$ 31.66  | P/L: 6.6 • P/VP: 1.8   | +48.4% (EMA 200) |      50.7 |        23   |      50.6 | 75.8 (D:84.1) | 🟡 ACUMULAÇÃO / DCA                       |
-| LEVE3   | R$ 32.01  | P/L: 6.5 • P/VP: 3.9   | +20.7% (EMA 200) |      50.7 |        27.9 |      56.4 | 98.4 (D:81.3) | 🟡 ACUMULAÇÃO / DCA                       |
-| CURY3   | R$ 26.34  | P/L: 7.1 • P/VP: 4.6   | +17.2% (EMA 200) |      45.9 |        32.3 |      49.4 | 83.0 (D:87.1) | 🟡 ACUMULAÇÃO / DCA                       |
-| VBBR3   | R$ 32.06  | P/L: 5.4 • P/VP: 1.5   | +38.4% (EMA 200) |      48.4 |        35.1 |      49.1 | 33.0 (D:37.8) | 🟡 ACUMULAÇÃO / DCA                       |
+| JHSF3   | R$ 9.65   | P/L: 3.1 • P/VP: 0.8   | +43.4% (EMA 200) |      46.1 |        12.6 |      44.6 | 87.5 (D:75.7) | 🟢 APORTE FORTE (Desconto)                |
+| B3SA3   | R$ 15.25  | P/L: 13.6 • P/VP: 4.1  | +13.8% (EMA 200) |      46.7 |        15   |      46.7 | 87.0 (D:80.5) | 🟢 APORTE FORTE (Desconto)                |
+| VTRU3   | R$ 13.67  | P/L: 1.9 • P/VP: 0.5   | +0.8% (EMA 50)   |      48.5 |        19   |      47.1 | 67.8 (D:59.8) | 🟢 APORTE FORTE (Desconto)                |
+| DIRR3   | R$ 9.23   | P/L: 5.9 • P/VP: 1.9   | -3.4% (EMA 200)  |      44.2 |        57   |      50.1 | 70.3 (D:73.9) | 🟢 APORTE FORTE (Desconto)                |
+| UGPA3   | R$ 31.72  | P/L: 6.6 • P/VP: 1.8   | +48.7% (EMA 200) |      50.8 |        23.2 |      51   | 77.0 (D:84.5) | 🟡 ACUMULAÇÃO / DCA                       |
+| LEVE3   | R$ 32.03  | P/L: 6.5 • P/VP: 3.9   | +20.8% (EMA 200) |      50.8 |        28   |      56.6 | 99.0 (D:81.5) | 🟡 ACUMULAÇÃO / DCA                       |
+| CURY3   | R$ 26.38  | P/L: 7.1 • P/VP: 4.6   | +17.4% (EMA 200) |      46   |        32.4 |      49.6 | 83.5 (D:87.3) | 🟡 ACUMULAÇÃO / DCA                       |
+| VBBR3   | R$ 32.10  | P/L: 5.4 • P/VP: 1.5   | +38.6% (EMA 200) |      48.6 |        35.2 |      49.4 | 33.7 (D:38.1) | 🟡 ACUMULAÇÃO / DCA                       |
 
 
 ---
@@ -47,13 +47,13 @@
 
 | Ativo   | Preco    | DY    | Valuation            | Dist_MA_Sem      |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                                   |
 |:--------|:---------|:------|:---------------------|:-----------------|----------:|------------:|----------:|:--------------|:-----------------------------------------|
-| ABCB4   | R$ 23.73 | 10.7% | P/L: 6.1 • P/VP: 0.8 | +20.8% (EMA 200) |      48.2 |        15.6 |      51.5 | 84.6 (D:59.9) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BBDC3   | R$ 13.05 | 10.6% | P/L: 5.7 • P/VP: 0.8 | +2.2% (EMA 200)  |      43.2 |        16.7 |      47.4 | 94.4 (D:90.8) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BBDC4   | R$ 14.18 | 10.7% | P/L: 6.2 • P/VP: 0.8 | -2.8% (EMA 200)  |      42.3 |        18.7 |      45.6 | 92.7 (D:89.9) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| ABCB4   | R$ 23.71 | 10.7% | P/L: 6.1 • P/VP: 0.8 | +20.7% (EMA 200) |      48.1 |        15.5 |      51.3 | 84.6 (D:59.9) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| BBDC3   | R$ 13.07 | 10.6% | P/L: 5.7 • P/VP: 0.8 | +2.3% (EMA 200)  |      43.3 |        16.8 |      47.7 | 95.3 (D:91.1) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| BBDC4   | R$ 14.21 | 10.7% | P/L: 6.2 • P/VP: 0.8 | -2.6% (EMA 200)  |      42.4 |        18.8 |      46   | 93.9 (D:90.3) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
 | BRSR6   | R$ 11.95 | 11.1% | P/L: 3.6 • P/VP: 0.4 | +4.0% (EMA 200)  |      42.6 |         6.9 |      46.8 | 94.1 (D:82.8) | 🟢 APORTE FORTE (Desconto)                |
-| BMGB4   | R$ 4.91  | 6.1%  | P/L: 5.2 • P/VP: 0.7 | +30.0% (EMA 200) |      45.3 |        11.1 |      48.4 | 98.4 (D:98.1) | 🟢 APORTE FORTE (Desconto)                |
-| SANB11  | R$ 27.04 | 8.1%  | P/L: 7.2 • P/VP: 1.0 | +4.0% (EMA 200)  |      47.8 |        63.9 |      50.8 | 97.9 (D:77.6) | 🟢 APORTE FORTE (Desconto)                |
-| PINE4   | R$ 11.23 | 7.0%  | P/L: 4.3 • P/VP: 1.6 | +49.4% (EMA 200) |      47.8 |        22   |      53.1 | 93.6 (D:96.8) | 🟡 ACUMULAÇÃO / DCA                       |
+| BMGB4   | R$ 4.92  | 6.1%  | P/L: 5.2 • P/VP: 0.7 | +30.2% (EMA 200) |      45.4 |        11.2 |      48.8 | 99.2 (D:98.4) | 🟢 APORTE FORTE (Desconto)                |
+| SANB11  | R$ 27.07 | 8.1%  | P/L: 7.2 • P/VP: 1.0 | +4.1% (EMA 200)  |      47.9 |        64.1 |      51.2 | 97.9 (D:77.6) | 🟢 APORTE FORTE (Desconto)                |
+| PINE4   | R$ 11.21 | 7.0%  | P/L: 4.3 • P/VP: 1.6 | +49.2% (EMA 200) |      47.7 |        21.9 |      52.8 | 93.1 (D:96.7) | 🟡 ACUMULAÇÃO / DCA                       |
 
 
 ---
@@ -66,18 +66,18 @@
 
 | Ativo   | Preco     | DY   | Valuation   | Dist_MA_Sem      |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia      | Status                                   |
 |:--------|:----------|:-----|:------------|:-----------------|----------:|------------:|----------:|:---------------|:-----------------------------------------|
-| GARE11  | R$ 7.97   | —    | —           | +0.5% (EMA 50)   |      48.8 |        10.9 |      52.5 | 98.0 (D:97.3)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| HGLG11  | R$ 147.99 | —    | —           | +9.9% (EMA 200)  |      53.6 |        33.1 |      62.3 | 96.3 (D:98.5)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| SNEL11  | R$ 6.67   | —    | —           | -9.2% (EMA 50)   |      38.6 |        36.2 |      48.1 | 92.3 (D:75.1)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| GGRC11  | R$ 8.28   | —    | —           | -0.7% (EMA 200)  |      43.4 |        38.2 |      56.2 | 97.8 (D:93.9)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| GARE11  | R$ 7.98   | —    | —           | +0.6% (EMA 50)   |      49.1 |        11.2 |      53   | 98.6 (D:97.5)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| HGLG11  | R$ 148.00 | —    | —           | +9.9% (EMA 200)  |      53.6 |        33.2 |      62.4 | 96.4 (D:98.5)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| SNEL11  | R$ 6.69   | —    | —           | -8.9% (EMA 50)   |      39   |        36.7 |      48.8 | 92.3 (D:75.1)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| GGRC11  | R$ 8.26   | —    | —           | -1.0% (EMA 200)  |      43.3 |        38   |      55   | 95.7 (D:93.2)  | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
 | VXXV11  | R$ 830.00 | —    | —           | +6.0% (EMA 50)   |      95.8 |         9.3 |      63.3 | nan (D:nan)    | 🟢 APORTE FORTE (Desconto)                |
 | CPOF11  | R$ 120.00 | —    | —           | +8.6% (EMA 50)   |      66.8 |        17.3 |      51.7 | 77.9 (D:92.6)  | 🟢 APORTE FORTE (Desconto)                |
-| PCIP11  | R$ 67.73  | —    | —           | +0.2% (EMA 200)  |      46   |        25.4 |      58   | 96.5 (D:93.8)  | 🟢 APORTE FORTE (Desconto)                |
-| BTLG11  | R$ 97.26  | —    | —           | +13.2% (EMA 200) |      50.8 |        24.7 |      56   | 91.9 (D:88.1)  | 🟡 ACUMULAÇÃO / DCA                       |
-| KNIP11  | R$ 89.21  | —    | —           | +16.3% (EMA 200) |      54.5 |        39.8 |      59.4 | 87.9 (D:91.0)  | 🟡 ACUMULAÇÃO / DCA                       |
+| PCIP11  | R$ 68.06  | —    | —           | +0.7% (EMA 200)  |      46.5 |        25.9 |      59.4 | 98.4 (D:94.4)  | 🟢 APORTE FORTE (Desconto)                |
+| BTLG11  | R$ 97.43  | —    | —           | +13.4% (EMA 200) |      51.2 |        25.2 |      56.9 | 93.4 (D:88.6)  | 🟡 ACUMULAÇÃO / DCA                       |
+| KNIP11  | R$ 89.23  | —    | —           | +16.3% (EMA 200) |      54.6 |        39.9 |      59.5 | 88.0 (D:91.1)  | 🟡 ACUMULAÇÃO / DCA                       |
 | MXRF11  | R$ 8.85   | —    | —           | +12.1% (EMA 200) |      50.6 |        41.7 |      59.8 | 94.4 (D:82.4)  | 🟡 ACUMULAÇÃO / DCA                       |
-| KNCR11  | R$ 103.97 | —    | —           | +22.5% (EMA 200) |      58.4 |        44.2 |      61.8 | 98.8 (D:97.5)  | 🟡 ACUMULAÇÃO / DCA                       |
-| HGRU11  | R$ 119.06 | —    | —           | +12.3% (EMA 200) |      53.9 |        56.7 |      64   | 100.0 (D:88.9) | 🟡 ACUMULAÇÃO / DCA                       |
+| KNCR11  | R$ 103.99 | —    | —           | +22.5% (EMA 200) |      58.5 |        44.4 |      61.9 | 99.0 (D:97.5)  | 🟡 ACUMULAÇÃO / DCA                       |
+| HGRU11  | R$ 119.22 | —    | —           | +12.4% (EMA 200) |      54.1 |        56.9 |      64.4 | 100.0 (D:88.9) | 🟡 ACUMULAÇÃO / DCA                       |
 
 
 ---
@@ -90,11 +90,11 @@
 
 | Ativo   | Preco     | Dist_MA_Sem      |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                                   |
 |:--------|:----------|:-----------------|----------:|------------:|----------:|:--------------|:-----------------------------------------|
-| BOVV11  | R$ 171.86 | +13.7% (EMA 200) |      43.5 |         4.9 |      43.6 | 85.8 (D:75.8) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| BOVA11  | R$ 163.78 | +13.6% (EMA 200) |      43.4 |         5.2 |      44.2 | 85.2 (D:80.1) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| DIVO11  | R$ 119.01 | +14.1% (EMA 200) |      43.4 |         6.1 |      43.3 | 81.1 (D:74.2) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
-| SMAL11  | R$ 98.01  | -8.1% (EMA 200)  |      43.9 |        14.4 |      40.7 | 31.7 (D:38.8) | 🟢 APORTE FORTE (Desconto)                |
-| IVVB11  | R$ 473.99 | +30.2% (EMA 200) |      59.3 |        50.4 |      56.7 | 93.5 (D:88.6) | 🟡 ACUMULAÇÃO / DCA                       |
+| BOVV11  | R$ 172.08 | +13.8% (EMA 200) |      43.6 |         5   |      44   | 86.9 (D:76.1) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| BOVA11  | R$ 164.10 | +13.8% (EMA 200) |      43.6 |         5.4 |      44.8 | 86.9 (D:80.6) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| DIVO11  | R$ 119.21 | +14.3% (EMA 200) |      43.5 |         6.3 |      43.8 | 81.4 (D:74.6) | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| SMAL11  | R$ 98.24  | -7.9% (EMA 200)  |      44   |        14.5 |      41.2 | 34.1 (D:39.6) | 🟢 APORTE FORTE (Desconto)                |
+| IVVB11  | R$ 474.65 | +30.3% (EMA 200) |      59.5 |        50.8 |      57.8 | 96.0 (D:88.7) | 🟡 ACUMULAÇÃO / DCA                       |
 
 
 ---
@@ -107,7 +107,7 @@
 
 | Ativo   | Preco     | Dist_MA_Sem       |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:----------|:------------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $792.9000 | +130.3% (EMA 200) |      48   |        10.9 |      52.8 | 94.0 (D:96.6) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0032   | -6.8% (EMA 50)    |      49.4 |        20.5 |      60.1 | 89.5 (D:94.5) | 🟢 APORTE FORTE (Desconto) |
-| HOME    | $0.0124   | -0.3% (EMA 50)    |      59.6 |        66.7 |      83.2 | 81.4 (D:85.0) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $1.0003   | +0.0% (EMA 50)    |      53.3 |        54.8 |      56.4 | 49.3 (D:46.9) | 🏷️ DESCONTO PROFUNDO      |
+| ZEC     | $793.1000 | +130.4% (EMA 200) |      48   |        10.9 |      52.8 | 94.0 (D:96.6) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0032   | -6.5% (EMA 50)    |      49.4 |        20.6 |      60.4 | 89.8 (D:94.6) | 🟢 APORTE FORTE (Desconto) |
+| HOME    | $0.0126   | +0.9% (EMA 50)    |      59.9 |        66.7 |      83.4 | 81.5 (D:85.1) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $1.0002   | +0.0% (EMA 50)    |      53.2 |        54.7 |      56.3 | 49.3 (D:46.9) | 🏷️ DESCONTO PROFUNDO      |

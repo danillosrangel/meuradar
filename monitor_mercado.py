@@ -2,6 +2,8 @@ import os
 import json
 import hashlib
 import re
+from numbers import Real
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 import requests
 import yfinance as yf
@@ -217,64 +219,110 @@ BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
 
 def carregar_config():
-    if os.path.exists(ARQUIVO_CONFIG):
-        try:
-            with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
-                dados = json.load(f)
-                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
-                legendas = dados.get(
-                    "legendas_status", CONFIG_PADRAO["legendas_status"]
+    with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as arquivo:
+        dados = json.load(arquivo)
+    obrigatorios = ("geral", "legendas_status", "macro", "alocacao_pilares",
+                    "indicadores", "fontes_dados", "classes")
+    ausentes = [chave for chave in obrigatorios if chave not in dados]
+    if ausentes:
+        raise ValueError(
+            f"{ARQUIVO_CONFIG} sem seções obrigatórias: {', '.join(ausentes)}."
+        )
+    validar_configuracao(dados)
+    return dados
+
+
+def validar_configuracao(configuracao):
+    indicadores = configuracao["indicadores"]
+    operadores = indicadores["operadores"]
+    prontos = indicadores["prontos"]
+    criados = indicadores["criados"]
+    fontes = configuracao["fontes_dados"]
+
+    def validar_regra(regra, permitidos, contexto):
+        if not isinstance(regra.get("ativo"), bool):
+            raise ValueError(f"Estado de filtro inválido em {contexto}.")
+        operador_id = regra.get("operador")
+        if operador_id not in permitidos or operador_id not in operadores:
+            raise ValueError(f"Operador inválido para {contexto}: {operador_id}.")
+        quantidade = operadores[operador_id]["valores"]
+        chaves = ("min", "max") if quantidade == 2 else ("valor",) if quantidade == 1 else ()
+        valores = [regra.get(chave) for chave in chaves]
+        if any(
+            isinstance(valor, bool) or not isinstance(valor, (int, float))
+            for valor in valores
+        ):
+            raise ValueError(f"Valores numéricos inválidos em {contexto}.")
+        if quantidade == 2 and regra["min"] > regra["max"]:
+            raise ValueError(f"Limite mínimo maior que máximo em {contexto}.")
+
+    for classe_id, classe in configuracao["classes"].items():
+        fonte_id = classe.get("fonte")
+        fonte = fontes.get(fonte_id)
+        if not fonte or classe.get("estrategia") not in fonte.get("estrategias", []):
+            raise ValueError(f"Fonte ou estratégia inválida para a classe {classe_id}.")
+        if (
+            isinstance(classe.get("top_n"), bool)
+            or not isinstance(classe.get("top_n"), int)
+            or classe["top_n"] < 1
+        ):
+            raise ValueError(f"Top N inválido para a classe {classe_id}.")
+        disponiveis = set(fonte.get("indicadores", []))
+        for indicador_id, estado in classe.get("indicadores_prontos", {}).items():
+            if indicador_id not in prontos or indicador_id not in disponiveis:
+                raise ValueError(
+                    f"Indicador {indicador_id} indisponível na classe {classe_id}."
                 )
-                macro = {**CONFIG_PADRAO["macro"], **dados.get("macro", {})}
-                alocacao = {
-                    **CONFIG_PADRAO["alocacao_pilares"],
-                    **dados.get("alocacao_pilares", {}),
-                }
-                indicadores = {
-                    **CONFIG_PADRAO["indicadores"],
-                    **dados.get("indicadores", {}),
-                }
-                indicadores["EMA"] = {
-                    **CONFIG_PADRAO["indicadores"]["EMA"],
-                    **dados.get("indicadores", {}).get("EMA", {}),
-                }
-                classes = {}
-                for chave, padrao in CONFIG_PADRAO["classes"].items():
-                    classe_salva = dados.get("classes", {}).get(chave, {})
-                    classes[chave] = {**padrao, **classe_salva}
-                    classes[chave].pop("fator_ema", None)
-                    classes[chave]["emas"] = normalizar_emas_configuradas(
-                        classe_salva.get("emas", padrao["emas"])
-                    )
-                    if "rsi_max" not in classe_salva and "rsi_min" in classe_salva:
-                        classes[chave]["rsi_max"] = classe_salva["rsi_min"]
-                    classes[chave].pop("rsi_min", None)
-                    classes[chave]["filtros_ativos"] = {
-                        **padrao.get("filtros_ativos", {}),
-                        **classe_salva.get("filtros_ativos", {}),
-                    }
-                    classes[chave]["filtros_ativos"].pop("ema", None)
-                return geral, legendas, macro, alocacao, classes, indicadores
-        except Exception as e:
-            print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
-    return (
-        CONFIG_PADRAO["geral"],
-        CONFIG_PADRAO["legendas_status"],
-        CONFIG_PADRAO["macro"],
-        CONFIG_PADRAO["alocacao_pilares"],
-        CONFIG_PADRAO["classes"],
-        CONFIG_PADRAO["indicadores"],
-    )
+            if not isinstance(estado.get("exibir"), bool):
+                raise ValueError(f"Opção de exibição inválida para {indicador_id}.")
+            regra = estado.get("filtro")
+            if regra:
+                validar_regra(
+                    regra,
+                    prontos[indicador_id].get("operadores", []),
+                    f"{classe_id}.{indicador_id}",
+                )
+        identificadores = set()
+        for indicador in classe.get("indicadores_criados", []):
+            indicador_id = indicador.get("id")
+            tipo = indicador.get("tipo")
+            definicao = criados.get(tipo)
+            if (
+                not isinstance(indicador_id, str)
+                or not re.fullmatch(r"[a-z][a-z0-9_]*_\d+", indicador_id)
+                or indicador_id in identificadores
+                or indicador_id in classe.get("indicadores_prontos", {})
+            ):
+                raise ValueError(f"Identificador inválido/duplicado em {classe_id}.")
+            identificadores.add(indicador_id)
+            if not definicao:
+                raise ValueError(f"Tipo de indicador inválido em {classe_id}: {tipo}.")
+            periodo = indicador.get("periodo")
+            parametros = definicao["periodo"]
+            if (
+                isinstance(periodo, bool)
+                or not isinstance(periodo, int)
+                or not parametros["min"] <= periodo <= parametros["max"]
+            ):
+                raise ValueError(f"Período inválido para {indicador_id}.")
+            if indicador.get("timeframe") not in definicao["timeframes"]:
+                raise ValueError(f"Tempo gráfico inválido para {indicador_id}.")
+            if not isinstance(indicador.get("exibir"), bool):
+                raise ValueError(f"Opção de exibição inválida para {indicador_id}.")
+            validar_regra(
+                indicador.get("filtro", {}),
+                definicao.get("operadores", []),
+                f"{classe_id}.{indicador_id}",
+            )
 
 
-(
-    CFG_GERAL,
-    CFG_LEGENDAS,
-    CFG_MACRO,
-    CFG_ALOCACAO,
-    CONFIG_CLASSES,
-    CFG_INDICADORES,
-) = carregar_config()
+CFG_CONFIG = carregar_config()
+CFG_GERAL = CFG_CONFIG["geral"]
+CFG_LEGENDAS = CFG_CONFIG["legendas_status"]
+CFG_MACRO = CFG_CONFIG["macro"]
+CFG_ALOCACAO = CFG_CONFIG["alocacao_pilares"]
+CONFIG_CLASSES = CFG_CONFIG["classes"]
+CFG_INDICADORES = CFG_CONFIG["indicadores"]
 
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
@@ -283,7 +331,11 @@ NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
 RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
 HASH_CONFIG_GERACAO = hashlib.sha256(
     json.dumps(
-        {"geral": CFG_GERAL, "classes": CONFIG_CLASSES},
+        {
+            "geral": CFG_GERAL,
+            "indicadores": CFG_INDICADORES,
+            "classes": CONFIG_CLASSES,
+        },
         sort_keys=True,
         ensure_ascii=False,
     ).encode("utf-8")
@@ -292,6 +344,57 @@ HASH_CONFIG_GERACAO = hashlib.sha256(
 
 def filtro_ativo(cfg_classe, indicador):
     return cfg_classe.get("filtros_ativos", {}).get(indicador, True)
+
+
+def avaliar_regra(valor, regra, preco=None):
+    if not regra or not regra.get("ativo", False):
+        return True
+    if valor is None or pd.isna(valor):
+        return False
+    try:
+        valor = float(valor)
+        operador = regra["operador"]
+        if operador == "gt":
+            return valor > float(regra["valor"])
+        if operador == "gte":
+            return valor >= float(regra["valor"])
+        if operador == "lt":
+            return valor < float(regra["valor"])
+        if operador == "lte":
+            return valor <= float(regra["valor"])
+        if operador == "between":
+            return float(regra["min"]) <= valor <= float(regra["max"])
+        if operador == "eq":
+            return valor == float(regra["valor"])
+        if operador == "neq":
+            return valor != float(regra["valor"])
+        if operador == "price_above":
+            return preco is not None and float(preco) > valor
+        if operador == "price_below":
+            return preco is not None and float(preco) < valor
+    except (KeyError, TypeError, ValueError):
+        return False
+    raise ValueError(f"Operador de filtro não suportado: {regra.get('operador')}.")
+
+
+def aplicar_filtros_configuraveis(
+    df, cfg_classe, colunas, indicadores_ignorados=()
+):
+    mascara = pd.Series(True, index=df.index, dtype=bool)
+    for identificador, estado in cfg_classe.get("indicadores_prontos", {}).items():
+        regra = estado.get("filtro", {})
+        if not regra.get("ativo", False):
+            continue
+        if identificador in indicadores_ignorados:
+            continue
+        coluna = colunas.get(identificador)
+        if coluna is None or coluna not in df.columns:
+            raise ValueError(
+                f"Filtro ativo para {identificador}, mas o provedor não fornece esse indicador."
+            )
+        valores = df[coluna].apply(lambda valor: avaliar_regra(valor, regra))
+        mascara &= valores.astype(bool)
+    return df[mascara]
 
 
 def aplicar_filtros_indicadores(df, cfg_classe, regras):
@@ -337,7 +440,7 @@ def ler_tabela_fundamentus(url, headers):
     return pd.DataFrame(linhas, columns=colunas)
 
 
-def obter_universo_b3_dinamico():
+def _obter_universo_b3_dinamico_antigo():
     headers = {"User-Agent": "Mozilla/5.0"}
     ativos_categorizados = []
     acoes_conhecidas = set()
@@ -595,6 +698,241 @@ def obter_universo_b3_dinamico():
     return ativos_categorizados
 
 
+def obter_universo_b3_dinamico():
+    headers = {"User-Agent": "Mozilla/5.0"}
+    ativos = []
+    acoes_conhecidas = set()
+    mapeamento_acoes = {
+        "Preco": "Preco_num",
+        "Liquidez": "Liq_num",
+        "DY": "DY_num",
+        "PL": "PL_num",
+        "PVP": "PVP_num",
+        "Cresc_Receita": "Cresc_num",
+        "ROE": "ROE_num",
+        "Margem": "Margem_num",
+        "Div_PL": "Div_PL_num",
+    }
+
+    try:
+        url = "https://www.funda" + "mentus.com.br/resultado.php"
+        acoes = ler_tabela_fundamentus(url, headers)
+        acoes["Papel"] = acoes["Papel"].astype(str).str.strip()
+        acoes_conhecidas = set(acoes["Papel"].unique())
+        colunas = {
+            "Preco_num": "Cotação",
+            "Liq_num": "Liq.2meses",
+            "DY_num": "Div.Yield",
+            "ROE_num": "ROE",
+            "Cresc_num": "Cresc. Rec.5a",
+            "PL_num": "P/L",
+            "PVP_num": "P/VP",
+            "Margem_num": "Mrg. Líq.",
+        }
+        for destino, origem in colunas.items():
+            if origem in acoes.columns:
+                acoes[destino] = limpar_numero_br(acoes[origem])
+            else:
+                acoes[destino] = float("nan")
+        coluna_divida = next(
+            (coluna for coluna in acoes.columns if "Brut" in str(coluna)), None
+        )
+        acoes["Div_PL_num"] = (
+            limpar_numero_br(acoes[coluna_divida])
+            if coluna_divida
+            else float("nan")
+        )
+
+        for classe_id, cfg in CONFIG_CLASSES.items():
+            if cfg.get("fonte") != "acoes_b3":
+                continue
+            filtradas = aplicar_filtros_configuraveis(
+                acoes, cfg, mapeamento_acoes
+            )
+            ranking = [
+                (mapeamento_acoes[item["indicador"]], item["direcao"] != "desc")
+                for item in cfg.get("ranking", [])
+                if item.get("indicador") in mapeamento_acoes
+            ]
+            if ranking:
+                filtradas = filtradas.sort_values(
+                    by=[coluna for coluna, _ in ranking],
+                    ascending=[ascendente for _, ascendente in ranking],
+                    na_position="last",
+                )
+            filtradas = filtradas.drop_duplicates(subset=["Papel"]).head(cfg["top_n"] * 5)
+            for _, linha in filtradas.iterrows():
+                ativos.append((
+                    f"{linha['Papel']}.SA",
+                    classe_id,
+                    0,
+                    f"{linha['DY_num']:.1f}%" if pd.notna(linha["DY_num"]) else "—",
+                    f"{linha['PL_num']:.1f}" if pd.notna(linha["PL_num"]) else "—",
+                    f"{linha['PVP_num']:.2f}" if pd.notna(linha["PVP_num"]) else "—",
+                    "—",
+                    f"{linha['Cresc_num']:.1f}%" if pd.notna(linha["Cresc_num"]) else "—",
+                    f"{linha['ROE_num']:.1f}%" if pd.notna(linha["ROE_num"]) else "—",
+                    f"{linha['Margem_num']:.1f}%" if pd.notna(linha["Margem_num"]) else "—",
+                    f"{linha['Div_PL_num']:.2f}" if pd.notna(linha["Div_PL_num"]) else "—",
+                ))
+            print(f"Fundamentus {classe_id} -> candidatos: {len(filtradas)}")
+    except Exception as erro:
+        print(f"Erro ao buscar ações brasileiras no Fundamentus: {erro}")
+
+    for classe_id, cfg in CONFIG_CLASSES.items():
+        if cfg.get("fonte") != "fii_b3":
+            continue
+        try:
+            url = "https://www.funda" + "mentus.com.br/fii_resultado.php"
+            fiis = ler_tabela_fundamentus(url, headers)
+            if fiis.empty:
+                continue
+            fiis["Papel"] = fiis["Papel"].astype(str).str.strip()
+            col_liq = next(c for c in fiis.columns if "Liq" in str(c))
+            col_dy = next(c for c in fiis.columns if "Yield" in str(c))
+            col_pvp = next(c for c in fiis.columns if "P/VP" in str(c))
+            col_vac = next(c for c in fiis.columns if "Vac" in str(c))
+            col_preco = next(
+                (c for c in fiis.columns if "Cot" in str(c)), None
+            )
+            fiis["Liq_num"] = limpar_numero_br(fiis[col_liq])
+            fiis["DY_num"] = limpar_numero_br(fiis[col_dy])
+            fiis["PVP_num"] = limpar_numero_br(fiis[col_pvp])
+            fiis["Vacancia_num"] = limpar_numero_br(fiis[col_vac])
+            fiis["Preco_num"] = (
+                limpar_numero_br(fiis[col_preco])
+                if col_preco else float("nan")
+            )
+            fiis = aplicar_filtros_configuraveis(
+                fiis,
+                cfg,
+                {
+                    "Preco": "Preco_num",
+                    "Liquidez": "Liq_num",
+                    "DY": "DY_num",
+                    "PVP": "PVP_num",
+                    "Vacancia": "Vacancia_num",
+                },
+            )
+            ranking_map = {
+                "Liquidez": "Liq_num",
+                "DY": "DY_num",
+                "PVP": "PVP_num",
+                "Vacancia": "Vacancia_num",
+            }
+            ranking = [
+                (ranking_map[item["indicador"]], item["direcao"] != "desc")
+                for item in cfg.get("ranking", [])
+                if item.get("indicador") in ranking_map
+            ]
+            if ranking:
+                fiis = fiis.sort_values(
+                    by=[coluna for coluna, _ in ranking],
+                    ascending=[ascendente for _, ascendente in ranking],
+                    na_position="last",
+                )
+            for _, linha in fiis.drop_duplicates("Papel").head(cfg["top_n"] * 5).iterrows():
+                ativos.append((
+                    f"{linha['Papel']}.SA", classe_id, 0,
+                    f"{linha['DY_num']:.1f}%", "—", f"{linha['PVP_num']:.2f}",
+                    f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
+                ))
+        except Exception as erro:
+            print(f"Erro ao buscar FIIs no Fundamentus: {erro}")
+
+    try:
+        url = "https://" + "brapi.dev" + "/api/quote/list"
+        resposta = requests.get(url, timeout=20)
+        resposta.raise_for_status()
+        dados = resposta.json()
+        candidatos = []
+        for item in dados.get("stocks", []):
+            ticker = str(item.get("stock", "")).strip()
+            nome = str(item.get("name", "")).upper()
+            tipo = str(item.get("type", "")).lower()
+            volume_financeiro = float(item.get("volume", 0) or 0) * float(
+                item.get("close", 0) or 0
+            )
+            if not ticker or tipo != "fund" or ticker in acoes_conhecidas:
+                continue
+            fonte_candidata = "fii_b3" if "FII" in nome else "etf_b3"
+            classe = next(
+                (
+                    chave for chave, cfg in CONFIG_CLASSES.items()
+                    if cfg.get("fonte") == fonte_candidata
+                ),
+                None,
+            )
+            if not classe or classe not in CONFIG_CLASSES:
+                continue
+            candidatos.append({
+                "ticker": ticker,
+                "Classe": classe,
+                "Preco_num": float(item.get("close", 0) or 0),
+                "Liq_num": volume_financeiro,
+                "Volume_num": float(item.get("volume", 0) or 0),
+            })
+
+        if not candidatos:
+            return ativos
+        candidatos_df = pd.DataFrame(candidatos)
+        for classe_id, cfg in CONFIG_CLASSES.items():
+            if cfg.get("fonte") not in ("fii_b3", "etf_b3"):
+                continue
+            grupo = candidatos_df[candidatos_df["Classe"] == classe_id].copy()
+            if grupo.empty:
+                continue
+            if cfg.get("fonte") == "fii_b3":
+                filtros_nao_disponiveis = [
+                    indicador
+                    for indicador in ("DY", "PVP", "Vacancia")
+                    if cfg.get("indicadores_prontos", {})
+                    .get(indicador, {})
+                    .get("filtro", {})
+                    .get("ativo")
+                ]
+                if filtros_nao_disponiveis:
+                    print(
+                        "Brapi fallback FII: fundamentos não verificados: "
+                        + ", ".join(filtros_nao_disponiveis)
+                    )
+            grupo["DY_num"] = float("nan")
+            grupo["PVP_num"] = float("nan")
+            grupo["Vacancia_num"] = float("nan")
+            grupo["Cresc_num"] = float("nan")
+            grupo["ROE_num"] = float("nan")
+            grupo["Margem_num"] = float("nan")
+            grupo["Div_PL_num"] = float("nan")
+            grupo["PL_num"] = float("nan")
+            grupo = aplicar_filtros_configuraveis(
+                grupo,
+                cfg,
+                {
+                    "Preco": "Preco_num",
+                    "Liquidez": "Liq_num",
+                    "Volume": "Volume_num",
+                    "DY": "DY_num",
+                    "PVP": "PVP_num",
+                    "Vacancia": "Vacancia_num",
+                },
+                indicadores_ignorados=(
+                    ("DY", "PVP", "Vacancia")
+                    if cfg.get("fonte") == "fii_b3"
+                    else ()
+                ),
+            )
+            grupo = grupo.sort_values("Liq_num", ascending=False).head(cfg["top_n"] * 5)
+            for _, linha in grupo.iterrows():
+                ativos.append((
+                    f"{linha['ticker']}.SA", classe_id, 0, "—", "—", "—",
+                    "—", "—", "—", "—", "—",
+                ))
+    except Exception as erro:
+        print(f"Erro ao buscar ETFs e FIIs na brapi: {erro}")
+
+    return ativos
+
+
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):
         with open(ARQUIVO_HISTORICO, "r") as f:
@@ -836,35 +1174,40 @@ def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
         return df_sem["Close"]
     if timeframe == "1mo":
         return df_sem["Close"].resample("M").last().dropna()
-    raise ValueError(f"Tempo gráfico não suportado para EMA: {timeframe}.")
+    raise ValueError(f"Tempo gráfico não suportado: {timeframe}.")
 
 
-def avaliar_emas_configuradas(df_sem, df_dia, cfg_classe, preco):
+def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
     valores = {}
-    for ema in cfg_classe["emas"]:
-        fechamentos = obter_fechamentos_tempo_grafico(
-            df_sem, df_dia, ema["timeframe"]
-        )
-        valor_ema = None
-        if len(fechamentos) >= ema["periodo"]:
-            serie_ema = EMAIndicator(
-                close=fechamentos, window=ema["periodo"]
-            ).ema_indicator()
-            valor_calculado = serie_ema.iloc[-1]
-            if pd.notna(valor_calculado):
-                valor_ema = float(valor_calculado)
-        valores[ema["id"]] = valor_ema
-
-        if not ema["filtrar"]:
-            continue
-        if valor_ema is None:
-            return valores, False
-        if ema["condicao"] == "acima" and preco <= valor_ema:
-            return valores, False
-        if ema["condicao"] == "abaixo" and preco >= valor_ema:
-            return valores, False
-
-    return valores, True
+    aprovados = True
+    for indicador in cfg_classe.get("indicadores_criados", []):
+        periodo = indicador["periodo"]
+        timeframe = indicador["timeframe"]
+        fechamentos = obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe)
+        tipo = indicador["tipo"]
+        valor = None
+        if len(fechamentos) >= periodo:
+            if tipo == "EMA":
+                serie = EMAIndicator(close=fechamentos, window=periodo).ema_indicator()
+            elif tipo == "RSI":
+                serie = RSIIndicator(close=fechamentos, window=periodo).rsi()
+            elif tipo == "SRSI":
+                stoch = StochRSIIndicator(
+                    close=fechamentos,
+                    window=periodo,
+                    smooth1=K_SUAVIZACAO,
+                    smooth2=D_SUAVIZACAO,
+                )
+                serie = stoch.stochrsi_k() * 100
+            else:
+                raise ValueError(f"Indicador calculado não suportado: {tipo}.")
+            calculado = serie.iloc[-1]
+            if pd.notna(calculado):
+                valor = float(calculado)
+        valores[indicador["id"]] = valor
+        if not avaliar_regra(valor, indicador.get("filtro"), preco):
+            aprovados = False
+    return valores, aprovados
 
 
 def rotulo_ema(ema):
@@ -924,6 +1267,25 @@ def classificar_oportunidade(rsi_sem, k_sem, k_dia, div_sem, tocou_bb_low):
     return None
 
 
+def converter_valor_indicador(info, nome):
+    valor = info.get(f"{nome}_num")
+    if valor is not None:
+        try:
+            return float(valor)
+        except (TypeError, ValueError):
+            return None
+    bruto = info.get(nome)
+    if bruto is None or str(bruto).strip() in ("", "—", "-"):
+        return None
+    correspondencia = re.search(r"[+-]?\d+(?:[.,]\d+)?", str(bruto))
+    if not correspondencia:
+        return None
+    try:
+        return float(correspondencia.group(0).replace(",", "."))
+    except ValueError:
+        return None
+
+
 def avaliar_ativo_mtf(
     df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
 ):
@@ -931,24 +1293,11 @@ def avaliar_ativo_mtf(
         return None
 
     cfg_classe = CONFIG_CLASSES[info["classe"]]
-    eh_cripto = info["classe"] == "Cripto"
-
     df_sem = calcular_indicadores(df_sem)
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
     k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
     bb_low_sem = float(df_sem["bb_low"].iloc[-1])
     preco = float(df_dia["Close"].iloc[-1])
-
-    if eh_cripto:
-        if filtro_ativo(cfg_classe, "stoch_semanal") and (
-            pd.isna(k_sem) or k_sem > cfg_classe["stoch_semanal_max"]
-        ):
-            return None
-    else:
-        if filtro_ativo(cfg_classe, "rsi_semanal") and (
-            pd.isna(rsi_sem) or rsi_sem > cfg_classe["rsi_max"]
-        ):
-            return None
 
     div_sem = detectar_divergencia_alta(df_sem)
 
@@ -959,11 +1308,30 @@ def avaliar_ativo_mtf(
     k_atual, d_atual = float(dia_atual["stoch_k"]), float(dia_atual["stoch_d"])
     k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
     preco_fmt = info["fmt_preco"](preco)
-    valores_ema, emas_aprovadas = avaliar_emas_configuradas(
+    valores_criados, indicadores_criados_aprovados = calcular_indicadores_criados(
         df_sem, df_dia, cfg_classe, preco
     )
-    if not emas_aprovadas:
+    if not indicadores_criados_aprovados:
         return None
+    valores_prontos = {
+        "Preco": preco,
+        "Liquidez": converter_valor_indicador(info, "liquidez"),
+        "DY": converter_valor_indicador(info, "dy"),
+        "PL": converter_valor_indicador(info, "pl"),
+        "PVP": converter_valor_indicador(info, "pvp"),
+        "Vacancia": converter_valor_indicador(info, "vacancia"),
+        "Cresc_Receita": converter_valor_indicador(info, "cresc_receita"),
+        "ROE": converter_valor_indicador(info, "roe"),
+        "Margem": converter_valor_indicador(info, "margem"),
+        "Div_PL": converter_valor_indicador(info, "div_pl"),
+        "Volume": converter_valor_indicador(info, "volume"),
+    }
+    for identificador, estado in cfg_classe.get("indicadores_prontos", {}).items():
+        regra = estado.get("filtro", {})
+        if regra.get("ativo") and not avaliar_regra(
+            valores_prontos.get(identificador), regra, preco
+        ):
+            return None
 
     tocou_bb_low = preco <= bb_low_sem * 1.01
 
@@ -987,6 +1355,7 @@ def avaliar_ativo_mtf(
         and cruzou_cima
         and historico.get(info["chave_hist"]) != hoje_str
     ):
+        nome_classe = cfg_classe.get("nome", info["classe"])
         linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
         linha_dy = (
             f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n"
@@ -1003,7 +1372,7 @@ def avaliar_ativo_mtf(
             if info.get(chave, "—") != "—"
         )
         msg = (
-            f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
+            f"{info['emoji']} *JANELA DE APORTE DCA [{nome_classe.upper()}] ({hora_atual})*\n"
             f"📌 *Classificação:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
             f"{linha_dy}{linhas_fundamentais}"
@@ -1018,7 +1387,7 @@ def avaliar_ativo_mtf(
         historico[info["chave_hist"]] = hoje_str
         salvar_historico(historico)
 
-    return {
+    registro = {
         "Classe": info["classe"],
         "Ativo": info["nome"],
         "Preco": preco_fmt,
@@ -1037,50 +1406,342 @@ def avaliar_ativo_mtf(
         "Stoch_Dia": f"{k_dia_r} (D:{d_dia_r})",
         "Stoch_Dia_Num": k_dia_r,
         "Status": status,
-        **{
-            ema["id"]: info["fmt_preco"](valores_ema[ema["id"]])
-            if valores_ema[ema["id"]] is not None
-            else "—"
-            for ema in cfg_classe["emas"]
-        },
     }
+    for indicador in cfg_classe.get("indicadores_criados", []):
+        valor = valores_criados[indicador["id"]]
+        registro[indicador["id"]] = (
+            info["fmt_preco"](valor)
+            if valor is not None and indicador["tipo"] == "EMA"
+            else f"{valor:.1f}" if valor is not None else "—"
+        )
+    for identificador in cfg_classe.get("indicadores_prontos", {}):
+        valor = valores_prontos.get(identificador)
+        if identificador == "Preco":
+            registro[identificador] = preco_fmt
+        elif identificador == "Liquidez":
+            registro[identificador] = info.get("liquidez", "—")
+        elif identificador == "DY":
+            registro[identificador] = info.get("dy", "—")
+        elif identificador == "PL":
+            registro[identificador] = info.get("pl", "—")
+        elif identificador == "PVP":
+            registro[identificador] = info.get("pvp", "—")
+        elif identificador == "Vacancia":
+            registro[identificador] = info.get("vacancia", "—")
+        elif identificador == "Cresc_Receita":
+            registro[identificador] = info.get("cresc_receita", "—")
+        elif identificador == "ROE":
+            registro[identificador] = info.get("roe", "—")
+        elif identificador == "Margem":
+            registro[identificador] = info.get("margem", "—")
+        elif identificador == "Div_PL":
+            registro[identificador] = info.get("div_pl", "—")
+        elif identificador == "Volume":
+            registro[identificador] = info.get("volume", "—")
+        else:
+            registro[identificador] = f"{valor:.2f}" if valor is not None else "—"
+    return registro
 
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
     registros = []
-    top_criptos = CONFIG_CLASSES["Cripto"]["top_n"]
+    classes = [
+        (classe_id, cfg)
+        for classe_id, cfg in CONFIG_CLASSES.items()
+        if cfg.get("fonte") == "cripto_binance"
+    ]
+    if not classes:
+        return registros
+    maior_top = max(cfg["top_n"] for _, cfg in classes)
+    simbolos = obter_top_criptos_binance(maior_top)
 
-    for simbolo in obter_top_criptos_binance(top_criptos):
+    for simbolo in simbolos:
         try:
             df_sem = obter_candles_binance(simbolo, "1w", limite=250)
             df_dia = obter_candles_binance(simbolo, "1d", limite=250)
             moeda = simbolo.replace("USDT", "")
-
-            info = {
-                "classe": "Cripto",
-                "nome": moeda,
-                "titulo": f"CRIPTO ({moeda}/USDT)",
-                "emoji": "🪙",
-                "chave_hist": f"CRYPTO_{simbolo}",
-                "fmt_preco": lambda v: f"${v:,.4f}",
-                "extra_label": "Qualidade",
-                "extra_valor": f"Top {top_criptos} Liquidez Global Binance",
-                "dy": "—",
-            }
-
-            item = avaliar_ativo_mtf(
-                df_sem, df_dia, info, historico, hoje_str, hora_atual
+            volume_diario = (
+                df_dia["quote_volume"].astype(float)
+                if "quote_volume" in df_dia.columns
+                else df_dia["Close"] * df_dia["Volume"]
             )
-            if item:
-                registros.append(item)
+            volume = float(volume_diario.iloc[-1])
+            liquidez_media = float(volume_diario.tail(20).mean())
+            for classe_id, cfg in classes:
+                if simbolo not in simbolos[: cfg["top_n"]]:
+                    continue
+                info = {
+                    "classe": classe_id,
+                    "nome": moeda,
+                    "titulo": f"CRIPTO ({moeda}/USDT)",
+                    "emoji": "🪙",
+                    "chave_hist": f"CRYPTO_{classe_id}_{simbolo}",
+                    "fmt_preco": lambda v: f"${v:,.4f}",
+                    "extra_label": "Liquidez média 20d",
+                    "extra_valor": f"US$ {liquidez_media:,.0f}/dia",
+                    "dy": "—",
+                    "liquidez_num": liquidez_media,
+                    "volume_num": volume,
+                    "liquidez": f"{liquidez_media:,.0f} USDT/dia",
+                    "volume": f"{volume:,.0f} USDT/24h",
+                }
+                item = avaliar_ativo_mtf(
+                    df_sem, df_dia, info, historico, hoje_str, hora_atual
+                )
+                if item:
+                    registros.append(item)
         except Exception as e:
             print(f"Erro Cripto {simbolo}: {e}")
 
     return registros
 
 
-def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
+def obter_constituintes_sp500():
+    url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+    resposta = requests.get(
+        url, headers={"User-Agent": "Mozilla/5.0 (compatible; MeuRadar/1.0)"},
+        timeout=30,
+    )
+    resposta.raise_for_status()
+    tabelas = pd.read_html(StringIO(resposta.text), attrs={"id": "constituents"})
+    if not tabelas or "Symbol" not in tabelas[0].columns:
+        raise ValueError("A lista de constituintes do S&P 500 não tem o formato esperado.")
+    return (
+        tabelas[0]["Symbol"].astype(str).str.replace(".", "-", regex=False)
+        .drop_duplicates().tolist()
+    )
+
+
+def obter_info_acao_americana(ticker):
+    try:
+        dados = yf.Ticker(ticker).info
+        return ticker, dados
+    except Exception as erro:
+        print(f"Erro ao obter fundamentos Yahoo para {ticker}: {erro}")
+        return ticker, {}
+
+
+def extrair_historico_ticker(dados, ticker):
+    if dados.empty:
+        return pd.DataFrame()
+    if isinstance(dados.columns, pd.MultiIndex):
+        niveis = [dados.columns.get_level_values(nivel) for nivel in range(dados.columns.nlevels)]
+        for nivel, valores in enumerate(niveis):
+            if ticker in valores:
+                historico = dados.xs(ticker, axis=1, level=nivel, drop_level=True)
+                if isinstance(historico.columns, pd.MultiIndex):
+                    historico.columns = historico.columns.get_level_values(-1)
+                return historico.dropna(how="all")
+        return pd.DataFrame()
+    return dados.dropna(how="all")
+
+
+def obter_numero_yahoo(dados, *chaves):
+    for chave in chaves:
+        valor = dados.get(chave)
+        if isinstance(valor, Real) and pd.notna(valor):
+            return float(valor)
+    return None
+
+
+def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
+    classes = [
+        (classe_id, cfg)
+        for classe_id, cfg in CONFIG_CLASSES.items()
+        if cfg.get("fonte") == "acoes_sp500"
+    ]
+    if not classes:
+        return []
+    print("Coletando ações do S&P 500...")
+    agora_ny = datetime.now(ZoneInfo("America/New_York"))
+    minuto_ny = agora_ny.hour * 60 + agora_ny.minute
+    mercado_aberto = agora_ny.weekday() < 5 and 570 <= minuto_ny < 960
+    hoje_ny = agora_ny.strftime("%Y-%m-%d")
+    simbolos = obter_constituintes_sp500()
+    fundamentos = {}
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        tarefas = [executor.submit(obter_info_acao_americana, simbolo) for simbolo in simbolos]
+        for tarefa in as_completed(tarefas):
+            simbolo, dados = tarefa.result()
+            fundamentos[simbolo] = dados
+
+    registros_por_classe = {classe_id: [] for classe_id, _ in classes}
+    simbolos_candidatos = set()
+    candidatos_por_classe = {}
+    for classe_id, cfg in classes:
+        linhas = []
+        for simbolo in simbolos:
+            dados = fundamentos.get(simbolo, {})
+            preco = obter_numero_yahoo(dados, "currentPrice", "regularMarketPrice")
+            volume = obter_numero_yahoo(dados, "averageDailyVolume10Day", "averageVolume")
+            liquidez = preco * volume if preco is not None and volume is not None else None
+            dividend_yield = obter_numero_yahoo(
+                dados, "dividendYield", "trailingAnnualDividendYield"
+            )
+            equity = obter_numero_yahoo(dados, "totalStockholderEquity")
+            debt = obter_numero_yahoo(dados, "totalDebt")
+            if equity is None:
+                book_value = obter_numero_yahoo(dados, "bookValue")
+                shares = obter_numero_yahoo(dados, "sharesOutstanding")
+                equity = book_value * shares if book_value and shares else None
+            divida_pl = (
+                debt / equity if debt is not None and equity
+                else obter_numero_yahoo(dados, "debtToEquity")
+            )
+            if divida_pl is not None and debt is None:
+                divida_pl /= 100
+            linhas.append({
+                "ticker": simbolo,
+                "Preco_num": preco,
+                "Liq_num": liquidez,
+                "DY_num": dividend_yield * 100 if dividend_yield is not None else None,
+                "PL_num": obter_numero_yahoo(dados, "trailingPE"),
+                "PVP_num": obter_numero_yahoo(dados, "priceToBook"),
+                "Cresc_num": (
+                    obter_numero_yahoo(dados, "revenueGrowth") * 100
+                    if obter_numero_yahoo(dados, "revenueGrowth") is not None else None
+                ),
+                "ROE_num": (
+                    obter_numero_yahoo(dados, "returnOnEquity") * 100
+                    if obter_numero_yahoo(dados, "returnOnEquity") is not None else None
+                ),
+                "Margem_num": (
+                    obter_numero_yahoo(dados, "profitMargins") * 100
+                    if obter_numero_yahoo(dados, "profitMargins") is not None else None
+                ),
+                "Div_PL_num": divida_pl,
+                "Vacancia_num": None,
+            })
+        tabela = pd.DataFrame(linhas)
+        filtrada = aplicar_filtros_configuraveis(
+            tabela,
+            cfg,
+            {
+                "Preco": "Preco_num",
+                "Liquidez": "Liq_num",
+                "DY": "DY_num",
+                "PL": "PL_num",
+                "PVP": "PVP_num",
+                "Cresc_Receita": "Cresc_num",
+                "ROE": "ROE_num",
+                "Margem": "Margem_num",
+                "Div_PL": "Div_PL_num",
+            },
+        )
+        mapa_ranking = {
+            "Preco": "Preco_num", "Liquidez": "Liq_num", "DY": "DY_num",
+            "PL": "PL_num", "PVP": "PVP_num", "Cresc_Receita": "Cresc_num",
+            "ROE": "ROE_num", "Margem": "Margem_num", "Div_PL": "Div_PL_num",
+        }
+        ranking = [
+            (mapa_ranking[item["indicador"]], item["direcao"] != "desc")
+            for item in cfg.get("ranking", [])
+            if item.get("indicador") in mapa_ranking
+        ]
+        if ranking:
+            filtrada = filtrada.sort_values(
+                by=[coluna for coluna, _ in ranking],
+                ascending=[ascendente for _, ascendente in ranking],
+                na_position="last",
+            )
+        candidatos = filtrada.to_dict("records")
+        candidatos_por_classe[classe_id] = candidatos
+        simbolos_candidatos.update(row["ticker"] for row in candidatos)
+
+    if not simbolos_candidatos:
+        return []
+    historicos = {}
+    simbolos_ordenados = sorted(simbolos_candidatos)
+    for inicio in range(0, len(simbolos_ordenados), 100):
+        lote_simbolos = simbolos_ordenados[inicio:inicio + 100]
+        try:
+            lote = yf.download(
+                tickers=lote_simbolos,
+                period="5y",
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=True,
+                threads=True,
+                progress=False,
+                timeout=30,
+            )
+        except Exception as erro:
+            raise RuntimeError(
+                f"Não foi possível baixar o histórico Yahoo do lote "
+                f"{inicio // 100 + 1}: {erro}"
+            ) from erro
+        for simbolo in lote_simbolos:
+            historicos[simbolo] = extrair_historico_ticker(lote, simbolo)
+    for classe_id, cfg in classes:
+        for candidato in candidatos_por_classe[classe_id]:
+            simbolo = candidato["ticker"]
+            df_dia = historicos.get(simbolo, pd.DataFrame())
+            if df_dia.empty or "Close" not in df_dia.columns:
+                continue
+            df_dia = df_dia.dropna(subset=["Close"])
+            if len(df_dia) < 60:
+                continue
+            df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
+            if len(df_sem) < 2:
+                continue
+            valores = {
+                "preco": candidato.get("Preco_num"),
+                "liquidez": candidato.get("Liq_num"),
+                "dy": candidato.get("DY_num"),
+                "pl": candidato.get("PL_num"),
+                "pvp": candidato.get("PVP_num"),
+                "cresc_receita": candidato.get("Cresc_num"),
+                "roe": candidato.get("ROE_num"),
+                "margem": candidato.get("Margem_num"),
+                "div_pl": candidato.get("Div_PL_num"),
+            }
+            info = {
+                "classe": classe_id,
+                "nome": simbolo,
+                "titulo": f"S&P 500 [{classe_id}]",
+                "emoji": "🇺🇸",
+                "chave_hist": f"SP500_{classe_id}_{simbolo}",
+                "fmt_preco": lambda valor: f"US$ {valor:,.2f}",
+                "extra_label": "Liquidez média diária",
+                "extra_valor": (
+                    f"US$ {valores['liquidez'] / 1_000_000:,.1f}M"
+                    if valores["liquidez"] is not None else "—"
+                ),
+                "liquidez": (
+                    f"US$ {valores['liquidez'] / 1_000_000:,.1f}M/dia"
+                    if valores["liquidez"] is not None else "—"
+                ),
+                "dy": f"{valores['dy']:.2f}%" if valores["dy"] is not None else "—",
+                "pl": f"{valores['pl']:.2f}" if valores["pl"] is not None else "—",
+                "pvp": f"{valores['pvp']:.2f}" if valores["pvp"] is not None else "—",
+                "vacancia": "—",
+                "cresc_receita": f"{valores['cresc_receita']:.1f}%" if valores["cresc_receita"] is not None else "—",
+                "roe": f"{valores['roe']:.1f}%" if valores["roe"] is not None else "—",
+                "margem": f"{valores['margem']:.1f}%" if valores["margem"] is not None else "—",
+                "div_pl": f"{valores['div_pl']:.2f}" if valores["div_pl"] is not None else "—",
+                **{f"{chave}_num": valor for chave, valor in valores.items()},
+            }
+            item = avaliar_ativo_mtf(
+                df_sem, df_dia, info, historico, hoje_str, hora_atual,
+                permitir_alerta=(
+                    mercado_aberto
+                    and str(df_dia.index[-1].date()) == hoje_ny
+                ),
+            )
+            if item:
+                registros_por_classe[classe_id].append(item)
+        registros_por_classe[classe_id] = registros_por_classe[classe_id][
+            : cfg["top_n"]
+        ]
+    return [
+        item
+        for classe_id, _ in classes
+        for item in registros_por_classe[classe_id]
+    ]
+
+
+def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
@@ -1201,6 +1862,113 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 
+def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
+    classes_b3 = {
+        classe_id
+        for classe_id, cfg in CONFIG_CLASSES.items()
+        if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
+    }
+    if not pregao_aberto and os.path.exists("painel_mercado.csv"):
+        try:
+            dados_cache = pd.read_csv("painel_mercado.csv")
+            colunas_indicadores = {
+                identificador
+                for classe_id in classes_b3
+                for identificador in (
+                    list(CONFIG_CLASSES[classe_id].get("indicadores_prontos", {}))
+                    + [
+                        indicador["id"]
+                        for indicador in CONFIG_CLASSES[classe_id].get(
+                            "indicadores_criados", []
+                        )
+                    ]
+                )
+            }
+            obrigatorias = {"Classe", "Ativo", "Preco", "Status",
+                            "Hash_Config_Geracao"} | colunas_indicadores
+            if (
+                obrigatorias.issubset(dados_cache.columns)
+                and dados_cache["Hash_Config_Geracao"].eq(
+                    HASH_CONFIG_GERACAO
+                ).all()
+            ):
+                print("B3 fechada: reutilizando dados compatíveis com a configuração.")
+                return dados_cache[dados_cache["Classe"].isin(classes_b3)] \
+                    .drop(columns=["Hash_Config_Geracao"]).to_dict("records")
+            print("Cache da B3 ausente ou incompatível; regenerando os ativos.")
+        except Exception as erro:
+            print(f"Não foi possível reutilizar o cache da B3: {erro}")
+
+    registros = []
+    candidatos = obter_universo_b3_dinamico()
+    print(f"Total de candidatos brasileiros: {len(candidatos)}")
+
+    def numero(texto):
+        if texto is None or str(texto).strip() in ("", "—", "-"):
+            return None
+        correspondencia = re.search(r"[+-]?\d+(?:[.,]\d+)?", str(texto))
+        return float(correspondencia.group(0).replace(",", ".")) if correspondencia else None
+
+    for (
+        ticker, categoria, _volume_minimo, dy_str, pl_str, pvp_str,
+        vacancia_str, crescimento_str, roe_str, margem_str, divida_pl_str,
+    ) in candidatos:
+        try:
+            df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
+            if len(df_dia) < 60:
+                continue
+            vol_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
+            df_sem = obter_dados_b3(ticker, range_brapi="5y", intervalo="1wk")
+            ticker_limpo = ticker.replace(".SA", "")
+            info = {
+                "classe": categoria,
+                "nome": ticker_limpo,
+                "titulo": f"B3 [{categoria.upper()}]",
+                "emoji": "🇧🇷",
+                "chave_hist": f"B3_{categoria}_{ticker}",
+                "fmt_preco": lambda valor: f"R$ {valor:,.2f}",
+                "extra_label": "Liquidez média 20d",
+                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
+                "dy": dy_str,
+                "pl": pl_str,
+                "pvp": pvp_str,
+                "vacancia": vacancia_str,
+                "cresc_receita": crescimento_str,
+                "roe": roe_str,
+                "margem": margem_str,
+                "div_pl": divida_pl_str,
+                "liquidez": f"R$ {vol_medio / 1_000_000:,.1f}M/dia",
+                "liquidez_num": float(vol_medio),
+                "dy_num": numero(dy_str),
+                "pl_num": numero(pl_str),
+                "pvp_num": numero(pvp_str),
+                "vacancia_num": numero(vacancia_str),
+                "cresc_receita_num": numero(crescimento_str),
+                "roe_num": numero(roe_str),
+                "margem_num": numero(margem_str),
+                "div_pl_num": numero(divida_pl_str),
+            }
+            permitir_alerta = pregao_aberto and (
+                str(df_dia.index[-1].date()) == hoje_str
+            )
+            item = avaliar_ativo_mtf(
+                df_sem, df_dia, info, historico, hoje_str, hora_atual,
+                permitir_alerta,
+            )
+            if item:
+                registros.append(item)
+        except Exception as erro:
+            print(f"Erro B3 {ticker}: {erro}")
+    return [
+        registro
+        for classe_id, cfg in CONFIG_CLASSES.items()
+        if classe_id in classes_b3
+        for registro in [
+            item for item in registros if item["Classe"] == classe_id
+        ][: cfg["top_n"]]
+    ]
+
+
 def descricao_filtro_tecnico(cfg_classe, classe=None):
     regras = []
     if classe == "Cripto":
@@ -1267,7 +2035,7 @@ def descricao_filtros_fundamentais(classe, cfg_classe):
     return ", ".join(regras) if regras else "Nenhum filtro fundamental selecionado"
 
 
-def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
+def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
     colunas = [
         "Classe",
         "Ativo",
@@ -1441,6 +2209,141 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         f.write("\n".join(blocos_md))
 
 
+def metadados_indicador(classe_id, identificador):
+    classe = CONFIG_CLASSES[classe_id]
+    criado = next(
+        (
+            item for item in classe.get("indicadores_criados", [])
+            if item["id"] == identificador
+        ),
+        None,
+    )
+    if criado:
+        definicao = CFG_INDICADORES["criados"][criado["tipo"]]
+        tempo = definicao["timeframes"][criado["timeframe"]]
+        rotulo = (
+            f"{definicao.get('rotulo', criado['tipo'])} {criado['periodo']} "
+            f"{tempo['abreviatura']}"
+        )
+        unidade = classe.get("moeda", definicao.get("unidade", ""))
+        descricao = (
+            f"{definicao.get('descricao', '')} Período {criado['periodo']}; "
+            f"gráfico {tempo['rotulo']}."
+        )
+    else:
+        definicao = CFG_INDICADORES["prontos"].get(identificador, {})
+        rotulo = classe.get("indicadores_prontos", {}).get(
+            identificador, {}
+        ).get("rotulo", definicao.get("rotulo", identificador))
+        unidade = definicao.get("unidade_por_fonte", {}).get(
+            classe.get("fonte"), definicao.get("unidade", "")
+        )
+        descricao = definicao.get("descricao", "")
+    return {
+        "rotulo": f"{rotulo} ({unidade})" if unidade else rotulo,
+        "descricao": descricao,
+    }
+
+
+def formatar_regra_configurada(regra):
+    operadores = CFG_INDICADORES.get("operadores", {})
+    operador = operadores.get(regra.get("operador"), {})
+    quantidade = operador.get("valores", 0)
+    if quantidade == 0:
+        return operador.get("rotulo", regra.get("operador", ""))
+    if quantidade == 2:
+        return f"{operador['rotulo']} {regra['min']} e {regra['max']}"
+    return f"{operador['rotulo']} {regra['valor']}"
+
+
+def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
+    identificadores = []
+    for classe in CONFIG_CLASSES.values():
+        for identificador in classe.get("indicadores_prontos", {}):
+            if identificador not in identificadores:
+                identificadores.append(identificador)
+        for indicador in classe.get("indicadores_criados", []):
+            if indicador["id"] not in identificadores:
+                identificadores.append(indicador["id"])
+    colunas = ["Classe", "Ativo", *identificadores, "Status"]
+    df_painel = pd.DataFrame(registros).reindex(columns=colunas)
+    if not df_painel.empty:
+        df_painel = df_painel.sort_values(["Classe", "Ativo"])
+    df_export = df_painel.copy()
+    df_csv = df_export.copy()
+    df_csv["Hash_Config_Geracao"] = HASH_CONFIG_GERACAO
+    df_csv.to_csv("painel_mercado.csv", index=False)
+
+    macro = CFG_MACRO
+    linhas = [
+        "# 📡 Monitor de Mercado",
+        f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)",
+        f"\n> **Termômetro macro:** {macro.get('cenario_juros', '')} — {macro.get('foco_alocacao', '')}",
+        "",
+    ]
+    linhas.extend(
+        f"- **{item['selo']}:** {item['descricao']}"
+        for item in CFG_LEGENDAS
+    )
+    for classe_id, classe in CONFIG_CLASSES.items():
+        linhas.append(f"\n---\n## {classe.get('nome', classe_id)}")
+        ranking = " · ".join(
+            f"{item['indicador']} {'↑' if item['direcao'] == 'asc' else '↓'}"
+            for item in classe.get("ranking", [])
+        )
+        linhas.append(f"**Top {classe['top_n']}**" + (f" · {ranking}" if ranking else ""))
+        regras = []
+        for identificador, estado in classe.get("indicadores_prontos", {}).items():
+            filtro = estado.get("filtro", {})
+            if filtro.get("ativo"):
+                meta = metadados_indicador(classe_id, identificador)
+                regras.append(
+                    f"{meta['rotulo']}: {formatar_regra_configurada(filtro)}"
+                )
+        for indicador in classe.get("indicadores_criados", []):
+            filtro = indicador.get("filtro", {})
+            if filtro.get("ativo"):
+                meta = metadados_indicador(classe_id, indicador["id"])
+                regras.append(
+                    f"{meta['rotulo']}: {formatar_regra_configurada(filtro)}"
+                )
+        linhas.append("**Filtros:** " + (" · ".join(regras) if regras else "Nenhum"))
+        decisao = macro.get("decisao_juros", {}).get(classe_id)
+        if decisao:
+            linhas.append(f"**Estratégia macro:** {decisao}")
+        if classe.get("observacao"):
+            linhas.append(f"**Observação:** {classe['observacao']}")
+        if classe.get("impostos"):
+            linhas.append(f"**Impostos:** {classe['impostos']}")
+
+        indicadores_visiveis = [
+            identificador
+            for identificador, estado in classe.get("indicadores_prontos", {}).items()
+            if estado.get("exibir", True)
+        ]
+        indicadores_visiveis.extend(
+            indicador["id"]
+            for indicador in classe.get("indicadores_criados", [])
+            if indicador.get("exibir", True)
+        )
+        colunas_classe = [
+            coluna for coluna in ["Ativo", *indicadores_visiveis, "Status"]
+            if coluna in df_export.columns
+        ]
+        tabela = df_export[df_export["Classe"] == classe_id][colunas_classe]
+        tabela = tabela.rename(columns={
+            coluna: metadados_indicador(classe_id, coluna)["rotulo"]
+            for coluna in indicadores_visiveis
+        })
+        linhas.append(
+            tabela.to_markdown(index=False)
+            if not tabela.empty
+            else "\n_Nenhum ativo aprovado pelos filtros no momento._"
+        )
+    with open("painel_mercado.md", "w", encoding="utf-8") as arquivo:
+        arquivo.write("\n".join(linhas))
+
+
 def verificar_comando_start(historico):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
     ultimo_id = historico.get("LAST_UPDATE_ID", 0)
@@ -1485,7 +2388,8 @@ def verificar_comando_start(historico):
                 f"• *1. Boas-vindas (/start):* Envia este link direto para o painel (dica: fixe esta mensagem no topo do chat).\n"
                 f"• *2. Gatilhos de Compra (de hora em hora):* Você receberá alertas no privado sempre que um ativo aprovado nos fundamentos ativar um gatilho de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
                 f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
-                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão (segunda a sexta, das 10h às 18h)."
+                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão.\n"
+                f"  ↳ *Ações dos EUA (S&P 500):* Monitoradas durante o pregão americano."
             )
             requests.post(
                 "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",
@@ -1512,7 +2416,7 @@ def main():
     historico = carregar_historico()
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram(
-            "🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades."
+            "🤖 *Radar de Mercado conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades."
         )
 
     chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
@@ -1526,8 +2430,16 @@ def main():
 
     dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
     dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)
+    dados_americanas = coletar_e_alertar_acoes_americanas(
+        historico, hoje_str, hora_atual
+    )
 
-    salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual)
+    salvar_painel_e_resumo(
+        dados_cripto + dados_b3 + dados_americanas,
+        historico,
+        hoje_str,
+        hora_atual,
+    )
 
 
 if __name__ == "__main__":

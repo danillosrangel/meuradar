@@ -49,6 +49,17 @@
       gap: 12px; margin: 14px 0;
     }
     .filter-settings-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
+    .filter-class-header, .class-management-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      align-items: end; gap: 10px; margin-bottom: 14px;
+    }
+    .filter-indicator-group {
+      margin-top: 14px; padding: 12px; border: 1px solid var(--border);
+      border-left: 3px solid var(--accent); border-radius: 7px;
+      background: rgba(255,255,255,0.02);
+    }
+    .filter-indicator-group h4 { margin-bottom: 8px; font-size: 0.88rem; }
+    .filter-add-indicator { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
     .filter-settings-fields { display: grid; gap: 10px; }
     .filter-settings-field { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; }
     .filter-settings-field-label { color: var(--muted); font-size: 0.72rem; }
@@ -134,11 +145,12 @@
     <p class="filter-settings-note">
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
-      Marque os indicadores que devem filtrar cada classe e escolha separadamente quais colunas exibir nas tabelas.
-      Use “Adicionar EMA” para configurar período, tempo gráfico e condição de comparação por classe.
-      O limite Top N e a ordem de classificação de cada classe continuam sendo aplicados. A nova seleção de ativos e os alertas serão atualizados na próxima execução automática do monitor.
+      Configure indicadores prontos e indicadores calculados separadamente em cada classe.
+      As classes e regras são gravadas em config_filtros.json; os filtros usam os operadores permitidos para cada indicador.
+      Os resultados e alertas serão atualizados na próxima execução automática do monitor.
     </p>
     <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
+      <div class="class-management" id="class-management"></div>
       <div class="filter-settings-grid" id="campos-config-filtros">Carregando configurações...</div>
       <div class="filter-settings-actions">
         <button class="save-gh" type="submit" disabled>💾 Salvar filtros no GitHub</button>
@@ -154,183 +166,72 @@
   document.body.classList.add("radar-page");
 
   const CHAVE_PREFERENCIAS_TABELAS = "meuradar:filtros-painel:v1";
-  const COLUNAS_NUMERICAS_TABELA = new Set([
-    "Preco", "Liquidez", "DY", "PL", "PVP", "Vacancia", "Cresc_Receita",
-    "ROE", "Margem", "Div_PL", "RSI_Sem", "Stoch_Sem",
-    "RSI_Dia", "Stoch_Dia"
-  ]);
-  const TEMPOS_GRAFICOS_EMA = {
-    "1d": { abreviatura: "D", rotulo: "diário" },
-    "1wk": { abreviatura: "S", rotulo: "semanal" },
-    "1mo": { abreviatura: "M", rotulo: "mensal" }
-  };
-  function obterMetadadosEma(config) {
-    return (config.indicadores || {}).EMA || {};
+  let configAtualRadar = null;
+  let ativosAtuaisRadar = [];
+  let classesConfigEdicao = {};
+
+  function obterDefinicaoIndicador(config, grupo, id) {
+    return ((config.indicadores || {})[grupo] || {})[id] || {};
   }
-  function obterTemposGraficosEma(config) {
-    const tempos = obterMetadadosEma(config).tempos_graficos;
-    return tempos && typeof tempos === "object" ? tempos : TEMPOS_GRAFICOS_EMA;
+
+  function obterUnidadeIndicador(config, classe, id, grupo) {
+    const chave = grupo === "criados" ? classe.tipo : id;
+    const definicao = obterDefinicaoIndicador(config, grupo || "prontos", chave);
+    const unidades = definicao.unidade_por_fonte || {};
+    return unidades[classe.fonte] || definicao.unidade || "";
   }
-  const CAMPOS_POR_FILTRO = {
-    liquidez: ["liq_min"],
-    pl: ["pl_max"],
-    crescimento_receita: ["cresc_min"],
-    roe: ["roe_min"],
-    margem: ["margem_min"],
-    pvp: ["pvp_min", "pvp_max"],
-    dy: ["dy_min", "dy_max"],
-    divida_pl: ["div_pl_max"],
-    vacancia: ["vacancia_max"],
-    rsi_semanal: ["rsi_max"],
-    stoch_semanal: ["stoch_semanal_max"]
-  };
-  const INDICADORES_PAINEL_POR_CLASSE = {
-    Crescimento: [
-      { coluna: "Liquidez", filtro: "liquidez" },
-      { coluna: "PL", filtro: "pl" },
-      { coluna: "PVP" },
-      { coluna: "Cresc_Receita", filtro: "crescimento_receita" },
-      { coluna: "ROE", filtro: "roe" },
-      { coluna: "Margem", filtro: "margem" },
-      { coluna: "Div_PL" },
-      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
-      { coluna: "Stoch_Sem" },
-      { coluna: "RSI_Dia" },
-      { coluna: "Stoch_Dia" }
-    ],
-    Dividendos: [
-      { coluna: "Liquidez", filtro: "liquidez" },
-      { coluna: "DY", filtro: "dy" },
-      { coluna: "PL", filtro: "pl" },
-      { coluna: "PVP", filtro: "pvp" },
-      { coluna: "ROE", filtro: "roe" },
-      { coluna: "Div_PL", filtro: "divida_pl" },
-      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
-      { coluna: "Stoch_Sem" },
-      { coluna: "RSI_Dia" },
-      { coluna: "Stoch_Dia" }
-    ],
-    FII: [
-      { coluna: "Liquidez", filtro: "liquidez" },
-      { coluna: "DY", filtro: "dy" },
-      { coluna: "PVP", filtro: "pvp" },
-      { coluna: "Vacancia", filtro: "vacancia" },
-      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
-      { coluna: "Stoch_Sem" },
-      { coluna: "RSI_Dia" },
-      { coluna: "Stoch_Dia" }
-    ],
-    ETF: [
-      { coluna: "Liquidez", filtro: "liquidez" },
-      { coluna: "RSI_Sem", filtro: "rsi_semanal" },
-      { coluna: "Stoch_Sem" },
-      { coluna: "RSI_Dia" },
-      { coluna: "Stoch_Dia" }
-    ],
-    Cripto: [
-      { coluna: "RSI_Sem" },
-      { coluna: "Stoch_Sem", filtro: "stoch_semanal" },
-      { coluna: "RSI_Dia" },
-      { coluna: "Stoch_Dia" }
-    ]
-  };
-  function obterRotuloEma(ema, config) {
-    const metadados = obterMetadadosEma(config);
-    const timeframe = obterTemposGraficosEma(config)[ema.timeframe];
-    const rotulo = metadados.rotulo || "EMA";
-    return `${rotulo} ${ema.periodo} ${timeframe ? timeframe.abreviatura : ema.timeframe}`;
-  }
-  function obterDescricaoEma(ema, config) {
-    const metadados = obterMetadadosEma(config);
-    const timeframe = obterTemposGraficosEma(config)[ema.timeframe];
-    const rotuloTempo = timeframe ? timeframe.rotulo : ema.timeframe;
-    const descricao = metadados.descricao || "Média móvel exponencial.";
-    return `${descricao} Calculada com ${ema.periodo} períodos no gráfico ${rotuloTempo}. O filtro compara a cotação atual com essa média.`;
-  }
-  function obterMetadadosIndicador(config, classe, coluna) {
-    const ema = (config.classes[classe].emas || [])
-      .find(item => item.id === coluna);
-    if (ema) {
-      return {
-        rotulo: obterRotuloEma(ema, config),
-        descricao: obterDescricaoEma(ema, config)
-      };
+
+  function obterRotuloIndicador(config, classe, id, grupo) {
+    const definicao = obterDefinicaoIndicador(config, grupo || "prontos", id);
+    const estado = grupo === "criados"
+      ? classe
+      : (classe.indicadores_prontos || {})[id] || {};
+    let rotulo = estado.rotulo || definicao.rotulo || id;
+    if (grupo === "criados") {
+      const timeframe = definicao.timeframes &&
+        definicao.timeframes[estado.timeframe];
+      rotulo += ` ${estado.periodo || ""}${timeframe ? ` ${timeframe.abreviatura}` : ""}`;
     }
-    return (config.indicadores || {})[coluna] || {};
+    const unidade = obterUnidadeIndicador(config, classe, id, grupo);
+    return unidade ? `${rotulo} (${unidade})` : rotulo;
   }
-  function obterColunasTabela(classe, configClasse) {
+
+  function obterDescricaoIndicador(config, classe, id, grupo) {
+    const chave = grupo === "criados" ? classe.tipo : id;
+    const definicao = obterDefinicaoIndicador(config, grupo || "prontos", chave);
+    if (grupo !== "criados") return definicao.descricao || "";
+    const timeframe = definicao.timeframes &&
+      definicao.timeframes[classe.timeframe];
+    return `${definicao.descricao || ""} Período ${classe.periodo}; gráfico ${timeframe ? timeframe.rotulo : classe.timeframe}.`;
+  }
+
+  function obterMetadadosIndicador(config, classeId, coluna) {
+    const classe = config.classes[classeId];
+    const criado = (classe.indicadores_criados || [])
+      .find(indicador => indicador.id === coluna);
+    return criado
+      ? {
+        rotulo: obterRotuloIndicador(config, criado, criado.tipo, "criados"),
+        descricao: obterDescricaoIndicador(config, criado, criado.tipo, "criados")
+      }
+      : {
+        rotulo: obterRotuloIndicador(config, classe, coluna, "prontos"),
+        descricao: obterDescricaoIndicador(config, classe, coluna, "prontos")
+      };
+  }
+
+  function obterColunasTabela(classeId, classe) {
     return [
       "Ativo",
-      "Preco",
-      ...INDICADORES_PAINEL_POR_CLASSE[classe].map(indicador => indicador.coluna),
-      ...(configClasse.emas || []).map(ema => ema.id),
+      ...Object.entries(classe.indicadores_prontos || {})
+        .filter(([, estado]) => estado.exibir)
+        .map(([id]) => id),
+      ...(classe.indicadores_criados || [])
+        .filter(indicador => indicador.exibir)
+        .map(indicador => indicador.id),
       "Status"
     ];
   }
-  const DEFINICOES_FILTROS_PAINEL = [
-    {
-      classe: "Crescimento",
-      titulo: "Ações de Crescimento",
-      campos: [
-        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
-        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
-        { chave: "cresc_min", rotulo: "Crescimento da receita 5a mínimo (%)", step: 0.1, min: 0 },
-        { chave: "roe_min", rotulo: "ROE mínimo (%)", step: 0.1, min: 0 },
-        { chave: "margem_min", rotulo: "Margem líquida mínima (%)", step: 0.1, min: 0 },
-        { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
-        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
-      ]
-    },
-    {
-      classe: "Dividendos",
-      titulo: "Ações de Dividendos",
-      campos: [
-        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
-        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
-        { chave: "dy_min", rotulo: "Dividend Yield mínimo (%)", step: 0.1, min: 0 },
-        { chave: "dy_max", rotulo: "Dividend Yield máximo (%)", step: 0.1, min: 0 },
-        { chave: "roe_min", rotulo: "ROE mínimo (%)", step: 0.1, min: 0 },
-        { chave: "div_pl_max", rotulo: "Dívida/PL máximo", step: 0.1, min: 0 },
-        { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
-        { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.1, min: 0 },
-        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
-      ]
-    },
-    {
-      classe: "FII",
-      titulo: "Fundos Imobiliários",
-      campos: [
-        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
-        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
-        { chave: "dy_min", rotulo: "Dividend Yield mínimo (%)", step: 0.1, min: 0 },
-        { chave: "dy_max", rotulo: "Dividend Yield máximo (%)", step: 0.1, min: 0 },
-        { chave: "pvp_min", rotulo: "P/VP mínimo", step: 0.01, min: 0 },
-        { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.01, min: 0 },
-        { chave: "vacancia_max", rotulo: "Vacância máxima (%)", step: 0.1, min: 0, max: 100 },
-        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
-      ]
-    },
-    {
-      classe: "ETF",
-      titulo: "ETFs",
-      campos: [
-        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
-        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
-        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
-      ]
-    },
-    {
-      classe: "Cripto",
-      titulo: "Criptomoedas",
-      campos: [
-        { chave: "top_n", rotulo: "Pares de maior volume analisados", step: 1, min: 1, max: 1000 },
-        { chave: "stoch_semanal_max", rotulo: "StochRSI semanal máximo", step: 0.1, min: 0, max: 100 }
-      ]
-    }
-  ];
-  let configAtualRadar = null;
-  let ativosAtuaisRadar = [];
-
   function carregarPreferenciasTabelas() {
     let armazenadas;
     try {
@@ -383,8 +284,12 @@
     })[caractere]);
   }
 
-  function obterNumeroDaCelula(coluna, valor) {
-    if (!COLUNAS_NUMERICAS_TABELA.has(coluna) && !/^ema_[1-9]\d*$/.test(coluna)) {
+  function obterNumeroDaCelula(coluna, valor, config) {
+    const operadoresProntos =
+      obterDefinicaoIndicador(config, "prontos", coluna).operadores || [];
+    const definidoComoNumerico = Boolean(operadoresProntos.length) ||
+      /^(ema|rsi|srsi)_\d+$/i.test(coluna);
+    if (!definidoComoNumerico) {
       return null;
     }
     const correspondencia = String(valor || "").match(/[+-]?\d[\d,]*(?:\.\d+)?/);
@@ -393,7 +298,7 @@
     return Number.isFinite(numero) ? numero : null;
   }
 
-  function ordenarLinhas(linhas, classe, colunas) {
+  function ordenarLinhas(linhas, classe, colunas, config) {
     const preferencias = obterPreferenciasTabela(classe);
     const ordenacao = preferencias.ordenacao;
     if (!ordenacao || !colunas.includes(ordenacao.coluna)) return linhas;
@@ -404,8 +309,8 @@
       .sort((a, b) => {
         const valorA = a.linha[ordenacao.coluna] || "—";
         const valorB = b.linha[ordenacao.coluna] || "—";
-        const numeroA = obterNumeroDaCelula(ordenacao.coluna, valorA);
-        const numeroB = obterNumeroDaCelula(ordenacao.coluna, valorB);
+        const numeroA = obterNumeroDaCelula(ordenacao.coluna, valorA, config);
+        const numeroB = obterNumeroDaCelula(ordenacao.coluna, valorB, config);
         if (numeroA === null && numeroB !== null) return 1;
         if (numeroB === null && numeroA !== null) return -1;
 
@@ -420,14 +325,19 @@
       .map(item => item.linha);
   }
 
-  function renderizarCelulaTabela(linha, coluna) {
+  function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
 
-    const exchange = linha.Classe === "Cripto" ? "BINANCE" : "BMFBOVESPA";
-    const ticker = linha.Classe === "Cripto" ? `${valor}USDT` : valor;
-    const simbolo = encodeURIComponent(`${exchange}:${ticker}`);
+    const fonte = config.classes[classeId].fonte;
+    const simbolo = encodeURIComponent(
+      fonte === "cripto_binance"
+        ? `BINANCE:${valor}USDT`
+        : fonte === "acoes_sp500"
+          ? valor
+          : `BMFBOVESPA:${valor.replace(/\.SA$/i, "")}`
+    );
     return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${valorHtml}</a></td>`;
   }
 
@@ -510,7 +420,7 @@
     linhas.forEach(linha => lista.appendChild(linha));
   }
 
-  function renderizarCamposConfigFiltros(config) {
+  function renderizarCamposConfigFiltrosAntigo(config) {
     const container = document.getElementById("campos-config-filtros");
     const metadadosIndicadores = config.indicadores || {};
     container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
@@ -727,7 +637,7 @@
     document.getElementById("status-config-filtros").textContent = "";
   }
 
-  async function salvarFiltrosPainel(evento) {
+  async function salvarFiltrosPainelAntigo(evento) {
     evento.preventDefault();
     const formulario = document.getElementById("form-config-filtros");
     const status = document.getElementById("status-config-filtros");
@@ -862,6 +772,597 @@
       "✅ Filtros e colunas salvos. A nova seleção e os alertas serão atualizados na próxima execução automática do monitor.";
   }
 
+  function clonarObjeto(valor) {
+    return JSON.parse(JSON.stringify(valor));
+  }
+
+  function obterOperadoresIndicador(config, grupo, id) {
+    const definicao = obterDefinicaoIndicador(config, grupo, id);
+    return (definicao.operadores || [])
+      .map(chave => [chave, (config.indicadores.operadores || {})[chave]])
+      .filter(([, operador]) => operador);
+  }
+
+  function renderizarCamposRegra(config, grupo, id, filtro, classeId, instanciaId) {
+    const operadores = obterOperadoresIndicador(config, grupo, id);
+    if (!operadores.length) {
+      return '<span class="filter-indicator-placeholder" aria-hidden="true"></span>';
+    }
+    const operadorAtual = operadores.some(([chave]) => chave === filtro.operador)
+      ? filtro.operador
+      : operadores[0][0];
+    const operador = (config.indicadores.operadores || {})[operadorAtual];
+    const quantidadeValores = Number(operador.valores) || 0;
+    const opcoes = operadores.map(([chave, metadados]) =>
+      `<option value="${escaparHtml(chave)}" ${chave === operadorAtual ? "selected" : ""}>${escaparHtml(metadados.rotulo)}</option>`
+    ).join("");
+    const campos = quantidadeValores === 2
+      ? [["min", "Mín."], ["max", "Máx."]]
+      : quantidadeValores === 1
+        ? [["valor", "Valor"]]
+        : [];
+    const entradas = campos.map(([chave, rotulo]) =>
+      `<label class="filter-settings-field"><span class="filter-settings-field-label">${rotulo}</span>
+        <input type="number" step="any" required value="${escaparHtml(String(filtro[chave] ?? 0))}"
+          data-regra-valor="${chave}" data-regra-classe="${escaparHtml(classeId)}"
+          data-regra-grupo="${grupo}" data-regra-indicador="${escaparHtml(instanciaId || id)}"></label>`
+    ).join("");
+    return `<div class="filter-indicator-fields">
+      <label class="filter-settings-field"><span class="filter-settings-field-label">Condição</span>
+        <select data-regra-operador data-regra-classe="${escaparHtml(classeId)}"
+          data-regra-grupo="${grupo}" data-regra-indicador="${escaparHtml(instanciaId || id)}">${opcoes}</select>
+      </label>${entradas}</div>`;
+  }
+
+  function renderizarIndicadorPronto(config, classeId, classe, id) {
+    const estado = classe.indicadores_prontos[id] || { exibir: true };
+    const metadados = obterDefinicaoIndicador(config, "prontos", id);
+    const filtro = estado.filtro || {
+      ativo: false,
+      operador: (metadados.operadores || [])[0],
+      valor: 0,
+      min: 0,
+      max: 0
+    };
+    const rotulo = obterRotuloIndicador(config, classe, id, "prontos");
+    const descricao = obterDescricaoIndicador(config, classe, id, "prontos");
+    const controles = obterOperadoresIndicador(config, "prontos", id).length
+      ? `<label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+          <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
+            data-regra-ativa data-regra-classe="${escaparHtml(classeId)}"
+            data-regra-grupo="prontos" data-regra-indicador="${escaparHtml(id)}"
+            ${filtro.ativo ? "checked" : ""}></label>`
+      : '<span class="filter-indicator-placeholder" aria-hidden="true"></span>';
+    return `<div class="filter-indicator-setting" data-indicador-pronto="${escaparHtml(id)}">
+      <div class="filter-indicator-row">
+        <span class="filter-indicator-name" title="${escaparHtml(descricao)}">${escaparHtml(rotulo)}</span>
+        ${controles}
+        <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+            data-indicador-exibir data-regra-classe="${escaparHtml(classeId)}"
+            data-regra-grupo="prontos" data-regra-indicador="${escaparHtml(id)}"
+            ${estado.exibir !== false ? "checked" : ""}></label>
+      </div>
+      <div class="filter-indicator-fields">
+        ${renderizarCamposRegra(config, "prontos", id, filtro, classeId)}
+        <button class="secondary" type="button" data-remover-pronto="${escaparHtml(id)}"
+          data-indicador-classe="${escaparHtml(classeId)}">Remover</button>
+      </div>
+    </div>`;
+  }
+
+  function renderizarIndicadorCriado(config, classeId, indicador) {
+    const metadados = obterDefinicaoIndicador(config, "criados", indicador.tipo);
+    const filtro = indicador.filtro || {
+      ativo: false,
+      operador: (metadados.operadores || [])[0],
+      valor: 0,
+      min: 0,
+      max: 0
+    };
+    const rotulo = obterRotuloIndicador(config, indicador, indicador.tipo, "criados");
+    const descricao = obterDescricaoIndicador(config, indicador, indicador.tipo, "criados");
+    const tempos = metadados.timeframes || {};
+    const periodo = metadados.periodo || { min: 1, max: 1000, padrao: 14 };
+    const opcoesTempo = Object.entries(tempos).map(([chave, tempo]) =>
+      `<option value="${escaparHtml(chave)}" ${chave === indicador.timeframe ? "selected" : ""}>${escaparHtml(tempo.rotulo)}</option>`
+    ).join("");
+    return `<div class="filter-indicator-setting" data-indicador-criado="${escaparHtml(indicador.id)}">
+      <div class="filter-indicator-row">
+        <span class="filter-indicator-name" title="${escaparHtml(descricao)}">${escaparHtml(rotulo)}</span>
+        <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+          <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
+            data-regra-ativa data-regra-classe="${escaparHtml(classeId)}"
+            data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
+            ${filtro.ativo ? "checked" : ""}></label>
+        <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+            data-indicador-exibir data-regra-classe="${escaparHtml(classeId)}"
+            data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
+            ${indicador.exibir !== false ? "checked" : ""}></label>
+      </div>
+      <div class="filter-indicator-fields">
+        <label class="filter-settings-field">Período
+          <input type="number" min="${periodo.min}" max="${periodo.max}" step="1" value="${indicador.periodo}"
+            data-indicador-param="periodo" data-indicador-classe="${escaparHtml(classeId)}"
+            data-indicador-id="${escaparHtml(indicador.id)}"></label>
+        <label class="filter-settings-field">Tempo gráfico
+          <select data-indicador-param="timeframe" data-indicador-classe="${escaparHtml(classeId)}"
+            data-indicador-id="${escaparHtml(indicador.id)}">${opcoesTempo}</select></label>
+        ${renderizarCamposRegra(config, "criados", indicador.tipo, filtro, classeId, indicador.id)}
+        <button class="secondary" type="button" data-remover-indicador="${escaparHtml(indicador.id)}"
+          data-indicador-classe="${escaparHtml(classeId)}">Remover</button>
+      </div>
+    </div>`;
+  }
+
+  function renderizarCardClasse(config, classeId, classe) {
+    classe.indicadores_prontos = classe.indicadores_prontos || {};
+    classe.indicadores_criados = classe.indicadores_criados || [];
+    const fontes = Object.entries(config.fontes_dados || {}).map(([id, fonte]) =>
+      `<option value="${escaparHtml(id)}" ${id === classe.fonte ? "selected" : ""}>${escaparHtml(fonte.rotulo)}</option>`
+    ).join("");
+    const indicadoresProntos = Object.keys(classe.indicadores_prontos)
+      .filter(id => !["Ativo", "Status"].includes(id))
+      .sort((a, b) => obterRotuloIndicador(config, classe, a, "prontos")
+        .localeCompare(obterRotuloIndicador(config, classe, b, "prontos"), "pt-BR", { sensitivity: "base" }))
+      .map(id => renderizarIndicadorPronto(config, classeId, classe, id)).join("");
+    const tiposCriados = Object.keys(config.indicadores.criados || {}).map(tipo =>
+      `<option value="${escaparHtml(tipo)}">${escaparHtml((config.indicadores.criados[tipo] || {}).rotulo || tipo)}</option>`
+    ).join("");
+    const indicadoresCriados = classe.indicadores_criados
+      .slice()
+      .sort((a, b) => obterRotuloIndicador(config, a, a.tipo, "criados")
+        .localeCompare(obterRotuloIndicador(config, b, b.tipo, "criados"), "pt-BR", { sensitivity: "base" }))
+      .map(indicador => renderizarIndicadorCriado(config, classeId, indicador)).join("");
+    const metadadosFonte = (config.fontes_dados || {})[classe.fonte] || {};
+    const estrategias = (metadadosFonte.estrategias || []).map(estrategia =>
+      `<option value="${escaparHtml(estrategia)}" ${estrategia === classe.estrategia ? "selected" : ""}>${escaparHtml(estrategia)}</option>`
+    ).join("");
+    return `<section class="card filter-settings-card" data-filter-class="${escaparHtml(classeId)}">
+      <div class="filter-class-header">
+        <label class="filter-settings-field">Nome da classe
+          <input type="text" required value="${escaparHtml(classe.nome || classeId)}" data-class-name></label>
+        <label class="filter-settings-field">Fonte de dados
+          <select data-class-source>${fontes}</select></label>
+        <label class="filter-settings-field">Estratégia
+          <select data-class-strategy>${estrategias}</select></label>
+        <label class="filter-settings-field">Top N
+          <input type="number" min="1" max="1000" step="1" value="${classe.top_n || 15}" data-class-top-n></label>
+        <button class="secondary" type="button" data-remover-classe="${escaparHtml(classeId)}">Remover classe</button>
+      </div>
+      <div class="filter-indicator-group">
+        <h4>Indicadores prontos</h4>
+        <div class="filter-indicators">
+          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir</span></div>
+          ${indicadoresProntos || '<span class="filter-no-rules">Nenhum indicador pronto nesta classe.</span>'}
+        </div>
+        <label class="filter-settings-field">Adicionar indicador pronto
+          <span class="filter-add-indicator">
+            <select data-adicionar-pronto-classe="${escaparHtml(classeId)}">
+              ${(metadadosFonte.indicadores || Object.keys(config.indicadores.prontos || {}))
+                .filter(id => !["Ativo", "Status"].includes(id) && !classe.indicadores_prontos[id])
+                .map(id => `<option value="${escaparHtml(id)}">${escaparHtml(obterRotuloIndicador(config, classe, id, "prontos"))}</option>`)
+                .join("")}
+            </select>
+            <button class="secondary" type="button" data-adicionar-pronto="${escaparHtml(classeId)}">Adicionar</button>
+          </span>
+        </label>
+      </div>
+      <div class="filter-indicator-group">
+        <h4>Indicadores criados</h4>
+        <div class="filter-indicators">
+          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir</span></div>
+          ${indicadoresCriados || '<span class="filter-no-rules">Nenhum indicador criado nesta classe.</span>'}
+        </div>
+        <label class="filter-settings-field">Adicionar indicador calculado
+          <span class="filter-add-indicator">
+            <select data-adicionar-criado-classe="${escaparHtml(classeId)}">${tiposCriados}</select>
+            <button class="secondary" type="button" data-adicionar-criado="${escaparHtml(classeId)}">Adicionar</button>
+          </span>
+        </label>
+      </div>
+    </section>`;
+  }
+
+  function sincronizarEstadoClasse(cartao) {
+    const classeId = cartao.dataset.filterClass;
+    const classe = classesConfigEdicao[classeId];
+    if (!classe) return;
+    classe.nome = cartao.querySelector("[data-class-name]").value;
+    classe.fonte = cartao.querySelector("[data-class-source]").value;
+    classe.estrategia = cartao.querySelector("[data-class-strategy]").value;
+    classe.top_n = Number(cartao.querySelector("[data-class-top-n]").value);
+    for (const linha of cartao.querySelectorAll("[data-indicador-pronto]")) {
+      const id = linha.dataset.indicadorPronto;
+      const estado = classe.indicadores_prontos[id];
+      estado.exibir = linha.querySelector("[data-indicador-exibir]").checked;
+      const operador = linha.querySelector("[data-regra-operador]");
+      if (!operador) continue;
+      estado.filtro = {
+        ativo: linha.querySelector("[data-regra-ativa]").checked,
+        operador: operador.value
+      };
+      for (const campo of linha.querySelectorAll("[data-regra-valor]")) {
+        estado.filtro[campo.dataset.regraValor] = Number(campo.value);
+      }
+    }
+    for (const linha of cartao.querySelectorAll("[data-indicador-criado]")) {
+      const indicador = classe.indicadores_criados.find(
+        item => item.id === linha.dataset.indicadorCriado
+      );
+      if (!indicador) continue;
+      indicador.exibir = linha.querySelector("[data-indicador-exibir]").checked;
+      indicador.periodo = Number(linha.querySelector('[data-indicador-param="periodo"]').value);
+      indicador.timeframe = linha.querySelector('[data-indicador-param="timeframe"]').value;
+      const operador = linha.querySelector("[data-regra-operador]");
+      if (!operador) continue;
+      indicador.filtro = {
+        ativo: linha.querySelector("[data-regra-ativa]").checked,
+        operador: operador.value
+      };
+      for (const campo of linha.querySelectorAll("[data-regra-valor]")) {
+        indicador.filtro[campo.dataset.regraValor] = Number(campo.value);
+      }
+    }
+  }
+
+  function renderizarCamposConfigFiltros(config, preservarEdicao) {
+    if (!preservarEdicao) classesConfigEdicao = clonarObjeto(config.classes || {});
+    const container = document.getElementById("campos-config-filtros");
+    container.innerHTML = Object.entries(classesConfigEdicao)
+      .map(([id, classe]) => renderizarCardClasse(config, id, classe)).join("");
+
+    const gestao = document.getElementById("class-management");
+    const modelosClasse = { ...(config.classes || {}), ...classesConfigEdicao };
+    const opcoesClasse = Object.entries(modelosClasse)
+      .map(([id, classe]) => `<option value="${escaparHtml(id)}">${escaparHtml(classe.nome || id)}</option>`)
+      .join("");
+    gestao.innerHTML = `<div class="class-management-row">
+      <label class="filter-settings-field">Nome da nova classe
+        <input type="text" id="nova-classe-nome" placeholder="Ex.: Ações de Tecnologia"></label>
+      <label class="filter-settings-field">Usar configurações de
+        <select id="nova-classe-modelo">${opcoesClasse}</select></label>
+      <button class="secondary" type="button" data-adicionar-classe>Adicionar classe</button>
+    </div>`;
+
+    container.onclick = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+      const removerClasse = alvo.closest("[data-remover-classe]");
+      if (removerClasse) {
+        delete classesConfigEdicao[removerClasse.dataset.removerClasse];
+        removerClasse.closest("[data-filter-class]").remove();
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+        return;
+      }
+      const removerPronto = alvo.closest("[data-remover-pronto]");
+      if (removerPronto) {
+        const classeId = removerPronto.dataset.indicadorClasse;
+        delete classesConfigEdicao[classeId].indicadores_prontos[
+          removerPronto.dataset.removerPronto
+        ];
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+        return;
+      }
+      const adicionarPronto = alvo.closest("[data-adicionar-pronto]");
+      if (adicionarPronto) {
+        const classeId = adicionarPronto.dataset.adicionarPronto;
+        const seletor = container.querySelector(`[data-adicionar-pronto-classe="${classeId}"]`);
+        const id = seletor.value;
+        if (!id) return;
+        const indicador = obterDefinicaoIndicador(configAtualRadar, "prontos", id);
+        const operador = (indicador.operadores || [])[0];
+        classesConfigEdicao[classeId].indicadores_prontos[id] = {
+          exibir: true,
+          ...(operador ? { filtro: { ativo: false, operador, valor: 0, min: 0, max: 0 } } : {})
+        };
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+        return;
+      }
+      const adicionarCriado = alvo.closest("[data-adicionar-criado]");
+      if (adicionarCriado) {
+        const classeId = adicionarCriado.dataset.adicionarCriado;
+        const tipo = container.querySelector(`[data-adicionar-criado-classe="${classeId}"]`).value;
+        const definicao = obterDefinicaoIndicador(configAtualRadar, "criados", tipo);
+        const usados = classesConfigEdicao[classeId].indicadores_criados
+          .filter(indicador => indicador.tipo === tipo)
+          .map(indicador => Number(indicador.id.match(/_(\d+)$/)?.[1] || 0));
+        const identificadoresUsados = new Set([
+          ...Object.keys(classesConfigEdicao[classeId].indicadores_prontos),
+          ...classesConfigEdicao[classeId].indicadores_criados.map(item => item.id)
+        ]);
+        let sequencia = Math.max(0, ...usados) + 1;
+        while (identificadoresUsados.has(`${tipo.toLowerCase()}_${sequencia}`)) {
+          sequencia += 1;
+        }
+        const id = `${tipo.toLowerCase()}_${sequencia}`;
+        const operador = (definicao.operadores || [])[0];
+        classesConfigEdicao[classeId].indicadores_criados.push({
+          id,
+          tipo,
+          periodo: definicao.periodo.padrao,
+          timeframe: Object.keys(definicao.timeframes)[0],
+          exibir: true,
+          filtro: { ativo: false, operador, valor: 0, min: 0, max: 0 }
+        });
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+        return;
+      }
+      const removerIndicador = alvo.closest("[data-remover-indicador]");
+      if (removerIndicador) {
+        const classeId = removerIndicador.dataset.indicadorClasse;
+        const id = removerIndicador.dataset.removerIndicador;
+        classesConfigEdicao[classeId].indicadores_criados =
+          classesConfigEdicao[classeId].indicadores_criados.filter(item => item.id !== id);
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+      }
+    };
+    container.oninput = evento => {
+      const cartao = evento.target instanceof Element
+        ? evento.target.closest("[data-filter-class]")
+        : null;
+      if (cartao) sincronizarEstadoClasse(cartao);
+    };
+    container.onchange = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+      const linha = alvo.closest(".filter-indicator-setting");
+      const cartao = alvo.closest("[data-filter-class]");
+      if (cartao) sincronizarEstadoClasse(cartao);
+      if (alvo.matches("[data-class-source]")) {
+        const classe = classesConfigEdicao[cartao.dataset.filterClass];
+        const estrategias = config.fontes_dados[classe.fonte].estrategias;
+        classe.estrategia = estrategias[0];
+        const seletor = cartao.querySelector("[data-class-strategy]");
+        seletor.innerHTML = estrategias.map(estrategia =>
+          `<option value="${escaparHtml(estrategia)}">${escaparHtml(estrategia)}</option>`
+        ).join("");
+        seletor.value = classe.estrategia;
+        const disponiveis = config.fontes_dados[classe.fonte].indicadores ||
+          Object.keys(config.indicadores.prontos || {});
+        const addPronto = cartao.querySelector("[data-adicionar-pronto-classe]");
+        addPronto.innerHTML = disponiveis
+          .filter(id => !["Ativo", "Status"].includes(id) && !classe.indicadores_prontos[id])
+          .map(id => `<option value="${escaparHtml(id)}">${escaparHtml(obterRotuloIndicador(config, classe, id, "prontos"))}</option>`)
+          .join("");
+        return;
+      }
+      if (!alvo.matches("[data-regra-operador]")) return;
+      const classeId = alvo.dataset.regraClasse;
+      const grupo = alvo.dataset.regraGrupo;
+      const id = alvo.dataset.regraIndicador;
+      const estado = grupo === "prontos"
+        ? classesConfigEdicao[classeId].indicadores_prontos[id].filtro
+        : classesConfigEdicao[classeId].indicadores_criados.find(item => item.id === id).filtro;
+      estado.operador = alvo.value;
+      const regra = alvo.closest(".filter-indicator-fields");
+      const indicadorCriado = grupo === "criados"
+        ? classesConfigEdicao[classeId].indicadores_criados.find(item => item.id === id)
+        : null;
+      const valores = renderizarCamposRegra(configAtualRadar, grupo,
+        indicadorCriado ? indicadorCriado.tipo : id, estado, classeId, id);
+      const novaRegra = document.createElement("div");
+      novaRegra.innerHTML = valores;
+      regra.replaceWith(novaRegra.firstElementChild);
+    };
+    document.getElementById("class-management").onclick = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo || !alvo.closest("[data-adicionar-classe]")) return;
+      const nome = document.getElementById("nova-classe-nome").value.trim();
+      const modelo = document.getElementById("nova-classe-modelo").value;
+      const classeModelo = classesConfigEdicao[modelo] || config.classes[modelo];
+      if (!nome || !classeModelo) {
+        document.getElementById("status-config-filtros").textContent =
+          "Informe o nome da classe e selecione uma classe-base.";
+        return;
+      }
+      const base = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const prefixo = base || "classe_nova";
+      let id = prefixo;
+      let sufixo = 2;
+      while (classesConfigEdicao[id]) id = `${prefixo}_${sufixo++}`;
+      classesConfigEdicao[id] = clonarObjeto(classeModelo);
+      classesConfigEdicao[id].nome = nome;
+      container.insertAdjacentHTML("beforeend", renderizarCardClasse(configAtualRadar, id, classesConfigEdicao[id]));
+      const seletor = document.getElementById("nova-classe-modelo");
+      seletor.insertAdjacentHTML("beforeend", `<option value="${escaparHtml(id)}">${escaparHtml(nome)}</option>`);
+      document.getElementById("nova-classe-nome").value = "";
+      document.getElementById("status-config-filtros").textContent = "";
+    };
+    document.querySelector('#form-config-filtros [type="submit"]').disabled = false;
+    document.getElementById("status-config-filtros").textContent = "";
+  }
+
+  async function salvarFiltrosPainel(evento) {
+    evento.preventDefault();
+    const formulario = document.getElementById("form-config-filtros");
+    const status = document.getElementById("status-config-filtros");
+    if (!configAtualRadar || !formulario.reportValidity()) return;
+    const novaConfig = clonarObjeto(configAtualRadar);
+    novaConfig.classes = {};
+    const obterCamposRegra = (linha, grupo, id) => {
+      const operador = linha.querySelector("[data-regra-operador]");
+      if (!operador) return null;
+      const metadados = novaConfig.indicadores.operadores[operador.value];
+      const regra = {
+        ativo: Boolean(linha.querySelector("[data-regra-ativa]")?.checked),
+        operador: operador.value
+      };
+      for (const campo of linha.querySelectorAll("[data-regra-valor]")) {
+        const chave = campo.dataset.regraValor;
+        const valor = Number(campo.value);
+        if (!Number.isFinite(valor)) {
+          throw new Error(`Valor inválido para o indicador ${id}.`);
+        }
+        regra[chave] = valor;
+      }
+      if (metadados.valores === 2 && regra.min > regra.max) {
+        throw new Error(`O limite mínimo não pode superar o máximo no indicador ${id}.`);
+      }
+      if (metadados.valores === 1 && !Number.isFinite(regra.valor)) {
+        throw new Error(`Informe o valor de referência para ${id}.`);
+      }
+      return regra;
+    };
+    try {
+      for (const cartao of formulario.querySelectorAll("[data-filter-class]")) {
+        const classeId = cartao.dataset.filterClass;
+        const classe = clonarObjeto(classesConfigEdicao[classeId]);
+        classe.nome = cartao.querySelector("[data-class-name]").value.trim();
+        classe.fonte = cartao.querySelector("[data-class-source]").value;
+        classe.estrategia = cartao.querySelector("[data-class-strategy]").value;
+        classe.top_n = Number(cartao.querySelector("[data-class-top-n]").value);
+        if (!classe.nome || !Number.isInteger(classe.top_n) || classe.top_n < 1) {
+          throw new Error(`Revise o nome e o Top N da classe ${classeId}.`);
+        }
+        for (const linha of cartao.querySelectorAll("[data-indicador-pronto]")) {
+          const id = linha.dataset.indicadorPronto;
+          const estado = classe.indicadores_prontos[id];
+          estado.exibir = linha.querySelector("[data-indicador-exibir]").checked;
+          const regra = obterCamposRegra(linha, "prontos", id);
+          if (regra) estado.filtro = regra;
+        }
+        for (const linha of cartao.querySelectorAll("[data-indicador-criado]")) {
+          const id = linha.dataset.indicadorCriado;
+          const indicador = classe.indicadores_criados.find(item => item.id === id);
+          indicador.exibir = linha.querySelector("[data-indicador-exibir]").checked;
+          indicador.periodo = Number(linha.querySelector('[data-indicador-param="periodo"]').value);
+          indicador.timeframe = linha.querySelector('[data-indicador-param="timeframe"]').value;
+          const regra = obterCamposRegra(linha, "criados", id);
+          if (!Number.isInteger(indicador.periodo) || indicador.periodo < 1 || !regra) {
+            throw new Error(`Revise os parâmetros do indicador ${id}.`);
+          }
+          indicador.filtro = regra;
+        }
+        novaConfig.classes[classeId] = classe;
+      }
+      const fonteValida = classe => {
+        const fonte = novaConfig.fontes_dados[classe.fonte];
+        return fonte &&
+          fonte.estrategias.includes(classe.estrategia) &&
+          Object.keys(classe.indicadores_prontos).every(indicador =>
+            (fonte.indicadores || []).includes(indicador)
+          );
+      };
+      if (Object.values(novaConfig.classes).some(classe => !fonteValida(classe))) {
+        throw new Error("Confira a estratégia e os indicadores compatíveis com cada fonte.");
+      }
+    } catch (erro) {
+      status.textContent = erro.message;
+      return;
+    }
+    status.textContent = "Salvando configurações...";
+    const botaoSalvar = formulario.querySelector('[type="submit"]');
+    botaoSalvar.disabled = true;
+    let salvou;
+    try {
+      salvou = await salvarConfigGitHub(novaConfig, "Atualiza classes e filtros do monitor");
+    } catch (erro) {
+      console.error("Falha ao salvar as classes e filtros no GitHub.", erro);
+      status.textContent = "Erro ao salvar no GitHub. Confira a conexão e tente novamente.";
+      return;
+    } finally {
+      botaoSalvar.disabled = false;
+    }
+    if (!salvou) {
+      status.textContent = "Alterações não salvas; operação cancelada ou acesso não autorizado.";
+      return;
+    }
+    configAtualRadar = novaConfig;
+    renderizarCamposConfigFiltros(novaConfig);
+    renderizarTabelas(novaConfig, ativosAtuaisRadar);
+    status.textContent = "✅ Configurações salvas. O monitor será atualizado na próxima execução automática.";
+  }
+
+  function formatarRegra(config, regra) {
+    const operador = (config.indicadores.operadores || {})[regra.operador];
+    if (!operador) return "";
+    if (operador.valores === 0) return operador.rotulo.toLowerCase();
+    if (operador.valores === 2) return `${operador.rotulo} ${regra.min} e ${regra.max}`;
+    return `${operador.rotulo} ${regra.valor}`;
+  }
+
+  function renderizarTabelas(config, ativos) {
+    const container = document.getElementById("tabelas-container");
+    const linhasPainel = normalizarLinhasPainel(ativos);
+    const colunasOrdenacao = (classeId, classe) => obterColunasTabela(classeId, classe);
+    container.innerHTML = Object.entries(config.classes).map(([classeId, classe]) => {
+      const linhas = linhasPainel.filter(linha => linha.Classe === classeId);
+      const colunas = colunasOrdenacao(classeId, classe);
+      const ranking = (classe.ranking || []).map(item =>
+        `${item.indicador} ${item.direcao === "asc" ? "↑" : "↓"}`
+      ).join(" · ");
+      const fonte = config.fontes_dados[classe.fonte] || {};
+      const decisaoMacro = config.macro &&
+        config.macro.decisao_juros &&
+        config.macro.decisao_juros[classeId];
+      const regras = [];
+      for (const [id, estado] of Object.entries(classe.indicadores_prontos || {})) {
+        if (estado.filtro && estado.filtro.ativo) {
+          const meta = obterMetadadosIndicador(config, classeId, id);
+          regras.push(`<span class="filter-rule" title="${escaparHtml(meta.descricao)}"><strong>${escaparHtml(meta.rotulo)}:</strong> ${escaparHtml(formatarRegra(config, estado.filtro))}</span>`);
+        }
+      }
+      for (const indicador of classe.indicadores_criados || []) {
+        if (indicador.filtro && indicador.filtro.ativo) {
+          const meta = obterMetadadosIndicador(config, classeId, indicador.id);
+          regras.push(`<span class="filter-rule" title="${escaparHtml(meta.descricao)}"><strong>${escaparHtml(meta.rotulo)}:</strong> ${escaparHtml(formatarRegra(config, indicador.filtro))}</span>`);
+        }
+      }
+      const linhasOrdenadas = ordenarLinhas(linhas, classeId, colunas, config);
+      const tabela = linhas.length
+        ? `<div class="table-tools"><span>A ordenação altera somente a visualização dos dados recebidos do CSV.</span><span>${linhas.length} ativos</span>
+            <button class="secondary" type="button" data-clear-order="${escaparHtml(classeId)}">Limpar ordenação</button></div>
+          <table><thead><tr>${colunas.map(coluna => {
+            const meta = obterMetadadosIndicador(config, classeId, coluna);
+            return `<th><button class="sort-button" type="button" data-sort-table="${escaparHtml(classeId)}" data-sort-column="${escaparHtml(coluna)}">${escaparHtml(meta.rotulo || coluna)} ↕</button></th>`;
+          }).join("")}</tr></thead><tbody data-table-body="${escaparHtml(classeId)}">
+            ${linhasOrdenadas.map(linha => `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}
+          </tbody></table>`
+        : '<div class="empty-msg">Nenhum ativo desta classe foi aprovado pelos critérios atuais.</div>';
+      return `<div class="section" data-table-class="${escaparHtml(classeId)}">
+        <div class="section-header"><h2>${escaparHtml(classe.nome || classeId)}</h2>
+          <div class="filter-highlight"><strong>🔎 Regras vigentes</strong>
+            <div class="filter-rank">Top ${classe.top_n}${ranking ? ` · ${escaparHtml(ranking)}` : ""}</div>
+            <div class="filter-rule-list">${regras.join("") || '<span class="filter-no-rules">Nenhum indicador selecionado.</span>'}</div>
+            ${classe.observacao ? `<div class="filter-note">${escaparHtml(classe.observacao)}</div>` : ""}
+          </div>
+          <div class="meta-line">🧭 <strong>Fonte e estratégia:</strong> ${escaparHtml(fonte.rotulo || classe.fonte || "")} · ${escaparHtml(classe.estrategia || "")}</div>
+          ${decisaoMacro ? `<div class="meta-line">🧭 <strong>Comprar no ciclo de juros atual?</strong> ${escaparHtml(decisaoMacro)}</div>` : ""}
+          ${classe.impostos ? `<div class="meta-line">🧾 <strong>Impostos:</strong> ${escaparHtml(classe.impostos)}</div>` : ""}
+        </div><div class="table-wrap">${tabela}</div>
+      </div>`;
+    }).join("");
+    container.onclick = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+      const classeId = alvo.closest("[data-sort-table]")?.dataset.sortTable ||
+        alvo.closest("[data-clear-order]")?.dataset.clearOrder;
+      if (!classeId) return;
+      const preferencias = obterPreferenciasTabela(classeId);
+      const corpo = container.querySelector(`[data-table-body="${classeId}"]`);
+      if (alvo.closest("[data-clear-order]")) preferencias.ordenacao = null;
+      else {
+        const coluna = alvo.closest("[data-sort-table]").dataset.sortColumn;
+        if (!preferencias.ordenacao || preferencias.ordenacao.coluna !== coluna) {
+          preferencias.ordenacao = { coluna, direcao: "asc" };
+        } else {
+          preferencias.ordenacao.direcao = preferencias.ordenacao.direcao === "asc" ? "desc" : "asc";
+        }
+      }
+      salvarPreferenciasTabelas();
+      const ordenadas = ordenarLinhas(
+        linhasPainel.filter(linha => linha.Classe === classeId), classeId,
+        colunasOrdenacao(classeId, config.classes[classeId]), config
+      );
+      if (corpo) corpo.innerHTML = ordenadas.map(linha =>
+        `<tr>${colunasOrdenacao(classeId, config.classes[classeId]).map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`
+      ).join("");
+    };
+  }
+
   async function iniciarRadar() {
     document.getElementById("status-carregamento").innerText = "⏳ Sincronizando dados ao vivo...";
     try {
@@ -893,7 +1394,7 @@
     }
   }
 
-  function renderizarTabelas(config, ativos) {
+  function renderizarTabelasAntigo(config, ativos) {
     const c = config.classes;
     const dj = (config.macro && config.macro.decisao_juros) || {};
     const linhasPainel = normalizarLinhasPainel(ativos);

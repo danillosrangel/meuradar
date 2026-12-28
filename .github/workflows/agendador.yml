@@ -46,14 +46,38 @@ jobs:
           git config --local user.name "github-actions[bot]"
 
           snapshot_dir="$(mktemp -d)"
-          cp alertas_enviados.json painel_mercado.md painel_mercado.csv "$snapshot_dir/"
+          cp alertas_enviados.json painel_mercado.md painel_mercado.csv config_filtros.json "$snapshot_dir/"
 
           for attempt in 1 2 3; do
             git fetch origin main
             git switch --detach "origin/main"
-            cp "$snapshot_dir/"* .
+            cp "$snapshot_dir/alertas_enviados.json" "$snapshot_dir/painel_mercado.md" "$snapshot_dir/painel_mercado.csv" .
 
-            git add alertas_enviados.json painel_mercado.md painel_mercado.csv
+            JUROS_CONFIG="$snapshot_dir/config_filtros.json" python - <<'PY'
+          import json
+          import os
+
+          with open(os.environ["JUROS_CONFIG"], encoding="utf-8") as arquivo:
+              atualizado = json.load(arquivo)["macro"]
+          with open("config_filtros.json", encoding="utf-8") as arquivo:
+              atual = json.load(arquivo)
+
+          macro_atual = atual.setdefault("macro", {})
+          indicadores_atuais = macro_atual.setdefault("indicadores_juros", {})
+          for identificador in ("selic", "fed_funds"):
+              origem = atualizado["indicadores_juros"][identificador]
+              destino = indicadores_atuais.setdefault(identificador, {})
+              for campo in ("valor", "data_referencia", "direcao"):
+                  destino[campo] = origem[campo]
+          for campo in ("cenario_juros", "foco_alocacao", "decisao_juros"):
+              macro_atual[campo] = atualizado[campo]
+
+          with open("config_filtros.json", "w", encoding="utf-8") as arquivo:
+              json.dump(atual, arquivo, ensure_ascii=False, indent=2)
+              arquivo.write("\n")
+          PY
+
+            git add alertas_enviados.json painel_mercado.md painel_mercado.csv config_filtros.json
             if git diff --cached --quiet; then
               echo "Nenhuma alteração para publicar."
               exit 0

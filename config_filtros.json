@@ -172,6 +172,27 @@
     "acoes_sp500": { "rotulo": "Ações do S&P 500", "estrategias": ["crescimento", "dividendos"], "indicadores": ["Preco", "Liquidez", "DY", "PL", "PVP", "Cresc_Receita", "ROE", "Margem", "Div_PL"] }
   },
   "macro": {
+    "indicadores_juros": {
+      "selic": {
+        "rotulo": "Selic",
+        "unidade": "% a.a.",
+        "fonte": "BCB SGS 432",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/120?formato=json",
+        "valor": null,
+        "data_referencia": null,
+        "direcao": null
+      },
+      "fed_funds": {
+        "rotulo": "Fed Funds efetiva",
+        "unidade": "% a.a.",
+        "fonte": "FRED FEDFUNDS",
+        "coluna_csv": "FEDFUNDS",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
+        "valor": null,
+        "data_referencia": null,
+        "direcao": null
+      }
+    },
     "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
     "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",
     "decisao_juros": {

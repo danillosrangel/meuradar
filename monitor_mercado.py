@@ -2,6 +2,7 @@ import os
 import json
 import hashlib
 import re
+import csv
 from numbers import Real
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
@@ -2107,35 +2108,35 @@ def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
             f"🚀 Ações de Crescimento (Pilar Ações — {p_acoes}%)",
             "Crescimento",
             f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE (desempate por crescimento da receita) | {descricao_filtros_fundamentais('Crescimento', c_cr)} | {descricao_filtro_tecnico(c_cr)}",
-            f"🧭 *Comprar no ciclo de juros atual?* {dj['Crescimento']}",
+            f"🧭 *Contexto de juros:* {dj['Crescimento']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
             "Dividendos",
             f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY (desempate por ROE) | {descricao_filtros_fundamentais('Dividendos', c_dv)} | {descricao_filtro_tecnico(c_dv)}",
-            f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
+            f"🧭 *Contexto de juros:* {dj['Dividendos']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
             f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | {descricao_filtros_fundamentais('FII', c_fi)} | {descricao_filtro_tecnico(c_fi)} No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.",
-            f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
+            f"🧭 *Contexto de juros:* {dj['FII']}",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
         ),
         (
             f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
             "ETF",
             f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por volume | {descricao_filtros_fundamentais('ETF', c_et)} | {descricao_filtro_tecnico(c_et)}",
-            f"🧭 *Comprar no ciclo de juros atual?* {dj['ETF']}",
+            f"🧭 *Contexto de juros:* {dj['ETF']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.",
         ),
         (
             f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
             "Cripto",
             f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | {descricao_filtro_tecnico(c_cp, 'Cripto')}",
-            f"🧭 *Comprar no ciclo de juros atual?* {dj['Cripto']}",
+            f"🧭 *Contexto de juros:* {dj['Cripto']}",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.",
         ),
     ]
@@ -2310,7 +2311,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         linhas.append("**Filtros:** " + (" · ".join(regras) if regras else "Nenhum"))
         decisao = macro.get("decisao_juros", {}).get(classe_id)
         if decisao:
-            linhas.append(f"**Estratégia macro:** {decisao}")
+            linhas.append(f"**Contexto de juros:** {decisao}")
         if classe.get("observacao"):
             linhas.append(f"**Observação:** {classe['observacao']}")
         if classe.get("impostos"):
@@ -2409,6 +2410,7 @@ def verificar_comando_start(historico):
 
 
 def main():
+    atualizar_indicadores_juros()
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
     hora_atual = agora_br.strftime("%H:%M")
@@ -2440,6 +2442,176 @@ def main():
         hoje_str,
         hora_atual,
     )
+
+
+def buscar_taxa_bcb(url):
+    resposta = requests.get(url, timeout=20)
+    resposta.raise_for_status()
+    observacoes = resposta.json()
+    if not isinstance(observacoes, list):
+        raise ValueError("Resposta inesperada da série do BCB.")
+
+    dados = []
+    hoje = datetime.now().date()
+    futuras = 0
+    for observacao in observacoes:
+        data = datetime.strptime(observacao["data"], "%d/%m/%Y").date()
+        if data > hoje:
+            futuras += 1
+            continue
+        valor = float(str(observacao["valor"]).replace(",", "."))
+        if not 0 <= valor <= 100:
+            raise ValueError("Observação inválida na série do BCB.")
+        dados.append((data, valor))
+    if futuras:
+        print(f"BCB: ignoradas {futuras} observações com data futura.")
+    if not dados:
+        raise ValueError("A série do BCB não retornou observações.")
+
+    dados.sort()
+    data_atual, valor_atual = dados[-1]
+    valor_anterior = next(
+        (
+            valor
+            for _, valor in reversed(dados[:-1])
+            if valor != valor_atual
+        ),
+        None,
+    )
+    return {
+        "valor": valor_atual,
+        "data_referencia": data_atual.isoformat(),
+        "direcao": classificar_tendencia(valor_atual, valor_anterior),
+    }
+
+
+def buscar_taxa_fred(url, coluna_csv):
+    resposta = requests.get(url, timeout=20)
+    resposta.raise_for_status()
+    observacoes = []
+    hoje = datetime.now().date()
+    futuras = 0
+    for observacao in csv.DictReader(StringIO(resposta.text)):
+        valor_bruto = observacao.get(coluna_csv, "").strip()
+        if not valor_bruto or valor_bruto == ".":
+            continue
+        data = datetime.strptime(observacao["observation_date"], "%Y-%m-%d").date()
+        if data > hoje:
+            futuras += 1
+            continue
+        valor = float(valor_bruto)
+        if not 0 <= valor <= 100:
+            raise ValueError("Observação inválida na série FEDFUNDS.")
+        observacoes.append((data, valor))
+    if futuras:
+        print(f"FRED: ignoradas {futuras} observações com data futura.")
+    if not observacoes:
+        raise ValueError("A série FEDFUNDS não retornou observações.")
+
+    data_atual, valor_atual = observacoes[-1]
+    valor_anterior = next(
+        (
+            valor
+            for _, valor in reversed(observacoes[:-1])
+            if valor != valor_atual
+        ),
+        None,
+    )
+    return {
+        "valor": valor_atual,
+        "data_referencia": data_atual.isoformat(),
+        "direcao": classificar_tendencia(valor_atual, valor_anterior),
+    }
+
+
+def classificar_tendencia(valor_atual, valor_anterior):
+    if valor_anterior is None:
+        return "sem mudança observada no período"
+    if valor_atual > valor_anterior:
+        return "em alta"
+    if valor_atual < valor_anterior:
+        return "em queda"
+    return "estável"
+
+
+def formatar_taxa_juros(indicador):
+    valor = f"{indicador['valor']:.2f}".replace(".", ",")
+    return f"{indicador['rotulo']}: {valor} {indicador['unidade']}"
+
+
+def formatar_data_referencia_juros(indicador):
+    data = datetime.strptime(indicador["data_referencia"], "%Y-%m-%d")
+    return data.strftime("%d/%m/%Y")
+
+
+def atualizar_indicadores_juros():
+    macro = CFG_MACRO
+    indicadores = macro.setdefault("indicadores_juros", {})
+    fontes = {
+        "selic": lambda indicador: buscar_taxa_bcb(indicador["url"]),
+        "fed_funds": lambda indicador: buscar_taxa_fred(
+            indicador["url"], indicador["coluna_csv"]
+        ),
+    }
+
+    for identificador, buscar in fontes.items():
+        indicador = indicadores.get(identificador)
+        if not indicador:
+            print(f"Configuração ausente para o indicador de juros {identificador}.")
+            continue
+        try:
+            indicador.update(buscar(indicador))
+        except (
+            requests.RequestException,
+            ValueError,
+            KeyError,
+            TypeError,
+        ) as erro:
+            print(
+                f"Erro ao atualizar {indicador.get('rotulo', identificador)}: "
+                f"{erro}. Mantendo a última leitura disponível."
+            )
+
+    selic = indicadores.get("selic", {})
+    fed_funds = indicadores.get("fed_funds", {})
+    if not all(
+        isinstance(indicador.get("valor"), Real)
+        and not isinstance(indicador.get("valor"), bool)
+        and indicador.get("data_referencia")
+        and indicador.get("direcao")
+        for indicador in (selic, fed_funds)
+    ):
+        print("Narrativa macro não atualizada: faltam leituras válidas de juros.")
+        return
+
+    resumo_selic = formatar_taxa_juros(selic)
+    resumo_fed = formatar_taxa_juros(fed_funds)
+    macro["cenario_juros"] = (
+        f"{resumo_selic} (dados de {formatar_data_referencia_juros(selic)}); "
+        f"{resumo_fed} (dados de {formatar_data_referencia_juros(fed_funds)})."
+    )
+    macro["foco_alocacao"] = (
+        f"Trajetória recente: Selic {selic['direcao']}; Fed Funds "
+        f"{fed_funds['direcao']}. Acompanhe esses movimentos como contexto "
+        "macroeconômico; eles não alteram automaticamente os filtros."
+    )
+    macro["decisao_juros"] = {}
+    for classe_id, classe in CONFIG_CLASSES.items():
+        indicador = (
+            selic
+            if classe.get("fonte") in {"acoes_b3", "fii_b3", "etf_b3"}
+            else fed_funds
+        )
+        macro["decisao_juros"][classe_id] = (
+            f"{formatar_taxa_juros(indicador)} "
+            f"({indicador['direcao']}; dados de "
+            f"{formatar_data_referencia_juros(indicador)}). "
+            "Informação macroeconômica; não é um sinal de compra isolado."
+        )
+
+    with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as arquivo:
+        json.dump(CFG_CONFIG, arquivo, ensure_ascii=False, indent=2)
+        arquivo.write("\n")
 
 
 if __name__ == "__main__":

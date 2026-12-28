@@ -392,7 +392,7 @@ def calcular_indicadores(df):
     return df
 
 def classificar_oportunidade(acima_ema, rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_sem, div_sem, tocou_bb_low, cruzou_dia_cima):
-    # PORTA 1: Ativo acima do piso da EMA 200 Semanal (A favor da tendência / DCA normal)
+    # PORTA 1: Ativo na zona da EMA 200 Semanal (até -12% abaixo ou acima dela)
     if acima_ema:
         if rsi_sem >= 70.0 and k_sem >= 80.0:
             return "🔴 AGUARDAR (Esticado)"
@@ -403,6 +403,14 @@ def classificar_oportunidade(acima_ema, rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_
         if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
             return "🟡 ACUMULAÇÃO / DCA"
         return None
+
+    # PORTA 2: Ativo aprovado nos fundamentos bem abaixo da EMA 200 Semanal (< -12%, ex: -31%)
+    # Aparece na tabela como Desconto Profundo; o alerta no Telegram continua aguardando o cruzamento no diário
+    if dist_ma_sem <= -15.0 or rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
+        return "🏷️ DESCONTO PROFUNDO"
+
+    return None
+
 
     # PORTA 2: Ativo excelente abaixo da EMA 200 Semanal (Desconto Profundo / Contrarian)
     # Exige RSI Semanal descontado (<= 35) ou toque na Banda Inferior de Bollinger + sinal de estabilização no diário

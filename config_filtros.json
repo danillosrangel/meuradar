@@ -34,15 +34,42 @@
   ],
   "indicadores": {
     "operadores": {
-      "gt": { "rotulo": "Maior que", "valores": 1 },
-      "gte": { "rotulo": "Maior ou igual a", "valores": 1 },
-      "lt": { "rotulo": "Menor que", "valores": 1 },
-      "lte": { "rotulo": "Menor ou igual a", "valores": 1 },
-      "between": { "rotulo": "Entre", "valores": 2 },
-      "eq": { "rotulo": "Igual a", "valores": 1 },
-      "neq": { "rotulo": "Diferente de", "valores": 1 },
-      "price_above": { "rotulo": "Cotação acima do indicador", "valores": 0 },
-      "price_below": { "rotulo": "Cotação abaixo do indicador", "valores": 0 }
+      "gt": {
+        "rotulo": "Maior que",
+        "valores": 1
+      },
+      "gte": {
+        "rotulo": "Maior ou igual a",
+        "valores": 1
+      },
+      "lt": {
+        "rotulo": "Menor que",
+        "valores": 1
+      },
+      "lte": {
+        "rotulo": "Menor ou igual a",
+        "valores": 1
+      },
+      "between": {
+        "rotulo": "Entre",
+        "valores": 2
+      },
+      "eq": {
+        "rotulo": "Igual a",
+        "valores": 1
+      },
+      "neq": {
+        "rotulo": "Diferente de",
+        "valores": 1
+      },
+      "price_above": {
+        "rotulo": "Cotação acima do indicador",
+        "valores": 0
+      },
+      "price_below": {
+        "rotulo": "Cotação abaixo do indicador",
+        "valores": 0
+      }
     },
     "prontos": {
       "Ativo": {
@@ -54,68 +81,170 @@
       "Preco": {
         "rotulo": "Preço",
         "descricao": "Cotação mais recente disponível para o ativo.",
-        "unidade_por_fonte": { "acoes_b3": "R$", "fii_b3": "R$", "etf_b3": "R$", "acoes_sp500": "US$", "cripto_binance": "USDT" },
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "unidade_por_fonte": {
+          "acoes_b3": "R$",
+          "fii_b3": "R$",
+          "etf_b3": "R$",
+          "acoes_sp500": "US$",
+          "cripto_binance": "USDT"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Liquidez": {
         "rotulo": "Liquidez média 20d",
         "descricao": "Volume financeiro médio negociado por dia nos últimos 20 pregões.",
-        "unidade_por_fonte": { "acoes_b3": "R$/dia", "fii_b3": "R$/dia", "etf_b3": "R$/dia", "acoes_sp500": "US$/dia", "cripto_binance": "USDT/dia" },
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "unidade_por_fonte": {
+          "acoes_b3": "R$/dia",
+          "fii_b3": "R$/dia",
+          "etf_b3": "R$/dia",
+          "acoes_sp500": "US$/dia",
+          "cripto_binance": "USDT/dia"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "DY": {
         "rotulo": "Dividend Yield",
         "descricao": "Dividendos distribuídos em relação ao preço atual do ativo.",
         "unidade": "%",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "PL": {
         "rotulo": "P/L",
         "descricao": "Relação entre o preço da ação e o lucro por ação.",
         "unidade": "x",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "PVP": {
         "rotulo": "P/VP",
         "descricao": "Relação entre o preço da cota e seu valor patrimonial.",
         "unidade": "x",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Vacancia": {
         "rotulo": "Vacância",
         "descricao": "Percentual da área imobiliária que está desocupada.",
         "unidade": "%",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Cresc_Receita": {
         "rotulo": "Crescimento da receita",
         "descricao": "Variação da receita usada pelo provedor da classe; para B3 é a média anual de cinco anos.",
         "unidade": "%",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "ROE": {
         "rotulo": "ROE",
         "descricao": "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio.",
         "unidade": "%",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Margem": {
         "rotulo": "Margem líquida",
         "descricao": "Percentual da receita que permanece como lucro líquido.",
         "unidade": "%",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Div_PL": {
         "rotulo": "Dívida/PL",
         "descricao": "Relação entre a dívida e o patrimônio líquido.",
         "unidade": "x",
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Volume": {
         "rotulo": "Volume negociado",
         "descricao": "Volume financeiro negociado no período de referência.",
-        "unidade_por_fonte": { "cripto_binance": "USDT/24h" },
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "unidade_por_fonte": {
+          "cripto_binance": "USDT/24h"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "Status": {
         "rotulo": "Status",
@@ -129,49 +258,178 @@
         "rotulo": "EMA",
         "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
         "unidade": "moeda da cotação",
-        "unidade_por_fonte": { "acoes_b3": "R$", "fii_b3": "R$", "etf_b3": "R$", "acoes_sp500": "US$", "cripto_binance": "USDT" },
-        "periodo": { "min": 1, "max": 1000, "padrao": 200 },
-        "timeframes": {
-          "1d": { "rotulo": "Diário", "abreviatura": "D" },
-          "1wk": { "rotulo": "Semanal", "abreviatura": "S" },
-          "1mo": { "rotulo": "Mensal", "abreviatura": "M" }
+        "unidade_por_fonte": {
+          "acoes_b3": "R$",
+          "fii_b3": "R$",
+          "etf_b3": "R$",
+          "acoes_sp500": "US$",
+          "cripto_binance": "USDT"
         },
-        "operadores": ["price_above", "price_below"]
+        "periodo": {
+          "min": 1,
+          "max": 1000,
+          "padrao": 200
+        },
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "price_above",
+          "price_below"
+        ]
       },
       "RSI": {
         "rotulo": "RSI",
         "exibir_parametros_no_rotulo": false,
         "descricao": "Oscilador de força relativa, em escala de 0 a 100.",
         "unidade": "0–100",
-        "periodo": { "min": 2, "max": 1000, "padrao": 14 },
-        "timeframes": {
-          "1d": { "rotulo": "Diário", "abreviatura": "D" },
-          "1wk": { "rotulo": "Semanal", "abreviatura": "S" },
-          "1mo": { "rotulo": "Mensal", "abreviatura": "M" }
+        "periodo": {
+          "min": 2,
+          "max": 1000,
+          "padrao": 14
         },
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       },
       "SRSI": {
         "rotulo": "SRSI",
         "exibir_parametros_no_rotulo": false,
         "descricao": "Stochastic RSI, que aplica um oscilador ao RSI e varia de 0 a 100.",
         "unidade": "0–100",
-        "periodo": { "min": 2, "max": 1000, "padrao": 14 },
-        "timeframes": {
-          "1d": { "rotulo": "Diário", "abreviatura": "D" },
-          "1wk": { "rotulo": "Semanal", "abreviatura": "S" },
-          "1mo": { "rotulo": "Mensal", "abreviatura": "M" }
+        "periodo": {
+          "min": 2,
+          "max": 1000,
+          "padrao": 14
         },
-        "operadores": ["gt", "gte", "lt", "lte", "between", "eq", "neq"]
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
       }
     }
   },
   "fontes_dados": {
-    "acoes_b3": { "rotulo": "Ações brasileiras", "estrategias": ["crescimento", "dividendos"], "indicadores": ["Preco", "Liquidez", "DY", "PL", "PVP", "Cresc_Receita", "ROE", "Margem", "Div_PL"] },
-    "fii_b3": { "rotulo": "Fundos imobiliários", "estrategias": ["liquidez"], "indicadores": ["Preco", "Liquidez", "DY", "PVP", "Vacancia"] },
-    "etf_b3": { "rotulo": "ETFs brasileiros", "estrategias": ["liquidez"], "indicadores": ["Preco", "Liquidez"] },
-    "cripto_binance": { "rotulo": "Criptomoedas Binance", "estrategias": ["volume"], "indicadores": ["Preco", "Liquidez", "Volume"] },
-    "acoes_sp500": { "rotulo": "Ações do S&P 500", "estrategias": ["crescimento", "dividendos"], "indicadores": ["Preco", "Liquidez", "DY", "PL", "PVP", "Cresc_Receita", "ROE", "Margem", "Div_PL"] }
+    "acoes_b3": {
+      "rotulo": "Ações brasileiras",
+      "estrategias": [
+        "crescimento",
+        "dividendos"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PL",
+        "PVP",
+        "Cresc_Receita",
+        "ROE",
+        "Margem",
+        "Div_PL"
+      ]
+    },
+    "fii_b3": {
+      "rotulo": "Fundos imobiliários",
+      "estrategias": [
+        "liquidez"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PVP",
+        "Vacancia"
+      ]
+    },
+    "etf_b3": {
+      "rotulo": "ETFs brasileiros",
+      "estrategias": [
+        "liquidez"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez"
+      ]
+    },
+    "cripto_binance": {
+      "rotulo": "Criptomoedas Binance",
+      "estrategias": [
+        "volume"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "Volume"
+      ]
+    },
+    "acoes_sp500": {
+      "rotulo": "Ações do S&P 500",
+      "estrategias": [
+        "crescimento",
+        "dividendos"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PL",
+        "PVP",
+        "Cresc_Receita",
+        "ROE",
+        "Margem",
+        "Div_PL"
+      ]
+    }
   },
   "macro": {
     "indicadores_juros": {
@@ -220,22 +478,132 @@
       "estrategia": "crescimento",
       "moeda": "R$",
       "top_n": 15,
-      "ranking": [{ "indicador": "ROE", "direcao": "desc" }, { "indicador": "Cresc_Receita", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 5000000 } },
-        "PL": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 25 } },
-        "PVP": { "exibir": true },
-        "Cresc_Receita": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 3 } },
-        "ROE": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 12 } },
-        "Margem": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 3 } },
-        "Div_PL": { "exibir": true }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 5000000
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 25
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Cresc_Receita": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 12
+          }
+        },
+        "Margem": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 35 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 200,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 200,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "impostos": "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte."
     },
@@ -245,21 +613,126 @@
       "estrategia": "dividendos",
       "moeda": "R$",
       "top_n": 15,
-      "ranking": [{ "indicador": "DY", "direcao": "desc" }, { "indicador": "ROE", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 5000000 } },
-        "DY": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 6, "max": 18 } },
-        "PL": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 18 } },
-        "PVP": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 2.5 } },
-        "ROE": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 10 } },
-        "Div_PL": { "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 3.5 } }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 5000000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 6,
+            "max": 18
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 18
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 2.5
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 3.5
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 35 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "impostos": "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte."
     },
@@ -269,19 +742,109 @@
       "estrategia": "liquidez",
       "moeda": "R$",
       "top_n": 15,
-      "ranking": [{ "indicador": "DY", "direcao": "desc" }, { "indicador": "Liquidez", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 1000000 } },
-        "DY": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 8, "max": 16 } },
-        "PVP": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.7, "max": 1.05 } },
-        "Vacancia": { "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 12 } }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 1000000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 8,
+            "max": 16
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.7,
+            "max": 1.05
+          }
+        },
+        "Vacancia": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 12
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 28 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 28
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "observacao": "No fallback da brapi, filtros fundamentalistas podem não ser verificados.",
       "impostos": "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
@@ -292,16 +855,79 @@
       "estrategia": "liquidez",
       "moeda": "R$",
       "top_n": 15,
-      "ranking": [{ "indicador": "Liquidez", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 2000000 } }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 2000000
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 35 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "impostos": "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa."
     },
@@ -311,17 +937,87 @@
       "estrategia": "volume",
       "moeda": "USDT",
       "top_n": 15,
-      "ranking": [{ "indicador": "Liquidez", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true },
-        "Volume": { "exibir": true }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Volume": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "observacao": "Binance; exclui stablecoins e tokens alavancados.",
       "impostos": "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
@@ -332,22 +1028,133 @@
       "estrategia": "crescimento",
       "moeda": "US$",
       "top_n": 15,
-      "ranking": [{ "indicador": "ROE", "direcao": "desc" }, { "indicador": "Cresc_Receita", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 5000000 } },
-        "PL": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 25 } },
-        "PVP": { "exibir": true },
-        "Cresc_Receita": { "rotulo": "Crescimento da receita 1a", "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 3 } },
-        "ROE": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 12 } },
-        "Margem": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 3 } },
-        "Div_PL": { "exibir": true }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 5000000
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 25
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Cresc_Receita": {
+          "rotulo": "Crescimento da receita 1a",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 12
+          }
+        },
+        "Margem": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 35 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro."
     },
@@ -357,21 +1164,126 @@
       "estrategia": "dividendos",
       "moeda": "US$",
       "top_n": 15,
-      "ranking": [{ "indicador": "DY", "direcao": "desc" }, { "indicador": "ROE", "direcao": "desc" }],
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
       "indicadores_prontos": {
-        "Preco": { "exibir": true },
-        "Liquidez": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 5000000 } },
-        "DY": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 6, "max": 18 } },
-        "PL": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 18 } },
-        "PVP": { "exibir": true, "filtro": { "ativo": true, "operador": "between", "min": 0.1, "max": 2.5 } },
-        "ROE": { "exibir": true, "filtro": { "ativo": true, "operador": "gte", "valor": 10 } },
-        "Div_PL": { "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 3.5 } }
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 5000000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 6,
+            "max": 18
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 18
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.1,
+            "max": 2.5
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 3.5
+          }
+        }
       },
       "indicadores_criados": [
-        { "id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": true, "operador": "lte", "valor": 35 } },
-        { "id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } },
-        { "id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": true, "filtro": { "ativo": false, "operador": "lte", "valor": 20 } }
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
       ],
       "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro."
     }

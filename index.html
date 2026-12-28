@@ -92,10 +92,10 @@
         juros: dj.Dividendos || "",
         imposto: "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte."
       },
-      {
+            {
         chave: "FII",
         titulo: "🏢 Fundos Imobiliários (FIIs)",
-        filtro: `Top ${c.FII.top_n} FIIs por Liquidez >= R$ ${c.FII.liq_min/1e6}M/dia | Técnico: >= ${Math.round(c.FII.fator_ema*100)}% EMA 200 e RSI >= ${c.FII.rsi_min}`,
+        filtro: `Top ${c.FII.top_n} FIIs por DY | Liq >= R$ ${c.FII.liq_min/1e6}M/dia, DY ${c.FII.dy_min}%–${c.FII.dy_max}%, P/VP ${c.FII.pvp_min}–${c.FII.pvp_max}, Vacância <= ${c.FII.vacancia_max}% | Técnico: >= ${Math.round(c.FII.fator_ema*100)}% EMA 200 e RSI >= ${c.FII.rsi_min}`,
         juros: dj.FII || "",
         imposto: "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
       },
@@ -121,8 +121,9 @@
         secoes.forEach(sec => {
       const linhas = ativos.filter(r => r.Classe === sec.chave);
       let colunas = ["Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"];
-      if (sec.chave !== "Dividendos") colunas = colunas.filter(col => col !== "DY");
-      if (!["Crescimento", "Dividendos"].includes(sec.chave)) colunas = colunas.filter(col => col !== "Valuation");
+      if (!["Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "DY");
+      if (!["Crescimento", "Dividendos", "FII"].includes(sec.chave)) colunas = colunas.filter(col => col !== "Valuation");
+
 
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.</div>`;
       if (linhas.length > 0) {

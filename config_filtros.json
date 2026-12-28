@@ -128,7 +128,7 @@
       "margem_min": 3,
       "pl_max": 25,
       "fator_ema": 0.85,
-      "rsi_max": 35,
+      "rsi_max": 20,
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
@@ -149,7 +149,7 @@
       "pl_max": 18,
       "pvp_max": 2.5,
       "fator_ema": 0.8,
-      "rsi_max": 35,
+      "rsi_max": 20,
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
@@ -170,7 +170,7 @@
       "pvp_max": 1.05,
       "vacancia_max": 12,
       "fator_ema": 0.7,
-      "rsi_max": 28,
+      "rsi_max": 20,
       "filtros_ativos": {
         "liquidez": false,
         "dy": false,
@@ -196,6 +196,63 @@
       "stoch_semanal_max": 20,
       "filtros_ativos": {
         "stoch_semanal": true
+      }
+    }
+  },
+  "painel": {
+    "colunas_visiveis": {
+      "Crescimento": {
+        "Liquidez": true,
+        "PL": true,
+        "PVP": true,
+        "Cresc_Receita": true,
+        "ROE": true,
+        "Margem": true,
+        "Div_PL": true,
+        "Dist_MA_Sem": true,
+        "RSI_Sem": true,
+        "Stoch_Sem": true,
+        "RSI_Dia": true,
+        "Stoch_Dia": true
+      },
+      "Dividendos": {
+        "Liquidez": true,
+        "DY": true,
+        "PL": true,
+        "PVP": true,
+        "ROE": true,
+        "Div_PL": true,
+        "Dist_MA_Sem": true,
+        "RSI_Sem": true,
+        "Stoch_Sem": true,
+        "RSI_Dia": true,
+        "Stoch_Dia": true
+      },
+      "FII": {
+        "Liquidez": true,
+        "DY": true,
+        "PVP": true,
+        "Vacancia": true,
+        "Dist_MA_Sem": true,
+        "RSI_Sem": true,
+        "Stoch_Sem": true,
+        "RSI_Dia": true,
+        "Stoch_Dia": true
+      },
+      "ETF": {
+        "Liquidez": true,
+        "Dist_MA_Sem": true,
+        "RSI_Sem": true,
+        "Stoch_Sem": true,
+        "RSI_Dia": true,
+        "Stoch_Dia": true
+      },
+      "Cripto": {
+        "Dist_MA_Sem": true,
+        "RSI_Sem": true,
+        "Stoch_Sem": true,
+        "RSI_Dia": true,
+        "Stoch_Dia": true
       }
     }
   }

@@ -54,12 +54,31 @@ function injetarBaseUI(paginaAtiva) {
   `;
   document.body.prepend(nav);
 }
+function dividirLinhaCsv(linha) {
+  const resultado = [];
+  let atual = "";
+  let dentroAspas = false;
+  for (let i = 0; i < linha.length; i++) {
+    const char = linha[i];
+    if (char === '"') {
+      dentroAspas = !dentroAspas;
+    } else if (char === "," && !dentroAspas) {
+      resultado.push(atual.trim());
+      atual = "";
+    } else {
+      atual += char;
+    }
+  }
+  resultado.push(atual.trim());
+  return resultado;
+}
+
 function parseCsvNativo(texto) {
   const linhas = texto.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (linhas.length < 2) return [];
-  const cabecalhos = linhas[0].split(",").map(h => h.replace(/^"|"$/g, "").trim());
+  const cabecalhos = dividirLinhaCsv(linhas[0]);
   return linhas.slice(1).map(linha => {
-    const valores = linha.split(",").map(v => v.replace(/^"|"$/g, "").trim());
+    const valores = dividirLinhaCsv(linha);
     const obj = {};
     cabecalhos.forEach((col, i) => {
       obj[col] = valores[i] || "—";

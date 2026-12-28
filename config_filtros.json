@@ -887,9 +887,9 @@
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
-            "valor": 35
+            "valor": 20
           }
         },
         {

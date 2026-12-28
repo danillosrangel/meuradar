@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-27 23:20 (Horário de Brasília)
+**Última atualização:** 2026-12-27 23:27 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -108,16 +108,16 @@
 
 | Ativo   | Preco        | Dist_MA_Sem       | Div_Semanal          |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:-------------|:------------------|:---------------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $787.6000    | +128.8% (EMA 200) | —                    |      47.8 |        10.7 |      52.3 | 93.1 (D:96.3) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0032      | -4.4% (EMA 50)    | —                    |      50   |        21.3 |      62.9 | 92.7 (D:95.6) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9995      | -0.0% (EMA 50)    | —                    |      48   |        45.6 |      45.9 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
-| NEAR    | $2.1990      | -42.2% (EMA 200)  | —                    |      42   |         0   |      34.6 | 65.7 (D:72.2) | 🏷️ DESCONTO PROFUNDO      |
-| DOGE    | $0.0478      | -63.2% (EMA 200)  | —                    |      31.3 |         2.7 |      42.8 | 69.2 (D:77.6) | 🏷️ DESCONTO PROFUNDO      |
-| XRP     | $0.7831      | -42.3% (EMA 200)  | —                    |      31.6 |         4.5 |      43.3 | 78.3 (D:87.5) | 🏷️ DESCONTO PROFUNDO      |
-| BNB     | $461.3000    | -23.5% (EMA 200)  | —                    |      31.3 |         4.8 |      44.2 | 93.1 (D:96.7) | 🏷️ DESCONTO PROFUNDO      |
-| SOL     | $59.3900     | -47.1% (EMA 200)  | —                    |      33.4 |         5.2 |      44   | 82.8 (D:89.2) | 🏷️ DESCONTO PROFUNDO      |
-| BTC     | $48,670.1000 | -30.6% (EMA 200)  | —                    |      30.9 |         9.6 |      45.8 | 90.4 (D:94.5) | 🏷️ DESCONTO PROFUNDO      |
-| UNI     | $4.5250      | -33.0% (EMA 200)  | Oculta (Continuação) |      44.9 |        11.7 |      53.8 | 98.4 (D:96.7) | 🏷️ DESCONTO PROFUNDO      |
-| ETH     | $1,563.0400  | -38.6% (EMA 200)  | —                    |      35   |        15.4 |      50.6 | 93.5 (D:96.5) | 🏷️ DESCONTO PROFUNDO      |
-| ENA     | $0.1248      | -28.1% (EMA 50)   | —                    |      46.7 |        24.2 |      56.1 | 68.1 (D:75.4) | 🏷️ DESCONTO PROFUNDO      |
-| TAO     | $180.2000    | -24.7% (EMA 50)   | —                    |      42.6 |        26.6 |      57.7 | 91.5 (D:90.8) | 🏷️ DESCONTO PROFUNDO      |
+| ZEC     | $787.8000    | +128.9% (EMA 200) | —                    |      47.8 |        10.7 |      52.3 | 93.2 (D:96.3) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0033      | -3.8% (EMA 50)    | —                    |      50.2 |        21.4 |      63.6 | 93.6 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9994      | -0.0% (EMA 50)    | —                    |      47.4 |        44.6 |      44.8 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
+| NEAR    | $2.2050      | -42.1% (EMA 200)  | —                    |      42.1 |         0.1 |      35   | 67.1 (D:72.7) | 🏷️ DESCONTO PROFUNDO      |
+| DOGE    | $0.0478      | -63.2% (EMA 200)  | —                    |      31.3 |         2.7 |      42.7 | 69.1 (D:77.6) | 🏷️ DESCONTO PROFUNDO      |
+| XRP     | $0.7838      | -42.3% (EMA 200)  | —                    |      31.6 |         4.5 |      43.5 | 78.5 (D:87.5) | 🏷️ DESCONTO PROFUNDO      |
+| BNB     | $461.5000    | -23.5% (EMA 200)  | —                    |      31.3 |         4.8 |      44.2 | 93.2 (D:96.7) | 🏷️ DESCONTO PROFUNDO      |
+| SOL     | $59.3700     | -47.1% (EMA 200)  | —                    |      33.4 |         5.2 |      44   | 82.7 (D:89.2) | 🏷️ DESCONTO PROFUNDO      |
+| BTC     | $48,622.3500 | -30.7% (EMA 200)  | —                    |      30.9 |         9.5 |      45.7 | 90.2 (D:94.5) | 🏷️ DESCONTO PROFUNDO      |
+| UNI     | $4.5380      | -32.8% (EMA 200)  | Oculta (Continuação) |      45   |        11.8 |      54.2 | 99.1 (D:96.9) | 🏷️ DESCONTO PROFUNDO      |
+| ETH     | $1,559.7600  | -38.7% (EMA 200)  | —                    |      34.9 |        15.3 |      50.3 | 93.1 (D:96.3) | 🏷️ DESCONTO PROFUNDO      |
+| ENA     | $0.1251      | -27.9% (EMA 50)   | —                    |      46.8 |        24.2 |      56.3 | 68.5 (D:75.5) | 🏷️ DESCONTO PROFUNDO      |
+| TAO     | $181.3000    | -24.2% (EMA 50)   | —                    |      42.8 |        26.8 |      58.6 | 92.5 (D:91.1) | 🏷️ DESCONTO PROFUNDO      |

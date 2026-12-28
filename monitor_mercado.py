@@ -435,8 +435,8 @@ def calcular_indicadores(df):
 
     return df
 
-    def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
-        extra_div = f" + Div. {div_sem}" if div_sem else ""
+def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
+    extra_div = f" + Div. {div_sem}" if div_sem else ""
 
     if rsi_sem >= 70.0 and k_sem >= 80.0:
         return "🔴 AGUARDAR (Esticado)"
@@ -450,6 +450,7 @@ def calcular_indicadores(df):
         return "🟡 ACUMULAÇÃO / DCA"
 
     return None
+
 
 def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
     nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
@@ -507,8 +508,7 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         historico[info["chave_hist"]] = hoje_str
         salvar_historico(historico)
 
-
-        return {
+    return {
         "Classe": info["classe"],
         "Ativo": info["nome"],
         "Preco": preco_fmt,

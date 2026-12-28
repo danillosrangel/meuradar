@@ -50,7 +50,7 @@ CONFIG_PADRAO = {
     "classes": {
         "Crescimento": {"top_n": 15, "liq_min": 5000000, "cresc_min": 3.0, "roe_min": 12.0, "margem_min": 3.0, "pl_max": 25.0, "fator_ema": 0.90, "rsi_min": 42.0},
         "Dividendos":  {"top_n": 15, "liq_min": 5000000, "dy_min": 6.0, "dy_max": 18.0, "roe_min": 10.0, "div_pl_max": 3.5, "pl_max": 18.0, "pvp_max": 2.5, "fator_ema": 0.85, "rsi_min": 38.0},
-        "FII":         {"top_n": 15, "liq_min": 1000000, "fator_ema": 0.75, "rsi_min": 30.0},
+        "FII":         {"top_n": 15, "liq_min": 1000000, "dy_min": 8.0, "dy_max": 16.0, "pvp_min": 0.70, "pvp_max": 1.05, "vacancia_max": 12.0, "fator_ema": 0.75, "rsi_min": 30.0},
         "ETF":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
         "Cripto":      {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
     }
@@ -176,10 +176,47 @@ def obter_universo_b3_dinamico():
         print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
-    # --- FILTROS ISOLADOS 3 & 4: FIIs E ETFs (100% DINÂMICO VIA BRAPI) ---
-    cfg_fii = CONFIG_CLASSES["FII"]
-    cfg_etf = CONFIG_CLASSES["ETF"]
 
+    # --- FILTRO ISOLADO 3: FUNDOS IMOBILIÁRIOS (DY, P/VP E VACÂNCIA VIA FUNDAMENTUS) ---
+    cfg_fii = CONFIG_CLASSES["FII"]
+    fiis_adicionados = 0
+    try:
+        url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
+        df_fiis = ler_tabela_fundamentus(url_fiis, headers)
+
+        if not df_fiis.empty:
+            df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
+            col_liq_fii = [c for c in df_fiis.columns if "Liq" in str(c)][0]
+            col_dy_fii = [c for c in df_fiis.columns if "Yield" in str(c)][0]
+            col_pvp_fii = [c for c in df_fiis.columns if "P/VP" in str(c)][0]
+            col_vac_fii = [c for c in df_fiis.columns if "Vac" in str(c)][0]
+
+            df_fiis["Liq_num"] = limpar_numero_br(df_fiis[col_liq_fii])
+            df_fiis["DY_num"] = limpar_numero_br(df_fiis[col_dy_fii])
+            df_fiis["PVP_num"] = limpar_numero_br(df_fiis[col_pvp_fii])
+            df_fiis["Vac_num"] = limpar_numero_br(df_fiis[col_vac_fii])
+
+            fiis_ok = (
+                df_fiis[
+                    (df_fiis["Liq_num"] >= cfg_fii["liq_min"]) &
+                    (df_fiis["DY_num"].between(cfg_fii["dy_min"], cfg_fii["dy_max"])) &
+                    (df_fiis["PVP_num"].between(cfg_fii["pvp_min"], cfg_fii["pvp_max"])) &
+                    (df_fiis["Vac_num"] <= cfg_fii["vacancia_max"])
+                ]
+                .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
+                .drop_duplicates(subset=["Papel"])
+                .head(cfg_fii["top_n"])
+            )
+            for _, row in fiis_ok.iterrows():
+                val_fii_str = f"P/VP: {row['PVP_num']:.2f} • Vac: {row['Vac_num']:.1f}%"
+                ativos_categorizados.append((f"{row['Papel']}.SA", "FII", cfg_fii["liq_min"], f"{row['DY_num']:.1f}%", val_fii_str))
+                fiis_adicionados += 1
+            print(f"Fundamentus FIIs -> Aprovados: {fiis_adicionados}")
+    except Exception as e:
+        print(f"Erro ao buscar FIIs no Fundamentus (usando fallback Brapi): {e}")
+
+    # --- FILTRO ISOLADO 4: ETFs (E FALLBACK DE FIIs VIA BRAPI) ---
+    cfg_etf = CONFIG_CLASSES["ETF"]
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
         resp_brapi = requests.get(url_brapi, timeout=20).json()
@@ -203,19 +240,22 @@ def obter_universo_b3_dinamico():
                     if vol_fin >= cfg_etf["liq_min"]:
                         candidatos_etf.append((vol_fin, f"{ticker}.SA"))
 
-        candidatos_fii.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
-            ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—", "—"))
+        if fiis_adicionados == 0:
+            candidatos_fii.sort(key=lambda x: x[0], reverse=True)
+            for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
+                ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—", "—"))
+            print(f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}")
 
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[:cfg_etf["top_n"]]:
             ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—"))
 
-        print(f"Brapi -> FIIs: {min(len(candidatos_fii), cfg_fii['top_n'])} | ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
+        print(f"Brapi -> ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
     except Exception as e:
-        print(f"Erro ao buscar FIIs/ETFs na brapi: {e}")
+        print(f"Erro ao buscar ETFs na brapi: {e}")
 
     return ativos_categorizados
+
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):
         with open(ARQUIVO_HISTORICO, "r") as f:
@@ -633,10 +673,10 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
         ),
-        (
+                (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia | Técnico: >= {int(c_fi['fator_ema']*100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY | Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}, Vacância <= {c_fi['vacancia_max']:g}% | Técnico: >= {int(c_fi['fator_ema']*100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil)."
         ),
@@ -667,9 +707,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
-        if chave_classe != "Dividendos":
+                if chave_classe not in ["Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
-        if chave_classe not in ["Crescimento", "Dividendos"]:
+        if chave_classe not in ["Crescimento", "Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
 
         if df_classe.empty:

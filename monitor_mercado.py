@@ -741,14 +741,12 @@ def main():
     hora_atual = agora_br.strftime("%H:%M")
 
     historico = carregar_historico()
-
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
-    
-        chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
+
+    chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
     historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
-
     verificar_comando_start(historico)
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)

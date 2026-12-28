@@ -1,80 +1,81 @@
-# 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-28 16:56 (Horário de Brasília)
+# 📡 Monitor de Mercado
+**Última atualização:** 2026-12-28 18:57 (Horário de Brasília)
 
-> 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
+> **Termômetro macro:** Juros Elevados / Transição para Corte (Copom) — Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
-* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal.
-
-* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto) ou preço encostado na EMA 200 semanal (<= +5%).
-
-* **🏷️ DESCONTO PROFUNDO:** Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora).
-
-* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente.
-
-* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.
-
-* **⚪ SEM SINAL TÉCNICO:** Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento.
-
+- **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal.
+- **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto).
+- **🏷️ DESCONTO PROFUNDO:** RSI Semanal <= 35 ou toque na Banda Inferior de Bollinger. Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora).
+- **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente.
+- **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.
+- **⚪ SEM SINAL TÉCNICO:** Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento.
 
 ---
-## 🚀 Ações de Crescimento (Pilar Ações — 25%)
-🔍 *Filtro Aplicado:* Top 15 por ROE (desempate por crescimento da receita) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal <= 20.
+## Ações de Crescimento
+**Top 15** · ROE ↓ · Cresc_Receita ↓
+**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 5000000 · P/L (x): Entre 0.1 e 25 · Crescimento da receita (%): Maior ou igual a 3 · ROE (%): Maior ou igual a 12 · Margem líquida (%): Maior ou igual a 3 · RSI 14 S (R$): Menor ou igual a 35
+**Estratégia macro:** 🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.
+**Impostos:** Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte.
 
-🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.
-
-🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
-
-_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._
-
+_Nenhum ativo aprovado pelos filtros no momento._
 
 ---
-## 💰 Ações Pagadoras de Dividendos (Pilar Ações — 25%)
-🔍 *Filtro Aplicado:* Top 15 por DY (desempate por ROE) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal <= 20.
+## Ações de Dividendos
+**Top 15** · DY ↓ · ROE ↓
+**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 5000000 · Dividend Yield (%): Entre 6 e 18 · P/L (x): Entre 0.1 e 18 · P/VP (x): Entre 0.1 e 2.5 · ROE (%): Maior ou igual a 10 · Dívida/PL (x): Menor ou igual a 3.5 · RSI 14 S (R$): Menor ou igual a 35
+**Estratégia macro:** 🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.
+**Impostos:** Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte.
 
-🧭 *Comprar no ciclo de juros atual?* 🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.
-
-🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.
-
-_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._
-
+_Nenhum ativo aprovado pelos filtros no momento._
 
 ---
-## 🏢 Fundos Imobiliários (Pilar FIIs — 25%)
-🔍 *Filtro Aplicado:* Top 15 FIIs por DY (desempate por liquidez) | Nenhum filtro fundamental selecionado | Técnico: RSI semanal <= 20. No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.
+## Fundos Imobiliários
+**Top 15** · DY ↓ · Liquidez ↓
+**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 1000000 · Dividend Yield (%): Entre 8 e 16 · P/VP (x): Entre 0.7 e 1.05 · Vacância (%): Menor ou igual a 12 · RSI 14 S (R$): Menor ou igual a 28
+**Estratégia macro:** 🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.
+**Observação:** No fallback da brapi, filtros fundamentalistas podem não ser verificados.
+**Impostos:** Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil).
 
-🧭 *Comprar no ciclo de juros atual?* 🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.
-
-🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).
-
-_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._
-
-
----
-## 📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — 25%)
-🔍 *Filtro Aplicado:* Top 15 ETFs por volume | Nenhum filtro fundamental selecionado | Técnico: RSI semanal <= 20.
-
-🧭 *Comprar no ciclo de juros atual?* 🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.
-
-🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.
-
-_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._
-
+_Nenhum ativo aprovado pelos filtros no momento._
 
 ---
-## 🪙 Criptomoedas Top Liquidez (Pilar Cripto — 25%)
-🔍 *Filtro Aplicado:* Top 15 pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | Técnico: StochRSI semanal <= 20.
+## ETFs
+**Top 15** · Liquidez ↓
+**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 2000000 · RSI 14 S (R$): Menor ou igual a 35
+**Estratégia macro:** 🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.
+**Impostos:** Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa.
+| Ativo   | Preço (R$)   | Liquidez média 20d (R$/dia)   |   RSI 14 S (R$) |   SRSI 14 S (R$) |   RSI 14 D (R$) |   SRSI 14 D (R$) | Status               |
+|:--------|:-------------|:------------------------------|----------------:|-----------------:|----------------:|-----------------:|:---------------------|
+| BITH11  | R$ 62.48     | R$ 17.5M/dia                  |            33   |              8.3 |            39.3 |              100 | 🏷️ DESCONTO PROFUNDO |
+| GOLX11  | R$ 43.39     | R$ 10.0M/dia                  |            33   |             10   |            38.9 |                0 | 🏷️ DESCONTO PROFUNDO |
+| HASH11  | R$ 36.05     | R$ 19.7M/dia                  |            32.2 |              5.8 |            38.2 |               99 | 🏷️ DESCONTO PROFUNDO |
 
-🧭 *Comprar no ciclo de juros atual?* ⚖️ PILAR DE PROTEÇÃO (Manter DCA Regular) — Depende dos juros nos EUA (Fed); equilibra o risco Brasil e protege o patrimônio em dólar.
+---
+## Criptomoedas
+**Top 15** · Liquidez ↓
+**Filtros:** RSI 14 S (USDT): Menor ou igual a 20 · SRSI 14 S (USDT): Menor ou igual a 20
+**Estratégia macro:** ⚖️ PILAR DE PROTEÇÃO (Manter DCA Regular) — Depende dos juros nos EUA (Fed); equilibra o risco Brasil e protege o patrimônio em dólar.
+**Observação:** Binance; exclui stablecoins e tokens alavancados.
+**Impostos:** Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual.
 
-🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.
+_Nenhum ativo aprovado pelos filtros no momento._
 
-| Ativo   | Preço        | EMA 200 S   |   RSI S |   StochRSI S |   RSI D | StochRSI D    | Status                    |
-|:--------|:-------------|:------------|--------:|-------------:|--------:|:--------------|:--------------------------|
-| ZEC     | $796.4000    | +131.3%     |    48.1 |         11.1 |    53.1 | 94.5 (D:96.8) | 🟢 APORTE FORTE (Desconto) |
-| NEAR    | $2.1280      | -44.1%      |    41.4 |          0   |    32.4 | 57.3 (D:69.4) | 🏷️ DESCONTO PROFUNDO      |
-| DOGE    | $0.0469      | -63.9%      |    30.9 |          2.1 |    40.9 | 66.2 (D:76.6) | 🏷️ DESCONTO PROFUNDO      |
-| XRP     | $0.7628      | -43.8%      |    30.9 |          3.7 |    40.1 | 73.5 (D:85.9) | 🏷️ DESCONTO PROFUNDO      |
-| BNB     | $458.7000    | -23.9%      |    31.1 |          4.6 |    43.2 | 91.5 (D:96.1) | 🏷️ DESCONTO PROFUNDO      |
-| SOL     | $59.2100     | -47.3%      |    33.3 |          5.1 |    43.6 | 82.1 (D:89.0) | 🏷️ DESCONTO PROFUNDO      |
-| BTC     | $48,559.3700 | -30.8%      |    30.8 |          9.5 |    45.5 | 89.9 (D:94.4) | 🏷️ DESCONTO PROFUNDO      |
-| ETH     | $1,548.7100  | -39.1%      |    34.6 |         15.1 |    49.2 | 91.5 (D:95.8) | 🏷️ DESCONTO PROFUNDO      |
+---
+## Ações Americanas de Crescimento
+**Top 15** · ROE ↓ · Cresc_Receita ↓
+**Filtros:** Liquidez média 20d (US$/dia): Maior ou igual a 5000000 · P/L (x): Entre 0.1 e 25 · Crescimento da receita 1a (%): Maior ou igual a 3 · ROE (%): Maior ou igual a 12 · Margem líquida (%): Maior ou igual a 3 · RSI 14 S (US$): Menor ou igual a 35
+**Estratégia macro:** Ações do S&P 500 em dólares; considere risco cambial e diversificação internacional.
+**Impostos:** Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.
+| Ativo   | Preço (US$)   | Liquidez média 20d (US$/dia)   |   P/L (x) |   P/VP (x) | Crescimento da receita 1a (%)   | ROE (%)   | Margem líquida (%)   |   Dívida/PL (x) |   RSI 14 S (US$) |   SRSI 14 S (US$) |   RSI 14 D (US$) |   SRSI 14 D (US$) | Status                                   |
+|:--------|:--------------|:-------------------------------|----------:|-----------:|:--------------------------------|:----------|:---------------------|----------------:|-----------------:|------------------:|-----------------:|------------------:|:-----------------------------------------|
+| FIS     | US$ 25.16     | US$ 274.8M/dia                 |      3.73 |       0.8  | 27.1%                           | 23.0%     | 26.8%                |            1.29 |             34.6 |              38.7 |             46.4 |             100   | 💎 APORTE OURO (Div. Clássica (Exaustão)) |
+| WSM     | US$ 175.39    | US$ 276.0M/dia                 |     17.25 |       9.32 | 5.8%                            | 57.2%     | 15.0%                |            0.7  |             30.4 |               0   |             28.6 |              83.4 | 🏷️ DESCONTO PROFUNDO                     |
+
+---
+## Ações Americanas de Dividendos
+**Top 15** · DY ↓ · ROE ↓
+**Filtros:** Liquidez média 20d (US$/dia): Maior ou igual a 5000000 · Dividend Yield (%): Entre 6 e 18 · P/L (x): Entre 0.1 e 18 · P/VP (x): Entre 0.1 e 2.5 · ROE (%): Maior ou igual a 10 · Dívida/PL (x): Menor ou igual a 3.5 · RSI 14 S (US$): Menor ou igual a 35
+**Estratégia macro:** Ações do S&P 500 em dólares; avalie dividendos e tributação aplicável ao investidor brasileiro.
+**Impostos:** Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.
+
+_Nenhum ativo aprovado pelos filtros no momento._

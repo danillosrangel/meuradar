@@ -436,7 +436,7 @@ def calcular_indicadores(df):
     return df
 
     def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
-    extra_div = f" + Div. {div_sem}" if div_sem else ""
+        extra_div = f" + Div. {div_sem}" if div_sem else ""
 
     if rsi_sem >= 70.0 and k_sem >= 80.0:
         return "🔴 AGUARDAR (Esticado)"

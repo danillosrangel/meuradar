@@ -15,6 +15,7 @@ from ta.volatility import BollingerBands
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
+LINK_PAINEL = "https://danillosrangel.github" + ".io/meuradar/"
 
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
@@ -220,7 +221,7 @@ def salvar_historico(historico):
 
 def enviar_telegram(mensagem):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-    link_painel = "https://danillosrangel.github.io/meuradar/"
+
     texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({link_painel})"
     
     payload = {
@@ -670,7 +671,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
     
         
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
-    link_painel = "https://danillosrangel.github.io/meuradar/"
     
     # Gera uma assinatura única do conteúdo atual da tabela (ignorando horário)
     conteudo_tabela = df_export.to_csv(index=False)
@@ -751,7 +751,6 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
 
 def verificar_comando_start(historico):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
-    link_painel = "https://github.io"
     ultimo_id = historico.get("LAST_UPDATE_ID", 0)
     params = {"offset": ultimo_id + 1, "timeout": 5}
 

@@ -1,10 +1,40 @@
 Classe,Ativo,Preco,DY,Valuation,Dist_MA_Sem,RSI_Sem,Stoch_Sem,RSI_Dia,Stoch_Dia,Status
-Cripto,ZEC,$789.2000,—,—,+129.3% (EMA 200),47.9,10.8,52.5,93.4 (D:96.4),🟢 APORTE FORTE (Desconto)
-Cripto,PUMP,$0.0032,—,—,-6.5% (EMA 50),49.4,20.6,60.3,89.8 (D:94.6),🟢 APORTE FORTE (Desconto)
-Cripto,HOME,$0.0127,—,—,+1.5% (EMA 50),60.0,66.7,83.5,81.6 (D:85.1),🟢 APORTE FORTE (Desconto)
-Cripto,USD1,$1.0002,—,—,+0.0% (EMA 50),53.0,54.3,55.9,49.3 (D:46.9),🏷️ DESCONTO PROFUNDO
-ETF,BOVV11,R$ 172.14,—,—,+13.8% (EMA 200),43.6,5.1,44.1,87.2 (D:76.2),💎 APORTE OURO (Div. Clássica (Exaustão))
-ETF,BOVA11,R$ 163.91,—,—,+13.7% (EMA 200),43.5,5.3,44.5,86.1 (D:80.2),💎 APORTE OURO (Div. Clássica (Exaustão))
-ETF,DIVO11,R$ 119.15,—,—,+14.2% (EMA 200),43.5,6.3,43.6,82.1 (D:74.5),💎 APORTE OURO (Div. Clássica (Exaustão))
-ETF,SMAL11,R$ 98.07,—,—,-8.1% (EMA 200),43.9,14.4,40.8,32.3 (D:39.0),🟢 APORTE FORTE (Desconto)
-ETF,IVVB11,R$ 473.50,—,—,+30.0% (EMA 200),59.2,50.1,56.4,93.5 (D:88.6),🟡 ACUMULAÇÃO / DCA
+Crescimento,TOTS3,R$ 30.85,—,P/L: 12.7 • P/VP: 3.4,-5.1% (EMA 200),45.7,4.9,39.4,29.6 (D:35.7),💎 APORTE OURO (Div. Clássica (Exaustão))
+Crescimento,TGMA3,R$ 31.01,—,P/L: 7.0 • P/VP: 2.0,+15.4% (EMA 200),44.6,3.5,38.6,89.2 (D:70.0),🟢 APORTE FORTE (Desconto)
+Crescimento,AURA33,R$ 123.70,—,P/L: 12.5 • P/VP: 10.0,+82.9% (EMA 200),47.7,10.1,42.3,5.9 (D:6.3),🟢 APORTE FORTE (Desconto)
+Crescimento,JHSF3,R$ 9.65,—,P/L: 3.1 • P/VP: 0.8,+43.4% (EMA 200),46.1,12.6,44.6,87.5 (D:75.7),🟢 APORTE FORTE (Desconto)
+Crescimento,B3SA3,R$ 15.25,—,P/L: 13.6 • P/VP: 4.1,+13.8% (EMA 200),46.7,15.0,46.7,87.0 (D:80.5),🟢 APORTE FORTE (Desconto)
+Crescimento,VTRU3,R$ 13.67,—,P/L: 1.9 • P/VP: 0.5,+0.8% (EMA 50),48.5,19.0,47.1,67.8 (D:59.8),🟢 APORTE FORTE (Desconto)
+Crescimento,DIRR3,R$ 9.23,—,P/L: 5.9 • P/VP: 1.9,-3.4% (EMA 200),44.2,57.0,50.1,70.3 (D:73.9),🟢 APORTE FORTE (Desconto)
+Crescimento,UGPA3,R$ 31.72,—,P/L: 6.6 • P/VP: 1.8,+48.7% (EMA 200),50.8,23.2,51.0,77.0 (D:84.5),🟡 ACUMULAÇÃO / DCA
+Crescimento,LEVE3,R$ 32.03,—,P/L: 6.5 • P/VP: 3.9,+20.8% (EMA 200),50.8,28.0,56.6,99.0 (D:81.5),🟡 ACUMULAÇÃO / DCA
+Crescimento,CURY3,R$ 26.38,—,P/L: 7.1 • P/VP: 4.6,+17.4% (EMA 200),46.0,32.4,49.6,83.5 (D:87.3),🟡 ACUMULAÇÃO / DCA
+Crescimento,VBBR3,R$ 32.10,—,P/L: 5.4 • P/VP: 1.5,+38.6% (EMA 200),48.6,35.2,49.4,33.7 (D:38.1),🟡 ACUMULAÇÃO / DCA
+Cripto,ZEC,$793.1000,—,—,+130.4% (EMA 200),48.0,10.9,52.8,94.0 (D:96.6),🟢 APORTE FORTE (Desconto)
+Cripto,PUMP,$0.0032,—,—,-6.5% (EMA 50),49.4,20.6,60.4,89.8 (D:94.6),🟢 APORTE FORTE (Desconto)
+Cripto,HOME,$0.0126,—,—,+0.9% (EMA 50),59.9,66.7,83.4,81.5 (D:85.1),🟢 APORTE FORTE (Desconto)
+Cripto,USD1,$1.0002,—,—,+0.0% (EMA 50),53.2,54.7,56.3,49.3 (D:46.9),🏷️ DESCONTO PROFUNDO
+Dividendos,ABCB4,R$ 23.71,10.7%,P/L: 6.1 • P/VP: 0.8,+20.7% (EMA 200),48.1,15.5,51.3,84.6 (D:59.9),💎 APORTE OURO (Div. Clássica (Exaustão))
+Dividendos,BBDC3,R$ 13.07,10.6%,P/L: 5.7 • P/VP: 0.8,+2.3% (EMA 200),43.3,16.8,47.7,95.3 (D:91.1),💎 APORTE OURO (Div. Clássica (Exaustão))
+Dividendos,BBDC4,R$ 14.21,10.7%,P/L: 6.2 • P/VP: 0.8,-2.6% (EMA 200),42.4,18.8,46.0,93.9 (D:90.3),💎 APORTE OURO (Div. Clássica (Exaustão))
+Dividendos,BRSR6,R$ 11.95,11.1%,P/L: 3.6 • P/VP: 0.4,+4.0% (EMA 200),42.6,6.9,46.8,94.1 (D:82.8),🟢 APORTE FORTE (Desconto)
+Dividendos,BMGB4,R$ 4.92,6.1%,P/L: 5.2 • P/VP: 0.7,+30.2% (EMA 200),45.4,11.2,48.8,99.2 (D:98.4),🟢 APORTE FORTE (Desconto)
+Dividendos,SANB11,R$ 27.07,8.1%,P/L: 7.2 • P/VP: 1.0,+4.1% (EMA 200),47.9,64.1,51.2,97.9 (D:77.6),🟢 APORTE FORTE (Desconto)
+Dividendos,PINE4,R$ 11.21,7.0%,P/L: 4.3 • P/VP: 1.6,+49.2% (EMA 200),47.7,21.9,52.8,93.1 (D:96.7),🟡 ACUMULAÇÃO / DCA
+ETF,BOVV11,R$ 172.08,—,—,+13.8% (EMA 200),43.6,5.0,44.0,86.9 (D:76.1),💎 APORTE OURO (Div. Clássica (Exaustão))
+ETF,BOVA11,R$ 164.10,—,—,+13.8% (EMA 200),43.6,5.4,44.8,86.9 (D:80.6),💎 APORTE OURO (Div. Clássica (Exaustão))
+ETF,DIVO11,R$ 119.21,—,—,+14.3% (EMA 200),43.5,6.3,43.8,81.4 (D:74.6),💎 APORTE OURO (Div. Clássica (Exaustão))
+ETF,SMAL11,R$ 98.24,—,—,-7.9% (EMA 200),44.0,14.5,41.2,34.1 (D:39.6),🟢 APORTE FORTE (Desconto)
+ETF,IVVB11,R$ 474.65,—,—,+30.3% (EMA 200),59.5,50.8,57.8,96.0 (D:88.7),🟡 ACUMULAÇÃO / DCA
+FII,GARE11,R$ 7.98,—,—,+0.6% (EMA 50),49.1,11.2,53.0,98.6 (D:97.5),💎 APORTE OURO (Div. Clássica (Exaustão))
+FII,HGLG11,R$ 148.00,—,—,+9.9% (EMA 200),53.6,33.2,62.4,96.4 (D:98.5),💎 APORTE OURO (Div. Clássica (Exaustão))
+FII,SNEL11,R$ 6.69,—,—,-8.9% (EMA 50),39.0,36.7,48.8,92.3 (D:75.1),💎 APORTE OURO (Div. Clássica (Exaustão))
+FII,GGRC11,R$ 8.26,—,—,-1.0% (EMA 200),43.3,38.0,55.0,95.7 (D:93.2),💎 APORTE OURO (Div. Clássica (Exaustão))
+FII,VXXV11,R$ 830.00,—,—,+6.0% (EMA 50),95.8,9.3,63.3,nan (D:nan),🟢 APORTE FORTE (Desconto)
+FII,CPOF11,R$ 120.00,—,—,+8.6% (EMA 50),66.8,17.3,51.7,77.9 (D:92.6),🟢 APORTE FORTE (Desconto)
+FII,PCIP11,R$ 68.06,—,—,+0.7% (EMA 200),46.5,25.9,59.4,98.4 (D:94.4),🟢 APORTE FORTE (Desconto)
+FII,BTLG11,R$ 97.43,—,—,+13.4% (EMA 200),51.2,25.2,56.9,93.4 (D:88.6),🟡 ACUMULAÇÃO / DCA
+FII,KNIP11,R$ 89.23,—,—,+16.3% (EMA 200),54.6,39.9,59.5,88.0 (D:91.1),🟡 ACUMULAÇÃO / DCA
+FII,MXRF11,R$ 8.85,—,—,+12.1% (EMA 200),50.6,41.7,59.8,94.4 (D:82.4),🟡 ACUMULAÇÃO / DCA
+FII,KNCR11,R$ 103.99,—,—,+22.5% (EMA 200),58.5,44.4,61.9,99.0 (D:97.5),🟡 ACUMULAÇÃO / DCA
+FII,HGRU11,R$ 119.22,—,—,+12.4% (EMA 200),54.1,56.9,64.4,100.0 (D:88.9),🟡 ACUMULAÇÃO / DCA

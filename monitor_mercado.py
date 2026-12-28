@@ -404,20 +404,19 @@ def classificar_oportunidade(acima_ema, rsi_sem, k_sem, rsi_dia, k_dia, dist_ma_
         if rsi_sem >= 70.0 and k_sem >= 80.0:
             return "🔴 AGUARDAR (Esticado)"
         if div_sem and rsi_sem <= 62.0:
-            return "💎 APORTE OURO (Divergência)"
+            return f"💎 APORTE OURO (Div. {div_sem})"
         if k_sem <= NIVEL_SOBREVENDA or dist_ma_sem <= 5.0:
             return "🟢 APORTE FORTE (Desconto)"
         if (40.0 <= rsi_sem <= 62.0) or (k_dia <= NIVEL_SOBREVENDA):
             return "🟡 ACUMULAÇÃO / DCA"
         return None
 
-    # PORTA 2: Ativo aprovado nos fundamentos bem abaixo da EMA 200 Semanal (< -12%, ex: -31%)
-    # Aparece na tabela como Desconto Profundo; o alerta no Telegram continua aguardando o cruzamento no diário
+    # PORTA 2: Ativo aprovado nos fundamentos bem abaixo da EMA 200 Semanal (< -12%)
+    extra_div = f" + Div. {div_sem}" if div_sem else ""
     if dist_ma_sem <= -15.0 or rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
-        return "🏷️ DESCONTO PROFUNDO"
+        return f"🏷️ DESCONTO PROFUNDO{extra_div}"
 
     return None
-
 
     # PORTA 2: Ativo excelente abaixo da EMA 200 Semanal (Desconto Profundo / Contrarian)
     # Exige RSI Semanal descontado (<= 35) ou toque na Banda Inferior de Bollinger + sinal de estabilização no diário
@@ -466,7 +465,7 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     if not status:
         return None
 
-    eh_oportunidade_top = status in ["💎 APORTE OURO (Divergência)", "🟢 APORTE FORTE (Desconto)", "🏷️ DESCONTO PROFUNDO"]
+    eh_oportunidade_top = status.startswith(("💎 APORTE OURO", "🟢 APORTE FORTE", "🏷️ DESCONTO PROFUNDO"))
 
     if permitir_alerta and eh_oportunidade_top and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
         linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
@@ -490,14 +489,13 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         salvar_historico(historico)
 
 
-    return {
+        return {
         "Classe": info["classe"],
         "Ativo": info["nome"],
         "Preco": preco_fmt,
         "DY": info.get("dy", "—"),
         "Valuation": info.get("valuation", "—"),
         "Dist_MA_Sem": f"{dist_ma_sem:+.1f}% ({nome_ma_sem})",
-        "Div_Semanal": div_sem if div_sem else "—",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
@@ -505,7 +503,6 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "Stoch_Dia_Num": k_dia_r,
         "Status": status
     }
-
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
@@ -592,18 +589,18 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
-    colunas = ["Classe", "Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
+    colunas = ["Classe", "Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
 
     if not df_painel.empty:
-        ordem_status = {
-            "💎 APORTE OURO (Divergência)": 0,
-            "🟢 APORTE FORTE (Desconto)": 1,
-            "🏷️ DESCONTO PROFUNDO": 2,
-            "🟡 ACUMULAÇÃO / DCA": 3,
-            "🔴 AGUARDAR (Esticado)": 4
-        }
-        df_painel["Ordem"] = df_painel["Status"].map(ordem_status).fillna(4)
+        def obter_prioridade(st):
+            if str(st).startswith("💎 APORTE OURO"): return 0
+            if str(st).startswith("🟢 APORTE FORTE"): return 1
+            if str(st).startswith("🏷️ DESCONTO PROFUNDO"): return 2
+            if str(st).startswith("🟡 ACUMULAÇÃO"): return 3
+            return 4
+
+        df_painel["Ordem"] = df_painel["Status"].apply(obter_prioridade)
         df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")

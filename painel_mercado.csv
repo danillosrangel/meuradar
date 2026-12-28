@@ -1,13 +1,9 @@
 Classe,Ativo,Preco,Liquidez,DY,PL,PVP,Vacancia,Cresc_Receita,ROE,Margem,Div_PL,Dist_MA_Sem,RSI_Sem,Stoch_Sem,RSI_Dia,Stoch_Dia,Status,Hash_Config_Geracao
-Crescimento,BIED3,R$ 2.41,R$ 0.0M/dia,—,-1.2,-31.6,—,-0.3%,2557.4%,-13.6%,46.24,-65.0%,24.2,9.8,25.5,94.5 (D:78.9),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Crescimento,LUPA3,R$ 3.85,R$ 0.0M/dia,—,-0.1,-1.5,—,-20.7%,1113.6%,-330.6%,27.15,-74.7%,35.0,74.2,46.4,32.9 (D:44.3),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,ZEC,$794.9000,—,—,—,—,—,—,—,—,—,+130.9%,48.1,11.0,53.0,94.3 (D:96.7),🟢 APORTE FORTE (Desconto),d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,NEAR,$2.1390,—,—,—,—,—,—,—,—,—,-43.8%,41.5,0.0,32.7,58.5 (D:69.8),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,DOGE,$0.0472,—,—,—,—,—,—,—,—,—,-63.7%,31.0,2.2,41.3,66.9 (D:76.9),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,XRP,$0.7632,—,—,—,—,—,—,—,—,—,-43.8%,30.9,3.7,40.2,73.6 (D:85.9),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,BNB,$458.9000,—,—,—,—,—,—,—,—,—,-23.9%,31.2,4.6,43.3,91.6 (D:96.2),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,SOL,$59.2100,—,—,—,—,—,—,—,—,—,-47.3%,33.3,5.1,43.6,82.1 (D:89.0),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,BTC,"$48,553.2300",—,—,—,—,—,—,—,—,—,-30.8%,30.8,9.5,45.5,89.9 (D:94.4),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-Cripto,ETH,"$1,547.0400",—,—,—,—,—,—,—,—,—,-39.2%,34.6,15.0,49.0,91.3 (D:95.8),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-ETF,HASH11,R$ 36.03,R$ 19.6M/dia,—,—,—,—,—,—,—,—,-32.4%,32.2,5.7,38.1,99.0 (D:91.2),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
-FII,KOPA11,R$ 150.00,R$ 0.1M/dia,79.0%,—,0.15,0.0%,—,—,—,—,-25.1%,24.6,16.5,29.2,44.2 (D:22.1),🏷️ DESCONTO PROFUNDO,d559126b0557d53bccbf42efe4f98b1d44ade62decdcd40d435057b5a1397adc
+Cripto,ZEC,$796.4000,—,—,—,—,—,—,—,—,—,+131.3%,48.1,11.1,53.1,94.5 (D:96.8),🟢 APORTE FORTE (Desconto),1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,NEAR,$2.1280,—,—,—,—,—,—,—,—,—,-44.1%,41.4,0.0,32.4,57.3 (D:69.4),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,DOGE,$0.0469,—,—,—,—,—,—,—,—,—,-63.9%,30.9,2.1,40.9,66.2 (D:76.6),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,XRP,$0.7628,—,—,—,—,—,—,—,—,—,-43.8%,30.9,3.7,40.1,73.5 (D:85.9),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,BNB,$458.7000,—,—,—,—,—,—,—,—,—,-23.9%,31.1,4.6,43.2,91.5 (D:96.1),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,SOL,$59.2100,—,—,—,—,—,—,—,—,—,-47.3%,33.3,5.1,43.6,82.1 (D:89.0),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,BTC,"$48,559.3700",—,—,—,—,—,—,—,—,—,-30.8%,30.8,9.5,45.5,89.9 (D:94.4),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646
+Cripto,ETH,"$1,548.7100",—,—,—,—,—,—,—,—,—,-39.1%,34.6,15.1,49.2,91.5 (D:95.8),🏷️ DESCONTO PROFUNDO,1612662181fa4d8bca6e413becbd9deace2e628a3f96ee01e4390ef2723f3646

@@ -25,6 +25,17 @@
       background: #1c2432; color: var(--text); font-size: 0.9rem; line-height: 1.55;
     }
     .filter-highlight strong { display: block; margin-bottom: 4px; color: var(--accent); }
+    .filter-rank { margin: 4px 0 8px; color: var(--muted); font-size: 0.82rem; }
+    .filter-rule-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-rule {
+      padding: 4px 8px; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--card); font-size: 0.82rem; white-space: nowrap; cursor: help;
+    }
+    .filter-highlight .filter-rule strong {
+      display: inline; margin: 0; color: var(--text);
+    }
+    .filter-no-rules, .filter-note { color: var(--muted); font-size: 0.82rem; }
+    .filter-note { margin-top: 8px; }
     .filter-settings {
       margin-bottom: 20px; padding: 14px 16px;
       border: 1px solid var(--border); border-radius: 8px; background: var(--card);
@@ -604,89 +615,94 @@
     const metadadosIndicadores = config.indicadores || {};
     const dj = (config.macro && config.macro.decisao_juros) || {};
     const linhasPainel = normalizarLinhasPainel(ativos);
-    const obterRsiMaximo = cfg =>
-      cfg.rsi_max === undefined ? cfg.rsi_min : cfg.rsi_max;
     const indicadorAtivo = (classe, indicador) =>
       !c[classe].filtros_ativos || c[classe].filtros_ativos[indicador] !== false;
     const formatarNumero = valor => Number(valor).toLocaleString("pt-BR", {
       maximumFractionDigits: 2
     });
-    const descricaoTecnica = classe => {
+    const obterRegrasIndicadores = classe => {
       const cfg = c[classe];
+      const regras = [];
+      const adicionar = (filtro, coluna, regra) => {
+        if (indicadorAtivo(classe, filtro)) regras.push({ coluna, regra });
+      };
+
       if (classe === "Cripto") {
-        return indicadorAtivo(classe, "stoch_semanal")
-          ? `StochRSI semanal <= ${formatarNumero(cfg.stoch_semanal_max)}.`
-          : "Nenhum indicador técnico selecionado.";
+        adicionar("stoch_semanal", "Stoch_Sem", `≤ ${formatarNumero(cfg.stoch_semanal_max)}`);
+        return regras;
       }
-      const regras = [];
-      if (indicadorAtivo(classe, "ema")) {
-        regras.push(
-          `preço >= ${formatarNumero(cfg.fator_ema * 100)}% da média semanal (EMA 200; EMA 50 se o histórico for insuficiente)`
-        );
-      }
-      if (indicadorAtivo(classe, "rsi_semanal")) {
-        regras.push(`RSI semanal <= ${formatarNumero(obterRsiMaximo(cfg))}`);
-      }
-      return regras.length ? regras.join(" e ") + "." : "Nenhum indicador técnico selecionado.";
-    };
-    const descricaoFundamental = classe => {
-      const cfg = c[classe];
-      const regras = [];
-      if (indicadorAtivo(classe, "liquidez")) {
-        regras.push(`Liquidez >= R$ ${formatarNumero(cfg.liq_min / 1e6)}M/dia`);
-      }
+
+      adicionar("liquidez", "Liquidez", `≥ R$ ${formatarNumero(cfg.liq_min / 1e6)}M/dia`);
       if (classe === "Crescimento") {
-        if (indicadorAtivo(classe, "pl")) regras.push(`P/L entre 0,1 e ${formatarNumero(cfg.pl_max)}`);
-        if (indicadorAtivo(classe, "crescimento_receita")) regras.push(`Crescimento da receita 5a >= ${formatarNumero(cfg.cresc_min)}%`);
-        if (indicadorAtivo(classe, "roe")) regras.push(`ROE >= ${formatarNumero(cfg.roe_min)}%`);
-        if (indicadorAtivo(classe, "margem")) regras.push(`Margem líquida >= ${formatarNumero(cfg.margem_min)}%`);
+        adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
+        adicionar("crescimento_receita", "Cresc_Receita", `≥ ${formatarNumero(cfg.cresc_min)}%`);
+        adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
+        adicionar("margem", "Margem", `≥ ${formatarNumero(cfg.margem_min)}%`);
       } else if (classe === "Dividendos") {
-        if (indicadorAtivo(classe, "pl")) regras.push(`P/L entre 0,1 e ${formatarNumero(cfg.pl_max)}`);
-        if (indicadorAtivo(classe, "pvp")) regras.push(`P/VP entre 0,1 e ${formatarNumero(cfg.pvp_max)}`);
-        if (indicadorAtivo(classe, "dy")) regras.push(`DY ${formatarNumero(cfg.dy_min)}%–${formatarNumero(cfg.dy_max)}%`);
-        if (indicadorAtivo(classe, "roe")) regras.push(`ROE >= ${formatarNumero(cfg.roe_min)}%`);
-        if (indicadorAtivo(classe, "divida_pl")) regras.push(`Dív/PL <= ${formatarNumero(cfg.div_pl_max)}`);
+        adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
+        adicionar("pvp", "PVP", `0,1–${formatarNumero(cfg.pvp_max)}`);
+        adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
+        adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
+        adicionar("divida_pl", "Div_PL", `≤ ${formatarNumero(cfg.div_pl_max)}`);
       } else if (classe === "FII") {
-        if (indicadorAtivo(classe, "dy")) regras.push(`DY ${formatarNumero(cfg.dy_min)}%–${formatarNumero(cfg.dy_max)}%`);
-        if (indicadorAtivo(classe, "pvp")) regras.push(`P/VP ${formatarNumero(cfg.pvp_min)}–${formatarNumero(cfg.pvp_max)}`);
-        if (indicadorAtivo(classe, "vacancia")) regras.push(`Vacância <= ${formatarNumero(cfg.vacancia_max)}%`);
+        adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
+        adicionar("pvp", "PVP", `${formatarNumero(cfg.pvp_min)}–${formatarNumero(cfg.pvp_max)}`);
+        adicionar("vacancia", "Vacancia", `≤ ${formatarNumero(cfg.vacancia_max)}%`);
       }
-      return regras.length ? regras.join(", ") : "Nenhum filtro fundamental selecionado";
+      adicionar("ema", "Dist_MA_Sem", `preço ≥ ${formatarNumero(cfg.fator_ema * 100)}% da média semanal`);
+      adicionar("rsi_semanal", "RSI_Sem", `≤ ${formatarNumero(cfg.rsi_max === undefined ? cfg.rsi_min : cfg.rsi_max)}`);
+      return regras;
+    };
+    const renderizarRegras = regras => regras.length
+      ? regras.map(({ coluna, regra }) => {
+        const metadados = metadadosIndicadores[coluna] || {};
+        const rotulo = metadados.rotulo || coluna;
+        const explicacao = metadados.descricao || "";
+        return `<span class="filter-rule" title="${escaparHtml(explicacao)}"><strong>${escaparHtml(rotulo)}:</strong> ${escaparHtml(regra)}</span>`;
+      }).join("")
+      : '<span class="filter-no-rules">Nenhum indicador selecionado.</span>';
+    const resumoRanking = classe => {
+      const cfg = c[classe];
+      const resumos = {
+        Crescimento: `Top ${cfg.top_n} · ordem ROE e receita`,
+        Dividendos: `Top ${cfg.top_n} · ordem DY e ROE`,
+        FII: `Top ${cfg.top_n} · ordem DY e liquidez`,
+        ETF: `Top ${cfg.top_n} · maior volume`,
+        Cripto: `Top ${cfg.top_n} por volume 24h · pares USDT`
+      };
+      return resumos[classe];
     };
 
     const secoes = [
       {
         chave: "Crescimento",
         titulo: "🚀 Ações de Crescimento",
-        filtro: `Limite/ranking: Top ${c.Crescimento.top_n}, ordenados por ROE (desempate por crescimento da receita) | ${descricaoFundamental("Crescimento")} | ${descricaoTecnica("Crescimento")}`,
         juros: dj.Crescimento || "",
         imposto: "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte."
       },
       {
         chave: "Dividendos",
         titulo: "💰 Ações Pagadoras de Dividendos",
-        filtro: `Limite/ranking: Top ${c.Dividendos.top_n}, ordenados por DY (desempate por ROE) | ${descricaoFundamental("Dividendos")} | ${descricaoTecnica("Dividendos")}`,
         juros: dj.Dividendos || "",
         imposto: "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte."
       },
       {
         chave: "FII",
         titulo: "🏢 Fundos Imobiliários (FIIs)",
-        filtro: `Limite/ranking: Top ${c.FII.top_n}, ordenados por DY (desempate por liquidez) | ${descricaoFundamental("FII")} | ${descricaoTecnica("FII")} No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.`,
+        observacao: "Fallback Brapi: filtros fundamentais não verificados.",
         juros: dj.FII || "",
         imposto: "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
       },
       {
         chave: "ETF",
         titulo: "📦 ETFs (Renda Fixa e Índices)",
-        filtro: `Limite/ranking: Top ${c.ETF.top_n} ETFs por volume | ${descricaoFundamental("ETF")} | ${descricaoTecnica("ETF")}`,
         juros: dj.ETF || "",
         imposto: "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa."
       },
       {
         chave: "Cripto",
         titulo: "🪙 Criptomoedas (Top Liquidez)",
-        filtro: `Limite/ranking: Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | ${descricaoTecnica("Cripto")}`,
+        observacao: "Binance · exclui stablecoins e tokens alavancados.",
         juros: dj.Cripto || "",
         imposto: "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
       }
@@ -746,7 +762,12 @@
         <div class="section">
           <div class="section-header">
             <h2>${sec.titulo}</h2>
-            <div class="filter-highlight"><strong>🔎 Regras de filtro vigentes</strong><div>${sec.filtro}</div></div>
+            <div class="filter-highlight">
+              <strong>🔎 Regras vigentes</strong>
+              <div class="filter-rank">${escaparHtml(resumoRanking(sec.chave))}</div>
+              <div class="filter-rule-list">${renderizarRegras(obterRegrasIndicadores(sec.chave))}</div>
+              ${sec.observacao ? `<div class="filter-note">${escaparHtml(sec.observacao)}</div>` : ""}
+            </div>
             <div class="meta-line">🧭 <strong>Comprar no ciclo de juros atual?</strong> ${sec.juros}</div>
             <div class="meta-line">🧾 <strong>Impostos (PF):</strong> ${sec.imposto}</div>
           </div>

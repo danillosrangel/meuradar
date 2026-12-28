@@ -25,6 +25,26 @@
       background: #1c2432; color: var(--text); font-size: 0.9rem; line-height: 1.55;
     }
     .filter-highlight strong { display: block; margin-bottom: 4px; color: var(--accent); }
+    .filter-settings {
+      margin-bottom: 20px; padding: 14px 16px;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+    }
+    .filter-settings summary { cursor: pointer; font-weight: 700; }
+    .filter-settings-note, .filter-settings-status {
+      margin-top: 10px; color: var(--muted); font-size: 0.86rem; line-height: 1.5;
+    }
+    .filter-settings-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px; margin: 14px 0;
+    }
+    .filter-settings-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
+    .filter-settings-fields { display: grid; gap: 10px; }
+    .filter-settings-field { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; }
+    .filter-settings-field input {
+      width: 100%; padding: 8px; border: 1px solid var(--border);
+      border-radius: 5px; background: var(--bg); color: var(--text); font: inherit;
+    }
+    .filter-settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .meta-line { font-size: 0.86rem; color: var(--muted); margin-top: 6px; line-height: 1.45; }
     .meta-line strong { color: var(--text); }
     .table-wrap {
@@ -69,6 +89,21 @@
   </div>
 
   <div class="macro-banner" id="macro-banner">🧭 <strong>Termômetro Macro:</strong> Carregando...</div>
+  <details class="filter-settings" id="painel-config-filtros">
+    <summary>⚙️ Configurar filtros da geração do monitor</summary>
+    <p class="filter-settings-note">
+      Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
+      o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
+      A nova seleção de ativos e os alertas serão atualizados na próxima execução automática do monitor.
+    </p>
+    <form id="form-config-filtros" hidden onsubmit="salvarFiltrosPainel(event)">
+      <div class="filter-settings-grid" id="campos-config-filtros"></div>
+      <div class="filter-settings-actions">
+        <button class="save-gh" type="submit">💾 Salvar filtros no GitHub</button>
+        <span class="filter-settings-status" id="status-config-filtros" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </details>
   <div class="legenda-box" id="legenda-box"></div>
   <div id="tabelas-container"></div>
 
@@ -92,6 +127,73 @@
     RSI_Dia: "RSI D",
     Stoch_Dia: "StochRSI D"
   };
+  const DEFINICOES_FILTROS_PAINEL = [
+    {
+      classe: "Crescimento",
+      titulo: "Ações de Crescimento",
+      campos: [
+        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
+        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
+        { chave: "cresc_min", rotulo: "Crescimento da receita 5a mínimo (%)", step: 0.1, min: 0 },
+        { chave: "roe_min", rotulo: "ROE mínimo (%)", step: 0.1, min: 0 },
+        { chave: "margem_min", rotulo: "Margem líquida mínima (%)", step: 0.1, min: 0 },
+        { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
+        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
+        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+      ]
+    },
+    {
+      classe: "Dividendos",
+      titulo: "Ações de Dividendos",
+      campos: [
+        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
+        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
+        { chave: "dy_min", rotulo: "Dividend Yield mínimo (%)", step: 0.1, min: 0 },
+        { chave: "dy_max", rotulo: "Dividend Yield máximo (%)", step: 0.1, min: 0 },
+        { chave: "roe_min", rotulo: "ROE mínimo (%)", step: 0.1, min: 0 },
+        { chave: "div_pl_max", rotulo: "Dívida/PL máximo", step: 0.1, min: 0 },
+        { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
+        { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.1, min: 0 },
+        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
+        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+      ]
+    },
+    {
+      classe: "FII",
+      titulo: "Fundos Imobiliários",
+      campos: [
+        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
+        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
+        { chave: "dy_min", rotulo: "Dividend Yield mínimo (%)", step: 0.1, min: 0 },
+        { chave: "dy_max", rotulo: "Dividend Yield máximo (%)", step: 0.1, min: 0 },
+        { chave: "pvp_min", rotulo: "P/VP mínimo", step: 0.01, min: 0 },
+        { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.01, min: 0 },
+        { chave: "vacancia_max", rotulo: "Vacância máxima (%)", step: 0.1, min: 0, max: 100 },
+        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
+        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+      ]
+    },
+    {
+      classe: "ETF",
+      titulo: "ETFs",
+      campos: [
+        { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
+        { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
+        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
+        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+      ]
+    },
+    {
+      classe: "Cripto",
+      titulo: "Criptomoedas",
+      campos: [
+        { chave: "top_n", rotulo: "Pares de maior volume analisados", step: 1, min: 1, max: 1000 },
+        { chave: "stoch_semanal_max", rotulo: "StochRSI semanal máximo", step: 0.1, min: 0, max: 100 }
+      ]
+    }
+  ];
+  let configAtualRadar = null;
+  let ativosAtuaisRadar = [];
 
   function carregarPreferenciasTabelas() {
     let armazenadas;
@@ -255,10 +357,99 @@
     });
   }
 
+  function renderizarCamposConfigFiltros(config) {
+    const container = document.getElementById("campos-config-filtros");
+    document.getElementById("form-config-filtros").hidden = false;
+    container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
+      const campos = definicao.campos.map(campo => {
+        const escala = campo.escala || 1;
+        const valor = Number(config.classes[definicao.classe][campo.chave]) * escala;
+        const maximo = campo.max === undefined ? "" : `max="${campo.max}"`;
+        return `
+          <label class="filter-settings-field">
+            ${escaparHtml(campo.rotulo)}
+            <input type="number" required step="${campo.step}" min="${campo.min}" ${maximo}
+              value="${escaparHtml(String(valor))}"
+              data-filtro-classe="${definicao.classe}"
+              data-filtro-chave="${campo.chave}"
+              data-filtro-escala="${escala}">
+          </label>`;
+      }).join("");
+      return `
+        <section class="card filter-settings-card">
+          <h3>${escaparHtml(definicao.titulo)}</h3>
+          <div class="filter-settings-fields">${campos}</div>
+        </section>`;
+    }).join("");
+  }
+
+  async function salvarFiltrosPainel(evento) {
+    evento.preventDefault();
+    const formulario = document.getElementById("form-config-filtros");
+    const status = document.getElementById("status-config-filtros");
+    if (!configAtualRadar || !formulario.reportValidity()) return;
+
+    const novaConfig = JSON.parse(JSON.stringify(configAtualRadar));
+    for (const campo of formulario.querySelectorAll("[data-filtro-classe]")) {
+      const valor = Number(campo.value);
+      const escala = Number(campo.dataset.filtroEscala);
+      if (!Number.isFinite(valor) || !Number.isFinite(escala) || escala <= 0) {
+        status.textContent = "Há um valor inválido nos filtros; revise os campos.";
+        return;
+      }
+      novaConfig.classes[campo.dataset.filtroClasse][campo.dataset.filtroChave] =
+        valor / escala;
+    }
+
+    const faixas = [
+      ["Dividendos", "dy_min", "dy_max", "O DY mínimo não pode superar o máximo."],
+      ["FII", "dy_min", "dy_max", "O DY mínimo não pode superar o máximo."],
+      ["FII", "pvp_min", "pvp_max", "O P/VP mínimo não pode superar o máximo."]
+    ];
+    const faixaInvalida = faixas.find(([classe, minimo, maximo]) =>
+      novaConfig.classes[classe][minimo] > novaConfig.classes[classe][maximo]
+    );
+    if (faixaInvalida) {
+      status.textContent = faixaInvalida[3];
+      return;
+    }
+
+    status.textContent = "Salvando configurações...";
+    const botaoSalvar = formulario.querySelector('[type="submit"]');
+    botaoSalvar.disabled = true;
+    let salvou;
+    try {
+      salvou = await salvarConfigGitHub(
+        novaConfig,
+        "Atualiza filtros do monitor pelo painel"
+      );
+    } catch (erro) {
+      console.error("Falha ao salvar os filtros no GitHub.", erro);
+      status.textContent = "Erro ao salvar no GitHub. Confira a conexão e tente novamente.";
+      return;
+    } finally {
+      botaoSalvar.disabled = false;
+    }
+
+    if (!salvou) {
+      status.textContent = "Alterações não salvas; operação cancelada ou acesso não autorizado.";
+      return;
+    }
+
+    configAtualRadar = novaConfig;
+    renderizarCamposConfigFiltros(configAtualRadar);
+    renderizarTabelas(configAtualRadar, ativosAtuaisRadar);
+    status.textContent =
+      "✅ Filtros salvos. A nova seleção e os alertas serão atualizados na próxima execução automática do monitor.";
+  }
+
   async function iniciarRadar() {
     document.getElementById("status-carregamento").innerText = "⏳ Sincronizando dados ao vivo...";
     try {
       const { config, ativos } = await carregarDadosRadar();
+      configAtualRadar = config;
+      ativosAtuaisRadar = ativos;
+      renderizarCamposConfigFiltros(configAtualRadar);
       const macro = config.macro || {};
             document.getElementById("macro-banner").innerHTML =
         `🧭 <strong>Termômetro Macro (${macro.cenario_juros || ''}):</strong> ${macro.foco_alocacao || ''}`;
@@ -318,7 +509,7 @@
       {
         chave: "Cripto",
         titulo: "🪙 Criptomoedas (Top Liquidez)",
-        filtro: `Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | StochRSI semanal <= ${config.geral.nivel_sobrevenda}.`,
+        filtro: `Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | StochRSI semanal <= ${c.Cripto.stoch_semanal_max}.`,
         juros: dj.Cripto || "",
         imposto: "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
       }

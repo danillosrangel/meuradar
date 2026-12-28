@@ -37,7 +37,7 @@ CONFIG_PADRAO = {
         },
         {
             "selo": "🟢 APORTE FORTE (Desconto)",
-            "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%).",
+            "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto) ou preço encostado na EMA 200 semanal (<= +5%).",
         },
         {
             "selo": "🏷️ DESCONTO PROFUNDO",
@@ -99,7 +99,7 @@ CONFIG_PADRAO = {
             "rsi_min": 28.0,
         },
         "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.85, "rsi_min": 35.0},
-        "Cripto": {"top_n": 15},
+        "Cripto": {"top_n": 15, "stoch_semanal_max": 20.0},
     },
 }
 
@@ -682,7 +682,7 @@ def avaliar_ativo_mtf(
     preco = float(df_dia["Close"].iloc[-1])
 
     if eh_cripto:
-        if pd.isna(k_sem) or k_sem > NIVEL_SOBREVENDA:
+        if pd.isna(k_sem) or k_sem > cfg_classe["stoch_semanal_max"]:
             return None
     elif preco < val_ma_sem * cfg_classe["fator_ema"] or rsi_sem < cfg_classe["rsi_min"]:
         return None
@@ -710,6 +710,9 @@ def avaliar_ativo_mtf(
     status = classificar_oportunidade(
         rsi_sem, k_sem, k_dia_r, dist_ma_sem, div_sem, tocou_bb_low
     )
+
+    if eh_cripto and not status:
+        status = "🟢 APORTE FORTE (StochRSI semanal)"
 
     if not status:
         return None
@@ -912,7 +915,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def descricao_filtro_tecnico(cfg_classe, classe=None):
     if classe == "Cripto":
-        return f"Técnico: StochRSI semanal <= {NIVEL_SOBREVENDA:g}."
+        return f"Técnico: StochRSI semanal <= {cfg_classe['stoch_semanal_max']:g}."
     return (
         f"Técnico: preço >= {int(cfg_classe['fator_ema'] * 100)}% da média semanal "
         f"(EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= "

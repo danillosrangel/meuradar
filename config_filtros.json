@@ -13,7 +13,7 @@
     },
     {
       "selo": "🟢 APORTE FORTE (Desconto)",
-      "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)."
+      "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto) ou preço encostado na EMA 200 semanal (<= +5%)."
     },
     {
       "selo": "🏷️ DESCONTO PROFUNDO",
@@ -87,7 +87,8 @@
       "rsi_min": 35.0
     },
     "Cripto": {
-      "top_n": 15
+      "top_n": 15,
+      "stoch_semanal_max": 20.0
     }
   }
 }

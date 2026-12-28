@@ -1,5 +1,5 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-27 22:27 (Horário de Brasília)
+**Última atualização:** 2026-12-27 23:04 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -106,8 +106,18 @@
 
 🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.
 
-| Ativo   | Preco     | Dist_MA_Sem       | Div_Semanal   |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
-|:--------|:----------|:------------------|:--------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $790.2000 | +129.5% (EMA 200) | —             |      47.9 |        10.8 |      52.5 | 93.6 (D:96.4) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0033   | -3.0% (EMA 50)    | —             |      50.5 |        21.7 |      64.8 | 95.0 (D:96.3) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9994   | -0.0% (EMA 50)    | —             |      47.3 |        44.5 |      44.7 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
+| Ativo   | Preco        | Dist_MA_Sem       | Div_Semanal          |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
+|:--------|:-------------|:------------------|:---------------------|----------:|------------:|----------:|:--------------|:--------------------------|
+| ZEC     | $790.7000    | +129.7% (EMA 200) | —                    |      47.9 |        10.8 |      52.6 | 93.6 (D:96.5) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0033      | -3.9% (EMA 50)    | —                    |      50.2 |        21.4 |      63.5 | 93.5 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9995      | -0.0% (EMA 50)    | —                    |      47.8 |        45.3 |      45.5 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
+| NEAR    | $2.1920      | -42.4% (EMA 200)  | —                    |      41.9 |         0   |      34.3 | 64.7 (D:71.9) | 🏷️ DESCONTO PROFUNDO      |
+| DOGE    | $0.0479      | -63.1% (EMA 200)  | —                    |      31.4 |         2.8 |      43.1 | 69.6 (D:77.7) | 🏷️ DESCONTO PROFUNDO      |
+| XRP     | $0.7848      | -42.2% (EMA 200)  | —                    |      31.6 |         4.6 |      43.6 | 78.8 (D:87.6) | 🏷️ DESCONTO PROFUNDO      |
+| BNB     | $462.2000    | -23.3% (EMA 200)  | —                    |      31.4 |         4.8 |      44.5 | 93.7 (D:96.8) | 🏷️ DESCONTO PROFUNDO      |
+| SOL     | $59.5200     | -47.0% (EMA 200)  | —                    |      33.5 |         5.2 |      44.3 | 83.2 (D:89.4) | 🏷️ DESCONTO PROFUNDO      |
+| BTC     | $48,770.3900 | -30.5% (EMA 200)  | —                    |      31   |         9.6 |      46.1 | 90.8 (D:94.7) | 🏷️ DESCONTO PROFUNDO      |
+| UNI     | $4.5410      | -32.8% (EMA 200)  | Oculta (Continuação) |      45   |        11.8 |      54.3 | 99.3 (D:97.0) | 🏷️ DESCONTO PROFUNDO      |
+| ETH     | $1,565.3800  | -38.5% (EMA 200)  | —                    |      35   |        15.4 |      50.8 | 93.9 (D:96.6) | 🏷️ DESCONTO PROFUNDO      |
+| ENA     | $0.1252      | -27.9% (EMA 50)   | —                    |      46.8 |        24.3 |      56.4 | 68.7 (D:75.5) | 🏷️ DESCONTO PROFUNDO      |
+| TAO     | $180.3000    | -24.6% (EMA 50)   | —                    |      42.6 |        26.6 |      57.8 | 91.6 (D:90.8) | 🏷️ DESCONTO PROFUNDO      |

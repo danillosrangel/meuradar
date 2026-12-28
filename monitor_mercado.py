@@ -15,7 +15,9 @@ from ta.volatility import BollingerBands
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
+BRAPI_TOKEN = os.environ.get("BRAPI_TOKEN", "").strip()
 LINK_PAINEL = "https://danillosrangel.github" + ".io/meuradar/"
+
 
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
@@ -358,13 +360,47 @@ def obter_dados_yf(ticker, periodo, intervalo):
         df.columns = df.columns.get_level_values(0)
     return df.dropna()
 
-def detectar_divergencia_alta(df, janela=35, ordem=2):
-    """
-    Detecta Divergência Clássica ou Oculta de Alta nos últimos 'janela' candles.
-    Compara os dois últimos fundos locais (pivots) de Preço (Close/Low) vs RSI Padrão.
-    """
-    if len(df) < janela + ordem * 2:
-        return None
+def obter_dados_b3(ticker_sa, range_brapi, intervalo):
+    ticker_limpo = ticker_sa.replace(".SA", "")
+
+    # 1. Tenta primeiro a API oficial da brapi.dev (dados da B3 com splits corrigidos)
+    if BRAPI_TOKEN:
+        try:
+            url = f"https://brapi.dev{ticker_limpo}"
+            params = {"range": range_brapi, "interval": intervalo, "token": BRAPI_TOKEN}
+            resp = requests.get(url, params=params, timeout=15).json()
+            resultados = resp.get("results", [])
+
+            if resultados and "historicalDataPrice" in resultados[0]:
+                hist = resultados[0]["historicalDataPrice"]
+                df = pd.DataFrame(hist)
+                if not df.empty and "close" in df.columns:
+                    df = df.rename(columns={
+                        "open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"
+                    })
+                    df["date"] = pd.to_datetime(df["date"], unit="s")
+                    df = df.set_index("date").sort_index()
+                    df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
+                    if len(df) >= 20:
+                        return df
+        except Exception as e:
+            print(f"Aviso brapi histórico ({ticker_limpo}): {e} -> usando fallback yfinance")
+
+    # 2. Plano B automático: Yahoo Finance com saneamento anti-split
+    periodo_yf = "2y" if range_brapi == "2y" else "max"
+    df = yf.download(ticker_sa, period=periodo_yf, interval=intervalo, progress=False, auto_adjust=True)
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    df = df.dropna()
+
+    if len(df) > 10:
+        retornos = df["Close"].pct_change()
+        quebras = retornos[(retornos < -0.65) | (retornos > 1.50)]
+        if not quebras.empty:
+            df = df[df.index >= quebras.index[-1]]
+
+    return df
+
 
     recorte = df.tail(janela).copy()
     precos = recorte["Close"].values
@@ -573,9 +609,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
-    for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
+        for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
         try:
-            df_dia = obter_dados_yf(ticker, periodo="2y", intervalo="1d")
+            df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
             if len(df_dia) < 60:
                 continue
 
@@ -583,7 +619,8 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             if vol_medio < vol_minimo:
                 continue
 
-            df_sem = obter_dados_yf(ticker, periodo="max", intervalo="1wk")
+            df_sem = obter_dados_b3(ticker, range_brapi="5y", intervalo="1wk")
+
             nome_limpo = ticker.replace(".SA", "")
             permitir_alerta = pregao_aberto and (str(df_dia.index[-1].date()) == hoje_str)
 

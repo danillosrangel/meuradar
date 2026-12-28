@@ -572,7 +572,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             print(f"Erro B3 {ticker}: {e}")
 
     return registros
-def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_resumo_domingo):
+def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
     colunas = ["Classe", "Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
 

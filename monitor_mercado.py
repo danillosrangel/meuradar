@@ -650,23 +650,22 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]
 
+    for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
+        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
+        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
- for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
-     blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
-     df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+        if chave_classe != "Dividendos":
+            df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+        if chave_classe not in ["Crescimento", "Dividendos"]:
+            df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
 
-     if chave_classe != "Dividendos":
-         df_classe = df_classe.drop(columns=["DY"], errors="ignore")
-     if chave_classe not in ["Crescimento", "Dividendos"]:
-         df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
+        if df_classe.empty:
+            blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
+        else:
+            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
 
-     if df_classe.empty:
-         blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
-     else:
-         blocos_md.append(df_classe.to_markdown(index=False) + "\n")
-
- with open("painel_mercado.md", "w", encoding="utf-8") as f:
-     f.write("\n".join(blocos_md))
+    with open("painel_mercado.md", "w", encoding="utf-8") as f:
+        f.write("\n".join(blocos_md))
 
     
         

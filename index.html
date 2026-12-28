@@ -54,18 +54,14 @@
     try {
       const { config, ativos } = await carregarDadosRadar();
       const macro = config.macro || {};
-      const rsiDesc = (config.geral && config.geral.rsi_desconto_profundo) || 35;
-
-      document.getElementById("macro-banner").innerHTML =
+            document.getElementById("macro-banner").innerHTML =
         `🧭 <strong>Termômetro Macro (${macro.cenario_juros || ''}):</strong> ${macro.foco_alocacao || ''}`;
 
-      document.getElementById("legenda-box").innerHTML = `
-        <div>💎 <strong>APORTE OURO (Divergência):</strong> Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal</div>
-        <div>🟢 <strong>APORTE FORTE (Desconto):</strong> StochRSI Semanal &lt;= 20 ou preço encostado na EMA 200 semanal (&lt;= +5%)</div>
-        <div>🏷️ <strong>DESCONTO PROFUNDO:</strong> Ativo excelente abaixo da EMA 200 semanal com exaustão de venda (RSI Semanal &lt;= ${rsiDesc} ou Banda Inferior de Bollinger) + estabilização no diário</div>
-        <div>🟡 <strong>ACUMULAÇÃO / DCA:</strong> Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente</div>
-        <div>🔴 <strong>AGUARDAR (Esticado):</strong> RSI Semanal &gt;= 70 e StochRSI Semanal &gt;= 80 — segurar aporte neste mês</div>
-      `;
+      const legendas = config.legendas_status || [];
+      document.getElementById("legenda-box").innerHTML = legendas
+        .map(item => `<div><strong>${item.selo}:</strong> ${item.descricao}</div>`)
+        .join("");
+
 
       document.getElementById("status-carregamento").innerText =
         `✅ Radar ativo (${ativos.length} ativos selecionados nos filtros).`;

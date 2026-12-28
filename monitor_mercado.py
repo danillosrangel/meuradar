@@ -364,7 +364,7 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     ticker_limpo = ticker_sa.replace(".SA", "")
 
     # 1. Tenta primeiro a API oficial da brapi.dev (dados da B3 com splits corrigidos)
-        if BRAPI_TOKEN:
+    if BRAPI_TOKEN:
         try:
             url = "https://" + "brapi.dev" + f"/api/quote/{ticker_limpo}"
             params = {"range": range_brapi, "interval": intervalo, "token": BRAPI_TOKEN}

@@ -318,7 +318,7 @@
       {
         chave: "Cripto",
         titulo: "🪙 Criptomoedas (Top Liquidez)",
-        filtro: `Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | ${descricaoTecnica(c.Cripto)}`,
+        filtro: `Top ${c.Cripto.top_n} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | StochRSI semanal <= ${config.geral.nivel_sobrevenda}.`,
         juros: dj.Cripto || "",
         imposto: "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
       }

@@ -99,7 +99,7 @@ CONFIG_PADRAO = {
             "rsi_min": 28.0,
         },
         "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.85, "rsi_min": 35.0},
-        "Cripto": {"top_n": 15, "fator_ema": 0.80, "rsi_min": 35.0},
+        "Cripto": {"top_n": 15},
     },
 }
 
@@ -665,15 +665,27 @@ def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_
 def avaliar_ativo_mtf(
     df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
 ):
+    if df_sem.empty or len(df_dia) < 2:
+        return None
+
     cfg_classe = CONFIG_CLASSES[info["classe"]]
+    eh_cripto = info["classe"] == "Cripto"
     nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
-    if val_ma_sem == 0.0:
+    tem_media_semanal = pd.notna(val_ma_sem) and val_ma_sem > 0.0
+    if not tem_media_semanal and not eh_cripto:
         return None
 
     df_sem = calcular_indicadores(df_sem)
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
     k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
     bb_low_sem = float(df_sem["bb_low"].iloc[-1])
+    preco = float(df_dia["Close"].iloc[-1])
+
+    if eh_cripto:
+        if pd.isna(k_sem) or k_sem > NIVEL_SOBREVENDA:
+            return None
+    elif preco < val_ma_sem * cfg_classe["fator_ema"] or rsi_sem < cfg_classe["rsi_min"]:
+        return None
 
     div_sem = detectar_divergencia_alta(df_sem)
 
@@ -683,14 +695,12 @@ def avaliar_ativo_mtf(
     rsi_dia = round(float(dia_atual["rsi_padrao"]), 1)
     k_atual, d_atual = float(dia_atual["stoch_k"]), float(dia_atual["stoch_d"])
     k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
-    preco = float(dia_atual["Close"])
     preco_fmt = info["fmt_preco"](preco)
-    dist_ma_sem = round(((preco - val_ma_sem) / val_ma_sem) * 100, 1)
-    if (
-        preco < val_ma_sem * cfg_classe["fator_ema"]
-        or rsi_sem < cfg_classe["rsi_min"]
-    ):
-        return None
+    dist_ma_sem = (
+        round(((preco - val_ma_sem) / val_ma_sem) * 100, 1)
+        if tem_media_semanal
+        else 0.0
+    )
 
     tocou_bb_low = preco <= bb_low_sem * 1.01
 
@@ -720,6 +730,12 @@ def avaliar_ativo_mtf(
             if info.get("dy", "—") != "—"
             else ""
         )
+        linha_ma_sem = (
+            f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% "
+            f"({info['fmt_preco'](val_ma_sem)})\n"
+            if tem_media_semanal
+            else "• Média semanal: histórico insuficiente\n"
+        )
         linhas_fundamentais = "".join(
             f"• *{rotulo}:* {info.get(chave, '—')}\n"
             for chave, rotulo in (
@@ -736,7 +752,7 @@ def avaliar_ativo_mtf(
             f"{linha_dy}{linhas_fundamentais}"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
             f"🏛️ *Longo Prazo (Semanal):*\n"
-            f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% ({info['fmt_preco'](val_ma_sem)})\n"
+            f"{linha_ma_sem}"
             f"{linha_div}"
             f"• *RSI Semanal:* {rsi_sem} | *StochRSI Semanal:* {k_sem}\n\n"
             f"🎯 *Timing (Diário):*\n"
@@ -754,7 +770,7 @@ def avaliar_ativo_mtf(
         "PL": info.get("pl", "—"),
         "PVP": info.get("pvp", "—"),
         "Vacancia": info.get("vacancia", "—"),
-        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}%",
+        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}%" if tem_media_semanal else "—",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
@@ -894,7 +910,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     return registros
 
 
-def descricao_filtro_tecnico(cfg_classe):
+def descricao_filtro_tecnico(cfg_classe, classe=None):
+    if classe == "Cripto":
+        return f"Técnico: StochRSI semanal <= {NIVEL_SOBREVENDA:g}."
     return (
         f"Técnico: preço >= {int(cfg_classe['fator_ema'] * 100)}% da média semanal "
         f"(EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= "
@@ -986,7 +1004,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         (
             f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
             "Cripto",
-            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | {descricao_filtro_tecnico(c_cp)}",
+            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | {descricao_filtro_tecnico(c_cp, 'Cripto')}",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Cripto']}",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.",
         ),

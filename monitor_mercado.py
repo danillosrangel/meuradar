@@ -71,8 +71,8 @@ CONFIG_PADRAO = {
             "roe_min": 12.0,
             "margem_min": 3.0,
             "pl_max": 25.0,
-            "fator_ema": 0.90,
-            "rsi_min": 42.0,
+            "fator_ema": 0.85,
+            "rsi_min": 35.0,
         },
         "Dividendos": {
             "top_n": 15,
@@ -83,8 +83,8 @@ CONFIG_PADRAO = {
             "div_pl_max": 3.5,
             "pl_max": 18.0,
             "pvp_max": 2.5,
-            "fator_ema": 0.85,
-            "rsi_min": 38.0,
+            "fator_ema": 0.80,
+            "rsi_min": 35.0,
         },
         "FII": {
             "top_n": 15,
@@ -94,11 +94,11 @@ CONFIG_PADRAO = {
             "pvp_min": 0.70,
             "pvp_max": 1.05,
             "vacancia_max": 12.0,
-            "fator_ema": 0.75,
-            "rsi_min": 30.0,
+            "fator_ema": 0.70,
+            "rsi_min": 28.0,
         },
-        "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
-        "Cripto": {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
+        "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.85, "rsi_min": 35.0},
+        "Cripto": {"top_n": 15, "fator_ema": 0.80, "rsi_min": 35.0},
     },
 }
 
@@ -309,14 +309,15 @@ def obter_universo_b3_dinamico():
                 fiis_adicionados += 1
             print(f"Fundamentus FIIs -> Aprovados: {fiis_adicionados}")
     except Exception as e:
-        print(f"Erro ao buscar FIIs no Fundamentus: {e}")
+        print(f"Erro ao buscar FIIs no Fundamentus (usando fallback Brapi): {e}")
 
-    # --- FILTRO ISOLADO 4: ETFs VIA BRAPI ---
+    # --- FILTRO ISOLADO 4: ETFs E FALLBACK DE FIIs VIA BRAPI ---
     cfg_etf = CONFIG_CLASSES["ETF"]
     try:
         url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
         resp_brapi = requests.get(url_brapi, timeout=20).json()
 
+        candidatos_fii = []
         candidatos_etf = []
 
         for item in resp_brapi.get("stocks", []):
@@ -327,13 +328,22 @@ def obter_universo_b3_dinamico():
             preco = item.get("close", 0) or 0
             vol_fin = vol * preco
 
-            if (
-                tipo == "fund"
-                and ticker not in acoes_conhecidas
-                and "FII" not in nome
-                and vol_fin >= cfg_etf["liq_min"]
-            ):
-                candidatos_etf.append((vol_fin, f"{ticker}.SA"))
+            if tipo == "fund" and ticker not in acoes_conhecidas:
+                if "FII" in nome:
+                    if vol_fin >= cfg_fii["liq_min"]:
+                        candidatos_fii.append((vol_fin, f"{ticker}.SA"))
+                elif vol_fin >= cfg_etf["liq_min"]:
+                    candidatos_etf.append((vol_fin, f"{ticker}.SA"))
+
+        if fiis_adicionados == 0:
+            candidatos_fii.sort(key=lambda x: x[0], reverse=True)
+            for _, ticker_sa in candidatos_fii[: cfg_fii["top_n"]]:
+                ativos_categorizados.append(
+                    (ticker_sa, "FII", cfg_fii["liq_min"], "—", "—")
+                )
+            print(
+                f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}"
+            )
 
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[: cfg_etf["top_n"]]:
@@ -910,7 +920,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | Liquidez >= R$ {c_fi['liq_min'] / 1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}, Vacância <= {c_fi['vacancia_max']:g}% | {descricao_filtro_tecnico(c_fi)}",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | Liquidez >= R$ {c_fi['liq_min'] / 1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}%, Vacância <= {c_fi['vacancia_max']:g}% | {descricao_filtro_tecnico(c_fi)} No fallback da brapi, quando nenhum FII passar no Fundamentus, aplica-se a liquidez mínima e os limites técnicos; DY, P/VP e vacância não são confirmados.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
         ),

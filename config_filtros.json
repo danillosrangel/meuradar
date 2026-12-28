@@ -54,8 +54,8 @@
       "roe_min": 12.0,
       "margem_min": 3.0,
       "pl_max": 25.0,
-      "fator_ema": 0.90,
-      "rsi_min": 42.0
+      "fator_ema": 0.85,
+      "rsi_min": 35.0
     },
     "Dividendos": {
       "top_n": 15,
@@ -66,8 +66,8 @@
       "div_pl_max": 3.5,
       "pl_max": 18.0,
       "pvp_max": 2.5,
-      "fator_ema": 0.85,
-      "rsi_min": 38.0
+      "fator_ema": 0.80,
+      "rsi_min": 35.0
     },
         "FII": {
       "top_n": 15,
@@ -77,19 +77,19 @@
       "pvp_min": 0.70,
       "pvp_max": 1.05,
       "vacancia_max": 12.0,
-      "fator_ema": 0.75,
-      "rsi_min": 30.0
+      "fator_ema": 0.70,
+      "rsi_min": 28.0
     },
     "ETF": {
       "top_n": 15,
       "liq_min": 2000000,
-      "fator_ema": 0.90,
-      "rsi_min": 40.0
+      "fator_ema": 0.85,
+      "rsi_min": 35.0
     },
     "Cripto": {
       "top_n": 15,
-      "fator_ema": 0.88,
-      "rsi_min": 40.0
+      "fator_ema": 0.80,
+      "rsi_min": 35.0
     }
   }
 }

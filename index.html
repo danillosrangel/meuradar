@@ -19,6 +19,12 @@
       border-radius: 10px 10px 0 0; padding: 16px;
     }
     .section-header h2 { font-size: 1.15rem; margin-bottom: 8px; }
+    .filter-highlight {
+      margin-top: 10px; padding: 12px 14px; border: 1px solid var(--border);
+      border-left: 4px solid var(--accent); border-radius: 6px;
+      background: #1c2432; color: var(--text); font-size: 0.9rem; line-height: 1.55;
+    }
+    .filter-highlight strong { display: block; margin-bottom: 4px; color: var(--accent); }
     .meta-line { font-size: 0.86rem; color: var(--muted); margin-top: 6px; line-height: 1.45; }
     .meta-line strong { color: var(--text); }
     .table-wrap {
@@ -258,7 +264,7 @@
       {
         chave: "FII",
         titulo: "🏢 Fundos Imobiliários (FIIs)",
-        filtro: `Top ${c.FII.top_n} FIIs por DY (desempate por liquidez) | Liq >= R$ ${c.FII.liq_min/1e6}M/dia, DY ${c.FII.dy_min}%–${c.FII.dy_max}%, P/VP ${c.FII.pvp_min}–${c.FII.pvp_max}, Vacância <= ${c.FII.vacancia_max}% | ${descricaoTecnica(c.FII)}`,
+        filtro: `Top ${c.FII.top_n} FIIs por DY (desempate por liquidez) | Liq >= R$ ${c.FII.liq_min/1e6}M/dia, DY ${c.FII.dy_min}%–${c.FII.dy_max}%, P/VP ${c.FII.pvp_min}–${c.FII.pvp_max}, Vacância <= ${c.FII.vacancia_max}% | ${descricaoTecnica(c.FII)} No fallback da brapi, quando nenhum FII passar no Fundamentus, aplica-se a liquidez mínima e os limites técnicos; DY, P/VP e vacância não são confirmados.`,
         juros: dj.FII || "",
         imposto: "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
       },
@@ -333,7 +339,7 @@
         <div class="section">
           <div class="section-header">
             <h2>${sec.titulo}</h2>
-            <div class="meta-line">🔍 <strong>Filtro Aplicado:</strong> ${sec.filtro}</div>
+            <div class="filter-highlight"><strong>🔎 Regras de filtro vigentes</strong><div>${sec.filtro}</div></div>
             <div class="meta-line">🧭 <strong>Comprar no ciclo de juros atual?</strong> ${sec.juros}</div>
             <div class="meta-line">🧾 <strong>Impostos (PF):</strong> ${sec.imposto}</div>
           </div>

@@ -26,6 +26,10 @@
     {
       "selo": "🔴 AGUARDAR (Esticado)",
       "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês."
+    },
+    {
+      "selo": "⚪ SEM SINAL TÉCNICO",
+      "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento."
     }
   ],
 
@@ -55,7 +59,16 @@
       "margem_min": 3.0,
       "pl_max": 25.0,
       "fator_ema": 0.85,
-      "rsi_min": 35.0
+      "rsi_min": 35.0,
+      "filtros_ativos": {
+        "liquidez": true,
+        "pl": true,
+        "crescimento_receita": true,
+        "roe": true,
+        "margem": true,
+        "ema": true,
+        "rsi_semanal": true
+      }
     },
     "Dividendos": {
       "top_n": 15,
@@ -67,9 +80,19 @@
       "pl_max": 18.0,
       "pvp_max": 2.5,
       "fator_ema": 0.80,
-      "rsi_min": 35.0
+      "rsi_min": 35.0,
+      "filtros_ativos": {
+        "liquidez": true,
+        "pl": true,
+        "pvp": true,
+        "dy": true,
+        "roe": true,
+        "divida_pl": true,
+        "ema": true,
+        "rsi_semanal": true
+      }
     },
-        "FII": {
+    "FII": {
       "top_n": 15,
       "liq_min": 1000000,
       "dy_min": 8.0,
@@ -78,17 +101,33 @@
       "pvp_max": 1.05,
       "vacancia_max": 12.0,
       "fator_ema": 0.70,
-      "rsi_min": 28.0
+      "rsi_min": 28.0,
+      "filtros_ativos": {
+        "liquidez": true,
+        "dy": true,
+        "pvp": true,
+        "vacancia": true,
+        "ema": true,
+        "rsi_semanal": true
+      }
     },
     "ETF": {
       "top_n": 15,
       "liq_min": 2000000,
       "fator_ema": 0.85,
-      "rsi_min": 35.0
+      "rsi_min": 35.0,
+      "filtros_ativos": {
+        "liquidez": true,
+        "ema": true,
+        "rsi_semanal": true
+      }
     },
     "Cripto": {
       "top_n": 15,
-      "stoch_semanal_max": 20.0
+      "stoch_semanal_max": 20.0,
+      "filtros_ativos": {
+        "stoch_semanal": true
+      }
     }
   }
 }

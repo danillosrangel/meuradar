@@ -51,6 +51,10 @@ CONFIG_PADRAO = {
             "selo": "🔴 AGUARDAR (Esticado)",
             "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.",
         },
+        {
+            "selo": "⚪ SEM SINAL TÉCNICO",
+            "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento.",
+        },
     ],
     "macro": {
         "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
@@ -74,6 +78,15 @@ CONFIG_PADRAO = {
             "pl_max": 25.0,
             "fator_ema": 0.85,
             "rsi_min": 35.0,
+            "filtros_ativos": {
+                "liquidez": True,
+                "pl": True,
+                "crescimento_receita": True,
+                "roe": True,
+                "margem": True,
+                "ema": True,
+                "rsi_semanal": True,
+            },
         },
         "Dividendos": {
             "top_n": 15,
@@ -86,6 +99,16 @@ CONFIG_PADRAO = {
             "pvp_max": 2.5,
             "fator_ema": 0.80,
             "rsi_min": 35.0,
+            "filtros_ativos": {
+                "liquidez": True,
+                "pl": True,
+                "pvp": True,
+                "dy": True,
+                "roe": True,
+                "divida_pl": True,
+                "ema": True,
+                "rsi_semanal": True,
+            },
         },
         "FII": {
             "top_n": 15,
@@ -97,9 +120,31 @@ CONFIG_PADRAO = {
             "vacancia_max": 12.0,
             "fator_ema": 0.70,
             "rsi_min": 28.0,
+            "filtros_ativos": {
+                "liquidez": True,
+                "dy": True,
+                "pvp": True,
+                "vacancia": True,
+                "ema": True,
+                "rsi_semanal": True,
+            },
         },
-        "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.85, "rsi_min": 35.0},
-        "Cripto": {"top_n": 15, "stoch_semanal_max": 20.0},
+        "ETF": {
+            "top_n": 15,
+            "liq_min": 2000000,
+            "fator_ema": 0.85,
+            "rsi_min": 35.0,
+            "filtros_ativos": {
+                "liquidez": True,
+                "ema": True,
+                "rsi_semanal": True,
+            },
+        },
+        "Cripto": {
+            "top_n": 15,
+            "stoch_semanal_max": 20.0,
+            "filtros_ativos": {"stoch_semanal": True},
+        },
     },
 }
 
@@ -107,10 +152,15 @@ BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
 ROTULOS_COLUNAS_PAINEL = {
     "Preco": "Preço",
+    "Liquidez": "Liquidez 20d",
     "DY": "Dividend Yield",
     "PL": "P/L",
     "PVP": "P/VP",
     "Vacancia": "Vacância",
+    "Cresc_Receita": "Cresc. Receita 5a",
+    "ROE": "ROE",
+    "Margem": "Margem Líquida",
+    "Div_PL": "Dívida/PL",
     "Dist_MA_Sem": "EMA 200 S",
     "RSI_Sem": "RSI S",
     "Stoch_Sem": "StochRSI S",
@@ -133,13 +183,14 @@ def carregar_config():
                     **CONFIG_PADRAO["alocacao_pilares"],
                     **dados.get("alocacao_pilares", {}),
                 }
-                classes = {
-                    k: {
-                        **CONFIG_PADRAO["classes"][k],
-                        **dados.get("classes", {}).get(k, {}),
+                classes = {}
+                for chave, padrao in CONFIG_PADRAO["classes"].items():
+                    classe_salva = dados.get("classes", {}).get(chave, {})
+                    classes[chave] = {**padrao, **classe_salva}
+                    classes[chave]["filtros_ativos"] = {
+                        **padrao.get("filtros_ativos", {}),
+                        **classe_salva.get("filtros_ativos", {}),
                     }
-                    for k in CONFIG_PADRAO["classes"]
-                }
                 return geral, legendas, macro, alocacao, classes
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
@@ -159,6 +210,25 @@ K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
 NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
 RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
+HASH_CONFIG_GERACAO = hashlib.sha256(
+    json.dumps(
+        {"geral": CFG_GERAL, "classes": CONFIG_CLASSES},
+        sort_keys=True,
+        ensure_ascii=False,
+    ).encode("utf-8")
+).hexdigest()
+
+
+def filtro_ativo(cfg_classe, indicador):
+    return cfg_classe.get("filtros_ativos", {}).get(indicador, True)
+
+
+def aplicar_filtros_indicadores(df, cfg_classe, regras):
+    mascara = pd.Series(True, index=df.index, dtype=bool)
+    for indicador, condicao in regras:
+        if filtro_ativo(cfg_classe, indicador):
+            mascara &= condicao
+    return df[mascara]
 
 
 def limpar_numero_br(serie):
@@ -198,7 +268,7 @@ def ler_tabela_fundamentus(url, headers):
 
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
-    ativos_categorizados = []  # ticker, classe, liquidez mínima, DY, P/L, P/VP, vacância
+    ativos_categorizados = []
     acoes_conhecidas = set()
 
     try:
@@ -219,16 +289,27 @@ def obter_universo_b3_dinamico():
 
         # --- FILTRO ISOLADO 1: AÇÕES PAGADORAS DE DIVIDENDOS (Com teto de P/L e P/VP) ---
         cfg_div = CONFIG_CLASSES["Dividendos"]
+        acoes_dividendos = aplicar_filtros_indicadores(
+            df_acoes,
+            cfg_div,
+            [
+                ("liquidez", df_acoes["Liq_num"] >= cfg_div["liq_min"]),
+                ("pl", df_acoes["PL_num"].between(0.1, cfg_div["pl_max"])),
+                ("pvp", df_acoes["PVP_num"].between(0.1, cfg_div["pvp_max"])),
+                (
+                    "dy",
+                    df_acoes["DY_num"].between(
+                        cfg_div["dy_min"], cfg_div["dy_max"]
+                    ),
+                ),
+                ("roe", df_acoes["ROE_num"] >= cfg_div["roe_min"]),
+                ("divida_pl", df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"]),
+            ],
+        )
         divs = (
-            df_acoes[
-                (df_acoes["Liq_num"] >= cfg_div["liq_min"])
-                & (df_acoes["PL_num"].between(0.1, cfg_div["pl_max"]))
-                & (df_acoes["PVP_num"].between(0.1, cfg_div["pvp_max"]))
-                & (df_acoes["DY_num"].between(cfg_div["dy_min"], cfg_div["dy_max"]))
-                & (df_acoes["ROE_num"] >= cfg_div["roe_min"])
-                & (df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"])
-            ]
-            .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
+            acoes_dividendos.sort_values(
+                by=["DY_num", "ROE_num"], ascending=[False, False]
+            )
             .drop_duplicates(subset=["Papel"])
             .head(cfg_div["top_n"])
         )
@@ -237,25 +318,38 @@ def obter_universo_b3_dinamico():
                 (
                     f"{row['Papel']}.SA",
                     "Dividendos",
-                    cfg_div["liq_min"],
+                    cfg_div["liq_min"] if filtro_ativo(cfg_div, "liquidez") else 0,
                     f"{row['DY_num']:.1f}%",
                     f"{row['PL_num']:.1f}",
                     f"{row['PVP_num']:.1f}",
                     "—",
+                    f"{row['Cresc_num']:.1f}%",
+                    f"{row['ROE_num']:.1f}%",
+                    f"{row['Margem_num']:.1f}%",
+                    f"{row['Div_PL_num']:.2f}",
                 )
             )
 
         # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO (Com teto de P/L) ---
         cfg_cresc = CONFIG_CLASSES["Crescimento"]
+        acoes_crescimento = aplicar_filtros_indicadores(
+            df_acoes,
+            cfg_cresc,
+            [
+                ("liquidez", df_acoes["Liq_num"] >= cfg_cresc["liq_min"]),
+                ("pl", df_acoes["PL_num"].between(0.1, cfg_cresc["pl_max"])),
+                (
+                    "crescimento_receita",
+                    df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"],
+                ),
+                ("roe", df_acoes["ROE_num"] >= cfg_cresc["roe_min"]),
+                ("margem", df_acoes["Margem_num"] >= cfg_cresc["margem_min"]),
+            ],
+        )
         cresc = (
-            df_acoes[
-                (df_acoes["Liq_num"] >= cfg_cresc["liq_min"])
-                & (df_acoes["PL_num"].between(0.1, cfg_cresc["pl_max"]))
-                & (df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"])
-                & (df_acoes["ROE_num"] >= cfg_cresc["roe_min"])
-                & (df_acoes["Margem_num"] >= cfg_cresc["margem_min"])
-            ]
-            .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
+            acoes_crescimento.sort_values(
+                by=["ROE_num", "Cresc_num"], ascending=[False, False]
+            )
             .drop_duplicates(subset=["Papel"])
             .head(cfg_cresc["top_n"])
         )
@@ -264,11 +358,17 @@ def obter_universo_b3_dinamico():
                 (
                     f"{row['Papel']}.SA",
                     "Crescimento",
-                    cfg_cresc["liq_min"],
+                    cfg_cresc["liq_min"]
+                    if filtro_ativo(cfg_cresc, "liquidez")
+                    else 0,
                     "—",
                     f"{row['PL_num']:.1f}",
                     f"{row['PVP_num']:.1f}",
                     "—",
+                    f"{row['Cresc_num']:.1f}%",
+                    f"{row['ROE_num']:.1f}%",
+                    f"{row['Margem_num']:.1f}%",
+                    f"{row['Div_PL_num']:.2f}",
                 )
             )
 
@@ -297,18 +397,30 @@ def obter_universo_b3_dinamico():
             df_fiis["PVP_num"] = limpar_numero_br(df_fiis[col_pvp_fii])
             df_fiis["Vac_num"] = limpar_numero_br(df_fiis[col_vac_fii])
 
-            fiis_ok = (
-                df_fiis[
-                    (df_fiis["Liq_num"] >= cfg_fii["liq_min"])
-                    & (df_fiis["DY_num"].between(cfg_fii["dy_min"], cfg_fii["dy_max"]))
-                    & (
+            fiis_filtrados = aplicar_filtros_indicadores(
+                df_fiis,
+                cfg_fii,
+                [
+                    ("liquidez", df_fiis["Liq_num"] >= cfg_fii["liq_min"]),
+                    (
+                        "dy",
+                        df_fiis["DY_num"].between(
+                            cfg_fii["dy_min"], cfg_fii["dy_max"]
+                        ),
+                    ),
+                    (
+                        "pvp",
                         df_fiis["PVP_num"].between(
                             cfg_fii["pvp_min"], cfg_fii["pvp_max"]
-                        )
-                    )
-                    & (df_fiis["Vac_num"] <= cfg_fii["vacancia_max"])
-                ]
-                .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
+                        ),
+                    ),
+                    ("vacancia", df_fiis["Vac_num"] <= cfg_fii["vacancia_max"]),
+                ],
+            )
+            fiis_ok = (
+                fiis_filtrados.sort_values(
+                    by=["DY_num", "Liq_num"], ascending=[False, False]
+                )
                 .drop_duplicates(subset=["Papel"])
                 .head(cfg_fii["top_n"])
             )
@@ -317,11 +429,17 @@ def obter_universo_b3_dinamico():
                     (
                         f"{row['Papel']}.SA",
                         "FII",
-                        cfg_fii["liq_min"],
+                        cfg_fii["liq_min"]
+                        if filtro_ativo(cfg_fii, "liquidez")
+                        else 0,
                         f"{row['DY_num']:.1f}%",
                         "—",
                         f"{row['PVP_num']:.2f}",
                         f"{row['Vac_num']:.1f}%",
+                        "—",
+                        "—",
+                        "—",
+                        "—",
                     )
                 )
                 fiis_adicionados += 1
@@ -348,16 +466,34 @@ def obter_universo_b3_dinamico():
 
             if tipo == "fund" and ticker not in acoes_conhecidas:
                 if "FII" in nome:
-                    if vol_fin >= cfg_fii["liq_min"]:
+                    if (
+                        not filtro_ativo(cfg_fii, "liquidez")
+                        or vol_fin >= cfg_fii["liq_min"]
+                    ):
                         candidatos_fii.append((vol_fin, f"{ticker}.SA"))
-                elif vol_fin >= cfg_etf["liq_min"]:
+                elif (
+                    not filtro_ativo(cfg_etf, "liquidez")
+                    or vol_fin >= cfg_etf["liq_min"]
+                ):
                     candidatos_etf.append((vol_fin, f"{ticker}.SA"))
 
         if fiis_adicionados == 0:
             candidatos_fii.sort(key=lambda x: x[0], reverse=True)
             for _, ticker_sa in candidatos_fii[: cfg_fii["top_n"]]:
                 ativos_categorizados.append(
-                    (ticker_sa, "FII", cfg_fii["liq_min"], "—", "—", "—", "—")
+                    (
+                        ticker_sa,
+                        "FII",
+                        cfg_fii["liq_min"] if filtro_ativo(cfg_fii, "liquidez") else 0,
+                        "—",
+                        "—",
+                        "—",
+                        "—",
+                        "—",
+                        "—",
+                        "—",
+                        "—",
+                    )
                 )
             print(
                 f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}"
@@ -366,7 +502,19 @@ def obter_universo_b3_dinamico():
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
         for _, ticker_sa in candidatos_etf[: cfg_etf["top_n"]]:
             ativos_categorizados.append(
-                (ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—", "—", "—")
+                (
+                    ticker_sa,
+                    "ETF",
+                    cfg_etf["liq_min"] if filtro_ativo(cfg_etf, "liquidez") else 0,
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                    "—",
+                )
             )
 
         print(f"Brapi -> ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
@@ -670,9 +818,10 @@ def avaliar_ativo_mtf(
 
     cfg_classe = CONFIG_CLASSES[info["classe"]]
     eh_cripto = info["classe"] == "Cripto"
+    usa_ema = not eh_cripto and filtro_ativo(cfg_classe, "ema")
     nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
     tem_media_semanal = pd.notna(val_ma_sem) and val_ma_sem > 0.0
-    if not tem_media_semanal and not eh_cripto:
+    if usa_ema and not tem_media_semanal:
         return None
 
     df_sem = calcular_indicadores(df_sem)
@@ -682,10 +831,15 @@ def avaliar_ativo_mtf(
     preco = float(df_dia["Close"].iloc[-1])
 
     if eh_cripto:
-        if pd.isna(k_sem) or k_sem > cfg_classe["stoch_semanal_max"]:
+        if filtro_ativo(cfg_classe, "stoch_semanal") and (
+            pd.isna(k_sem) or k_sem > cfg_classe["stoch_semanal_max"]
+        ):
             return None
-    elif preco < val_ma_sem * cfg_classe["fator_ema"] or rsi_sem < cfg_classe["rsi_min"]:
-        return None
+    else:
+        if usa_ema and preco < val_ma_sem * cfg_classe["fator_ema"]:
+            return None
+        if filtro_ativo(cfg_classe, "rsi_semanal") and rsi_sem < cfg_classe["rsi_min"]:
+            return None
 
     div_sem = detectar_divergencia_alta(df_sem)
 
@@ -711,11 +865,8 @@ def avaliar_ativo_mtf(
         rsi_sem, k_sem, k_dia_r, dist_ma_sem, div_sem, tocou_bb_low
     )
 
-    if eh_cripto and not status:
-        status = "🟢 APORTE FORTE (StochRSI semanal)"
-
     if not status:
-        return None
+        status = "⚪ SEM SINAL TÉCNICO"
 
     eh_oportunidade_top = status.startswith(
         ("💎 APORTE OURO", "🟢 APORTE FORTE", "🏷️ DESCONTO PROFUNDO")
@@ -773,6 +924,11 @@ def avaliar_ativo_mtf(
         "PL": info.get("pl", "—"),
         "PVP": info.get("pvp", "—"),
         "Vacancia": info.get("vacancia", "—"),
+        "Liquidez": info.get("liquidez", "—"),
+        "Cresc_Receita": info.get("cresc_receita", "—"),
+        "ROE": info.get("roe", "—"),
+        "Margem": info.get("margem", "—"),
+        "Div_PL": info.get("div_pl", "—"),
         "Dist_MA_Sem": f"{dist_ma_sem:+.1f}%" if tem_media_semanal else "—",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
@@ -837,6 +993,11 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 df_antigo = df_antigo.drop(columns=["Valuation"])
 
             colunas_necessarias = {
+                "Liquidez",
+                "Cresc_Receita",
+                "ROE",
+                "Margem",
+                "Div_PL",
                 "PL",
                 "PVP",
                 "Vacancia",
@@ -847,16 +1008,23 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "Stoch_Sem",
                 "RSI_Dia",
                 "Stoch_Dia",
+                "Hash_Config_Geracao",
             }
             if colunas_necessarias.issubset(df_antigo.columns):
                 df_b3 = df_antigo[
                     df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])
                 ]
-                if not df_b3.empty:
+                hash_config_valido = (
+                    "Hash_Config_Geracao" in df_antigo.columns
+                    and df_antigo["Hash_Config_Geracao"].eq(HASH_CONFIG_GERACAO).all()
+                )
+                if not df_b3.empty and hash_config_valido:
                     print("B3 fechada: reaproveitando dados da B3 do último pregão.")
-                    return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
-        except Exception:
-            pass
+                    df_cache = df_antigo.drop(columns=["Hash_Config_Geracao"])
+                    return df_cache[df_cache["Classe"] != "Cripto"].to_dict("records")
+                print("Cache da B3 ausente ou desatualizado; regenerando os ativos.")
+        except Exception as e:
+            print(f"Não foi possível reutilizar o cache da B3: {e}")
 
     print("Coletando e analisando Universo Dinâmico da B3...")
     registros = []
@@ -871,6 +1039,10 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         pl_str,
         pvp_str,
         vacancia_str,
+        cresc_receita_str,
+        roe_str,
+        margem_str,
+        div_pl_str,
     ) in lista_completa:
         try:
             df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
@@ -901,6 +1073,11 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "pl": pl_str,
                 "pvp": pvp_str,
                 "vacancia": vacancia_str,
+                "roe": roe_str,
+                "cresc_receita": cresc_receita_str,
+                "margem": margem_str,
+                "div_pl": div_pl_str,
+                "liquidez": f"R$ {vol_medio / 1_000_000:,.1f}M/dia",
             }
             item = avaliar_ativo_mtf(
                 df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta
@@ -915,12 +1092,68 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def descricao_filtro_tecnico(cfg_classe, classe=None):
     if classe == "Cripto":
-        return f"Técnico: StochRSI semanal <= {cfg_classe['stoch_semanal_max']:g}."
-    return (
-        f"Técnico: preço >= {int(cfg_classe['fator_ema'] * 100)}% da média semanal "
-        f"(EMA 200; EMA 50 se histórico insuficiente) e RSI semanal >= "
-        f"{cfg_classe['rsi_min']:g}."
-    )
+        if filtro_ativo(cfg_classe, "stoch_semanal"):
+            return (
+                "Técnico: StochRSI semanal <= "
+                f"{cfg_classe['stoch_semanal_max']:g}."
+            )
+        return "Técnico: nenhum indicador selecionado."
+
+    regras = []
+    if filtro_ativo(cfg_classe, "ema"):
+        regras.append(
+            f"preço >= {int(cfg_classe['fator_ema'] * 100)}% da média semanal "
+            "(EMA 200; EMA 50 se histórico insuficiente)"
+        )
+    if filtro_ativo(cfg_classe, "rsi_semanal"):
+        regras.append(f"RSI semanal >= {cfg_classe['rsi_min']:g}")
+    return f"Técnico: {' e '.join(regras)}." if regras else "Técnico: nenhum indicador selecionado."
+
+
+def descricao_filtros_fundamentais(classe, cfg_classe):
+    regras = []
+
+    if filtro_ativo(cfg_classe, "liquidez"):
+        regras.append(
+            f"Liquidez >= R$ {cfg_classe['liq_min'] / 1_000_000:g}M/dia"
+        )
+    if classe == "Crescimento":
+        if filtro_ativo(cfg_classe, "pl"):
+            regras.append(f"P/L entre 0.1 e {cfg_classe['pl_max']:g}")
+        if filtro_ativo(cfg_classe, "crescimento_receita"):
+            regras.append(
+                f"Cresc. Receita 5a >= {cfg_classe['cresc_min']:g}%"
+            )
+        if filtro_ativo(cfg_classe, "roe"):
+            regras.append(f"ROE >= {cfg_classe['roe_min']:g}%")
+        if filtro_ativo(cfg_classe, "margem"):
+            regras.append(f"Margem Líq. >= {cfg_classe['margem_min']:g}%")
+    elif classe == "Dividendos":
+        if filtro_ativo(cfg_classe, "pl"):
+            regras.append(f"P/L entre 0.1 e {cfg_classe['pl_max']:g}")
+        if filtro_ativo(cfg_classe, "pvp"):
+            regras.append(f"P/VP entre 0.1 e {cfg_classe['pvp_max']:g}")
+        if filtro_ativo(cfg_classe, "dy"):
+            regras.append(
+                f"DY {cfg_classe['dy_min']:g}%–{cfg_classe['dy_max']:g}%"
+            )
+        if filtro_ativo(cfg_classe, "roe"):
+            regras.append(f"ROE >= {cfg_classe['roe_min']:g}%")
+        if filtro_ativo(cfg_classe, "divida_pl"):
+            regras.append(f"Dív/PL <= {cfg_classe['div_pl_max']:g}")
+    elif classe == "FII":
+        if filtro_ativo(cfg_classe, "dy"):
+            regras.append(
+                f"DY {cfg_classe['dy_min']:g}%–{cfg_classe['dy_max']:g}%"
+            )
+        if filtro_ativo(cfg_classe, "pvp"):
+            regras.append(
+                f"P/VP {cfg_classe['pvp_min']:g}–{cfg_classe['pvp_max']:g}"
+            )
+        if filtro_ativo(cfg_classe, "vacancia"):
+            regras.append(f"Vacância <= {cfg_classe['vacancia_max']:g}%")
+
+    return ", ".join(regras) if regras else "Nenhum filtro fundamental selecionado"
 
 
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
@@ -928,10 +1161,15 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Classe",
         "Ativo",
         "Preco",
+        "Liquidez",
         "DY",
         "PL",
         "PVP",
         "Vacancia",
+        "Cresc_Receita",
+        "ROE",
+        "Margem",
+        "Div_PL",
         "Dist_MA_Sem",
         "RSI_Sem",
         "Stoch_Sem",
@@ -961,7 +1199,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         )
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
-    df_export.to_csv("painel_mercado.csv", index=False)
+    df_csv = df_export.copy()
+    df_csv["Hash_Config_Geracao"] = HASH_CONFIG_GERACAO
+    df_csv.to_csv("painel_mercado.csv", index=False)
 
     c_cr = CONFIG_CLASSES["Crescimento"]
     c_dv = CONFIG_CLASSES["Dividendos"]
@@ -979,28 +1219,28 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         (
             f"🚀 Ações de Crescimento (Pilar Ações — {p_acoes}%)",
             "Crescimento",
-            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE (desempate por crescimento da receita) | Liquidez >= R$ {c_cr['liq_min'] / 1_000_000:g}M/dia, P/L entre 0.1 e {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | {descricao_filtro_tecnico(c_cr)}",
+            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE (desempate por crescimento da receita) | {descricao_filtros_fundamentais('Crescimento', c_cr)} | {descricao_filtro_tecnico(c_cr)}",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Crescimento']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
             "Dividendos",
-            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY (desempate por ROE) | Liquidez >= R$ {c_dv['liq_min'] / 1_000_000:g}M/dia, P/L entre 0.1 e {c_dv['pl_max']:g}, P/VP entre 0.1 e {c_dv['pvp_max']:g}, DY {c_dv['dy_min']:g}%–{c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív/PL <= {c_dv['div_pl_max']:g} | {descricao_filtro_tecnico(c_dv)}",
+            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY (desempate por ROE) | {descricao_filtros_fundamentais('Dividendos', c_dv)} | {descricao_filtro_tecnico(c_dv)}",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | Liquidez >= R$ {c_fi['liq_min'] / 1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}%, Vacância <= {c_fi['vacancia_max']:g}% | {descricao_filtro_tecnico(c_fi)} No fallback da brapi, quando nenhum FII passar no Fundamentus, aplica-se a liquidez mínima e os limites técnicos; DY, P/VP e vacância não são confirmados.",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | {descricao_filtros_fundamentais('FII', c_fi)} | {descricao_filtro_tecnico(c_fi)} No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
         ),
         (
             f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
             "ETF",
-            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min'] / 1_000_000:g}M/dia | {descricao_filtro_tecnico(c_et)}",
+            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por volume | {descricao_filtros_fundamentais('ETF', c_et)} | {descricao_filtro_tecnico(c_et)}",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['ETF']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.",
         ),
@@ -1038,6 +1278,17 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             df_classe = df_classe.drop(columns=["PVP"], errors="ignore")
         if chave_classe != "FII":
             df_classe = df_classe.drop(columns=["Vacancia"], errors="ignore")
+        if chave_classe == "Dividendos":
+            df_classe = df_classe.drop(
+                columns=["Cresc_Receita", "Margem"], errors="ignore"
+            )
+        elif chave_classe not in ["Crescimento"]:
+            df_classe = df_classe.drop(
+                columns=["Cresc_Receita", "ROE", "Margem", "Div_PL"],
+                errors="ignore",
+            )
+        if chave_classe == "Cripto":
+            df_classe = df_classe.drop(columns=["Liquidez"], errors="ignore")
 
         df_classe = df_classe.rename(columns=ROTULOS_COLUNAS_PAINEL)
 

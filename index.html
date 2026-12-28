@@ -51,7 +51,23 @@
     .filter-settings-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
     .filter-settings-fields { display: grid; gap: 10px; }
     .filter-settings-field { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; }
+    .filter-settings-field-label { color: var(--muted); font-size: 0.72rem; }
     .filter-indicators { display: grid; gap: 0; margin-bottom: 14px; }
+    .filter-indicator-setting {
+      margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 7px; background: rgba(255,255,255,0.025);
+    }
+    .filter-indicator-fields {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 10px; margin: 6px 0 4px;
+    }
+    .ema-indicator-fields { align-items: end; }
+    .ema-remove-button { align-self: end; }
+    .ema-add-button { margin-bottom: 14px; }
+    .filter-settings-general { padding-top: 12px; border-top: 1px solid var(--border); }
+    .filter-settings-general-title {
+      display: block; margin-bottom: 8px; color: var(--muted); font-size: 0.82rem;
+    }
     .filter-indicators-header, .filter-indicator-row {
       display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px;
       gap: 6px; align-items: center;
@@ -61,14 +77,14 @@
       text-align: center;
     }
     .filter-indicators-header span:first-child { text-align: left; }
-    .filter-indicator-row { min-height: 30px; border-top: 1px solid var(--border); }
+    .filter-indicator-row { min-height: 30px; }
     .filter-indicator-name { min-width: 0; color: var(--text); font-size: 0.8rem; cursor: help; }
     .filter-indicator-option {
       display: flex; justify-content: center; align-items: center; cursor: pointer;
     }
     .filter-indicator-option input { width: auto; accent-color: var(--accent); }
     .filter-indicator-placeholder { display: block; }
-    .filter-settings-field input {
+    .filter-settings-field input, .filter-settings-field select {
       width: 100%; padding: 8px; border: 1px solid var(--border);
       border-radius: 5px; background: var(--bg); color: var(--text); font: inherit;
     }
@@ -119,6 +135,7 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Marque os indicadores que devem filtrar cada classe e escolha separadamente quais colunas exibir nas tabelas.
+      Use “Adicionar EMA” para configurar período, tempo gráfico e condição de comparação por classe.
       O limite Top N e a ordem de classificação de cada classe continuam sendo aplicados. A nova seleção de ativos e os alertas serão atualizados na próxima execução automática do monitor.
     </p>
     <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
@@ -139,9 +156,21 @@
   const CHAVE_PREFERENCIAS_TABELAS = "meuradar:filtros-painel:v1";
   const COLUNAS_NUMERICAS_TABELA = new Set([
     "Preco", "Liquidez", "DY", "PL", "PVP", "Vacancia", "Cresc_Receita",
-    "ROE", "Margem", "Div_PL", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem",
+    "ROE", "Margem", "Div_PL", "RSI_Sem", "Stoch_Sem",
     "RSI_Dia", "Stoch_Dia"
   ]);
+  const TEMPOS_GRAFICOS_EMA = {
+    "1d": { abreviatura: "D", rotulo: "diário" },
+    "1wk": { abreviatura: "S", rotulo: "semanal" },
+    "1mo": { abreviatura: "M", rotulo: "mensal" }
+  };
+  function obterMetadadosEma(config) {
+    return (config.indicadores || {}).EMA || {};
+  }
+  function obterTemposGraficosEma(config) {
+    const tempos = obterMetadadosEma(config).tempos_graficos;
+    return tempos && typeof tempos === "object" ? tempos : TEMPOS_GRAFICOS_EMA;
+  }
   const CAMPOS_POR_FILTRO = {
     liquidez: ["liq_min"],
     pl: ["pl_max"],
@@ -152,7 +181,6 @@
     dy: ["dy_min", "dy_max"],
     divida_pl: ["div_pl_max"],
     vacancia: ["vacancia_max"],
-    ema: ["fator_ema"],
     rsi_semanal: ["rsi_max"],
     stoch_semanal: ["stoch_semanal_max"]
   };
@@ -165,7 +193,6 @@
       { coluna: "ROE", filtro: "roe" },
       { coluna: "Margem", filtro: "margem" },
       { coluna: "Div_PL" },
-      { coluna: "Dist_MA_Sem", filtro: "ema" },
       { coluna: "RSI_Sem", filtro: "rsi_semanal" },
       { coluna: "Stoch_Sem" },
       { coluna: "RSI_Dia" },
@@ -178,7 +205,6 @@
       { coluna: "PVP", filtro: "pvp" },
       { coluna: "ROE", filtro: "roe" },
       { coluna: "Div_PL", filtro: "divida_pl" },
-      { coluna: "Dist_MA_Sem", filtro: "ema" },
       { coluna: "RSI_Sem", filtro: "rsi_semanal" },
       { coluna: "Stoch_Sem" },
       { coluna: "RSI_Dia" },
@@ -189,7 +215,6 @@
       { coluna: "DY", filtro: "dy" },
       { coluna: "PVP", filtro: "pvp" },
       { coluna: "Vacancia", filtro: "vacancia" },
-      { coluna: "Dist_MA_Sem", filtro: "ema" },
       { coluna: "RSI_Sem", filtro: "rsi_semanal" },
       { coluna: "Stoch_Sem" },
       { coluna: "RSI_Dia" },
@@ -197,25 +222,48 @@
     ],
     ETF: [
       { coluna: "Liquidez", filtro: "liquidez" },
-      { coluna: "Dist_MA_Sem", filtro: "ema" },
       { coluna: "RSI_Sem", filtro: "rsi_semanal" },
       { coluna: "Stoch_Sem" },
       { coluna: "RSI_Dia" },
       { coluna: "Stoch_Dia" }
     ],
     Cripto: [
-      { coluna: "Dist_MA_Sem" },
       { coluna: "RSI_Sem" },
       { coluna: "Stoch_Sem", filtro: "stoch_semanal" },
       { coluna: "RSI_Dia" },
       { coluna: "Stoch_Dia" }
     ]
   };
-  function obterColunasTabela(classe) {
+  function obterRotuloEma(ema, config) {
+    const metadados = obterMetadadosEma(config);
+    const timeframe = obterTemposGraficosEma(config)[ema.timeframe];
+    const rotulo = metadados.rotulo || "EMA";
+    return `${rotulo} ${ema.periodo} ${timeframe ? timeframe.abreviatura : ema.timeframe}`;
+  }
+  function obterDescricaoEma(ema, config) {
+    const metadados = obterMetadadosEma(config);
+    const timeframe = obterTemposGraficosEma(config)[ema.timeframe];
+    const rotuloTempo = timeframe ? timeframe.rotulo : ema.timeframe;
+    const descricao = metadados.descricao || "Média móvel exponencial.";
+    return `${descricao} Calculada com ${ema.periodo} períodos no gráfico ${rotuloTempo}. O filtro compara a cotação atual com essa média.`;
+  }
+  function obterMetadadosIndicador(config, classe, coluna) {
+    const ema = (config.classes[classe].emas || [])
+      .find(item => item.id === coluna);
+    if (ema) {
+      return {
+        rotulo: obterRotuloEma(ema, config),
+        descricao: obterDescricaoEma(ema, config)
+      };
+    }
+    return (config.indicadores || {})[coluna] || {};
+  }
+  function obterColunasTabela(classe, configClasse) {
     return [
       "Ativo",
       "Preco",
       ...INDICADORES_PAINEL_POR_CLASSE[classe].map(indicador => indicador.coluna),
+      ...(configClasse.emas || []).map(ema => ema.id),
       "Status"
     ];
   }
@@ -230,7 +278,6 @@
         { chave: "roe_min", rotulo: "ROE mínimo (%)", step: 0.1, min: 0 },
         { chave: "margem_min", rotulo: "Margem líquida mínima (%)", step: 0.1, min: 0 },
         { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
-        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
         { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
@@ -246,7 +293,6 @@
         { chave: "div_pl_max", rotulo: "Dívida/PL máximo", step: 0.1, min: 0 },
         { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
         { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.1, min: 0 },
-        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
         { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
@@ -261,7 +307,6 @@
         { chave: "pvp_min", rotulo: "P/VP mínimo", step: 0.01, min: 0 },
         { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.01, min: 0 },
         { chave: "vacancia_max", rotulo: "Vacância máxima (%)", step: 0.1, min: 0, max: 100 },
-        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
         { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
@@ -271,7 +316,6 @@
       campos: [
         { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
         { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
-        { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
         { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
@@ -340,7 +384,9 @@
   }
 
   function obterNumeroDaCelula(coluna, valor) {
-    if (!COLUNAS_NUMERICAS_TABELA.has(coluna)) return null;
+    if (!COLUNAS_NUMERICAS_TABELA.has(coluna) && !/^ema_[1-9]\d*$/.test(coluna)) {
+      return null;
+    }
     const correspondencia = String(valor || "").match(/[+-]?\d[\d,]*(?:\.\d+)?/);
     if (!correspondencia) return null;
     const numero = Number(correspondencia[0].replace(/,/g, ""));
@@ -375,11 +421,7 @@
   }
 
   function renderizarCelulaTabela(linha, coluna) {
-    let valor = linha[coluna] || "—";
-    if (coluna === "Dist_MA_Sem") {
-      const porcentagem = String(valor).match(/[+-]?\d+(?:[.,]\d+)?%/);
-      if (porcentagem) valor = porcentagem[0];
-    }
+    const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
 
@@ -411,17 +453,145 @@
     });
   }
 
+  function renderizarLinhaEma(ema, classe, colunasVisiveis, config) {
+    const id = escaparHtml(ema.id);
+    const rotulo = obterRotuloEma(ema, config);
+    const descricao = obterDescricaoEma(ema, config);
+    const opcoesTempo = Object.entries(obterTemposGraficosEma(config))
+      .map(([valor, tempo]) =>
+        `<option value="${valor}" ${ema.timeframe === valor ? "selected" : ""}>${escaparHtml(tempo.rotulo)}</option>`
+      )
+      .join("");
+    return `
+      <div class="filter-indicator-setting ema-indicator-setting" data-ema-config-id="${id}">
+        <div class="filter-indicator-row">
+          <span class="filter-indicator-name" title="${escaparHtml(descricao)}">${escaparHtml(rotulo)}</span>
+          <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+            <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
+              data-ema-filter ${ema.filtrar ? "checked" : ""}>
+          </label>
+          <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+            <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+              data-coluna-visibilidade-classe="${classe}"
+              data-coluna-visibilidade-chave="${id}"
+              ${colunasVisiveis[ema.id] !== false ? "checked" : ""}>
+          </label>
+        </div>
+        <div class="filter-indicator-fields ema-indicator-fields">
+          <label class="filter-settings-field">Período
+            <input type="number" min="1" max="1000" step="1" required value="${ema.periodo}"
+              aria-label="Período da ${escaparHtml(rotulo)}" data-ema-param="periodo">
+          </label>
+          <label class="filter-settings-field">Tempo gráfico
+            <select data-ema-param="timeframe" aria-label="Tempo gráfico da ${escaparHtml(rotulo)}">
+              ${opcoesTempo}
+            </select>
+          </label>
+          <label class="filter-settings-field">Condição
+            <select data-ema-param="condicao" aria-label="Condição de filtro da ${escaparHtml(rotulo)}">
+              <option value="acima" ${ema.condicao === "acima" ? "selected" : ""}>Cotação acima da EMA</option>
+              <option value="abaixo" ${ema.condicao === "abaixo" ? "selected" : ""}>Cotação abaixo da EMA</option>
+            </select>
+          </label>
+          <button class="secondary ema-remove-button" type="button" data-remover-ema
+            aria-label="Remover ${escaparHtml(rotulo)}">Remover</button>
+        </div>
+      </div>`;
+  }
+
+  function ordenarIndicadoresDaLista(lista) {
+    const linhas = Array.from(lista.children)
+      .filter(elemento => elemento.classList.contains("filter-indicator-setting"))
+      .sort((a, b) => {
+        const nomeA = a.querySelector(".filter-indicator-name").textContent.trim();
+        const nomeB = b.querySelector(".filter-indicator-name").textContent.trim();
+        return nomeA.localeCompare(nomeB, "pt-BR", { sensitivity: "base" });
+      });
+    linhas.forEach(linha => lista.appendChild(linha));
+  }
+
   function renderizarCamposConfigFiltros(config) {
     const container = document.getElementById("campos-config-filtros");
     const metadadosIndicadores = config.indicadores || {};
     container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
       const configClasse = config.classes[definicao.classe];
+      configClasse.emas = configClasse.emas || [];
       const filtrosAtivos = configClasse.filtros_ativos || {};
       const colunasVisiveis = config.painel && config.painel.colunas_visiveis
         ? config.painel.colunas_visiveis[definicao.classe] || {}
         : {};
-      const indicadores = INDICADORES_PAINEL_POR_CLASSE[definicao.classe]
-        .map(({ coluna, filtro }) => {
+      const camposPorIndicador = {};
+      const camposGerais = [];
+      for (const campo of definicao.campos) {
+        const indicadorDoCampo = INDICADORES_PAINEL_POR_CLASSE[definicao.classe]
+          .find(indicador =>
+            indicador.filtro &&
+            CAMPOS_POR_FILTRO[indicador.filtro].includes(campo.chave)
+          );
+        const escala = campo.escala || 1;
+        const valorSalvo = campo.chave === "rsi_max" &&
+          configClasse.rsi_max === undefined
+          ? configClasse.rsi_min
+          : configClasse[campo.chave];
+        const valor = Number(valorSalvo) * escala;
+        const maximo = campo.max === undefined ? "" : `max="${campo.max}"`;
+        const rotuloInput = campo.chave.endsWith("_min")
+          ? "Mín."
+          : campo.chave.endsWith("_max")
+            ? "Máx."
+            : campo.rotulo;
+        const descricaoCampo = indicadorDoCampo &&
+          metadadosIndicadores[indicadorDoCampo.coluna] &&
+          metadadosIndicadores[indicadorDoCampo.coluna].descricao
+          ? `title="${escaparHtml(metadadosIndicadores[indicadorDoCampo.coluna].descricao)}"`
+          : "";
+        const inputHtml = `
+            <input type="number" required step="${campo.step}" min="${campo.min}" ${maximo} ${descricaoCampo}
+              aria-label="${escaparHtml(campo.rotulo)}"
+              value="${escaparHtml(String(valor))}"
+              data-filtro-classe="${definicao.classe}"
+              data-filtro-chave="${campo.chave}"
+              data-filtro-escala="${escala}">`;
+        const campoHtml = indicadorDoCampo
+          ? `<div class="filter-settings-field" ${descricaoCampo}>
+              <span class="filter-settings-field-label">${escaparHtml(rotuloInput)}</span>
+              ${inputHtml}
+            </div>`
+          : `<label class="filter-settings-field">
+              ${escaparHtml(campo.rotulo)}
+              ${inputHtml}
+            </label>`;
+        if (indicadorDoCampo) {
+          camposPorIndicador[indicadorDoCampo.coluna] =
+            camposPorIndicador[indicadorDoCampo.coluna] || [];
+          camposPorIndicador[indicadorDoCampo.coluna].push(campoHtml);
+        } else {
+          camposGerais.push(campoHtml);
+        }
+      }
+      const indicadoresDaClasse = [
+        ...INDICADORES_PAINEL_POR_CLASSE[definicao.classe],
+        ...configClasse.emas.map(ema => ({ coluna: ema.id, ema }))
+      ];
+      const indicadores = indicadoresDaClasse
+        .sort((a, b) => {
+          const metadadosA = a.ema
+            ? { rotulo: obterRotuloEma(a.ema, config) }
+            : metadadosIndicadores[a.coluna] || {};
+          const metadadosB = b.ema
+            ? { rotulo: obterRotuloEma(b.ema, config) }
+            : metadadosIndicadores[b.coluna] || {};
+          const rotuloA = metadadosA.rotulo || a.coluna;
+          const rotuloB = metadadosB.rotulo || b.coluna;
+          return rotuloA.localeCompare(rotuloB, "pt-BR", { sensitivity: "base" });
+        })
+        .map(indicador => {
+          if (indicador.ema) {
+            return renderizarLinhaEma(
+              indicador.ema, definicao.classe, colunasVisiveis, config
+            );
+          }
+          const { coluna, filtro } = indicador;
           const metadados = metadadosIndicadores[coluna] || {};
           const rotulo = metadados.rotulo || coluna;
           const descricaoColuna = metadados.descricao || "";
@@ -436,63 +606,123 @@
                   ${filtrosAtivos[filtro] !== false ? "checked" : ""}>
               </label>`
             : '<span class="filter-indicator-placeholder" aria-hidden="true"></span>';
+          const campos = camposPorIndicador[coluna] || [];
           return `
-            <div class="filter-indicator-row">
-              <span class="filter-indicator-name" title="${escaparHtml(descricaoColuna)}">
-                ${escaparHtml(rotulo)}
-              </span>
-              ${controleFiltro}
-              <label class="filter-indicator-option" title="${escaparHtml(descricaoColuna)}">
-              <input type="checkbox"
-                aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
-                title="${escaparHtml(descricaoColuna)}"
-                data-coluna-visibilidade-classe="${definicao.classe}"
-                data-coluna-visibilidade-chave="${coluna}"
-                ${colunasVisiveis[coluna] !== false ? "checked" : ""}>
-              </label>
+            <div class="filter-indicator-setting">
+              <div class="filter-indicator-row">
+                <span class="filter-indicator-name" title="${escaparHtml(descricaoColuna)}">
+                  ${escaparHtml(rotulo)}
+                </span>
+                ${controleFiltro}
+                <label class="filter-indicator-option" title="${escaparHtml(descricaoColuna)}">
+                <input type="checkbox"
+                  aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+                  title="${escaparHtml(descricaoColuna)}"
+                  data-coluna-visibilidade-classe="${definicao.classe}"
+                  data-coluna-visibilidade-chave="${coluna}"
+                  ${colunasVisiveis[coluna] !== false ? "checked" : ""}>
+                </label>
+              </div>
+              ${campos.length ? `<div class="filter-indicator-fields">${campos.join("")}</div>` : ""}
             </div>`;
         })
         .join("");
-      const campos = definicao.campos.map(campo => {
-        const escala = campo.escala || 1;
-        const valorSalvo = campo.chave === "rsi_max" &&
-          config.classes[definicao.classe].rsi_max === undefined
-          ? config.classes[definicao.classe].rsi_min
-          : config.classes[definicao.classe][campo.chave];
-        const valor = Number(valorSalvo) * escala;
-        const maximo = campo.max === undefined ? "" : `max="${campo.max}"`;
-        const indicadorDoCampo = INDICADORES_PAINEL_POR_CLASSE[definicao.classe]
-          .find(indicador =>
-            indicador.filtro &&
-            CAMPOS_POR_FILTRO[indicador.filtro].includes(campo.chave)
-          );
-        const descricaoCampo = indicadorDoCampo &&
-          metadadosIndicadores[indicadorDoCampo.coluna] &&
-          metadadosIndicadores[indicadorDoCampo.coluna].descricao
-          ? `title="${escaparHtml(metadadosIndicadores[indicadorDoCampo.coluna].descricao)}"`
-          : "";
-        return `
-          <label class="filter-settings-field" ${descricaoCampo}>
-            ${escaparHtml(campo.rotulo)}
-            <input type="number" required step="${campo.step}" min="${campo.min}" ${maximo} ${descricaoCampo}
-              value="${escaparHtml(String(valor))}"
-              data-filtro-classe="${definicao.classe}"
-              data-filtro-chave="${campo.chave}"
-              data-filtro-escala="${escala}">
-          </label>`;
-      }).join("");
       return `
-        <section class="card filter-settings-card">
+        <section class="card filter-settings-card" data-filter-class="${definicao.classe}">
           <h3>${escaparHtml(definicao.titulo)}</h3>
-          <div class="filter-indicators">
+          <div class="filter-indicators" data-indicator-list="${definicao.classe}">
             <div class="filter-indicators-header">
               <span>Indicador</span><span>Filtrar</span><span>Exibir</span>
             </div>
             ${indicadores}
           </div>
-          <div class="filter-settings-fields">${campos}</div>
+            <button class="secondary ema-add-button" type="button"
+              data-adicionar-ema-classe="${definicao.classe}">+ Adicionar EMA</button>
+          ${camposGerais.length
+            ? `<div class="filter-settings-general">
+                <strong class="filter-settings-general-title">Parâmetros gerais</strong>
+                <div class="filter-settings-fields">${camposGerais.join("")}</div>
+              </div>`
+            : ""}
         </section>`;
     }).join("");
+    container.onclick = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+
+      const remover = alvo.closest("[data-remover-ema]");
+      if (remover) {
+        remover.closest("[data-ema-config-id]").remove();
+        return;
+      }
+
+      const adicionar = alvo.closest("[data-adicionar-ema-classe]");
+      if (!adicionar) return;
+
+      const classe = adicionar.dataset.adicionarEmaClasse;
+      const lista = container.querySelector(`[data-indicator-list="${classe}"]`);
+      const ids = Array.from(lista.querySelectorAll("[data-ema-config-id]"))
+        .map(linha => Number(linha.dataset.emaConfigId.replace("ema_", "")))
+        .filter(Number.isInteger);
+      const ema = {
+        id: `ema_${Math.max(0, ...ids) + 1}`,
+        periodo: 200,
+        timeframe: "1wk",
+        condicao: "acima",
+        filtrar: false
+      };
+      lista.insertAdjacentHTML(
+        "beforeend",
+        renderizarLinhaEma(
+          ema,
+          classe,
+          config.painel && config.painel.colunas_visiveis
+            ? config.painel.colunas_visiveis[classe] || {}
+            : {},
+          config
+        )
+      );
+      ordenarIndicadoresDaLista(lista);
+    };
+    const atualizarRotuloEma = evento => {
+      const alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo || !alvo.matches("[data-ema-param]")) return;
+      const linha = alvo.closest("[data-ema-config-id]");
+      if (!linha) return;
+      const periodo = Number(linha.querySelector('[data-ema-param="periodo"]').value);
+      const timeframe = linha.querySelector('[data-ema-param="timeframe"]').value;
+      if (!Number.isInteger(periodo) ||
+          !obterTemposGraficosEma(configAtualRadar)[timeframe]) return;
+      const ema = { periodo, timeframe };
+      const rotulo = obterRotuloEma(ema, configAtualRadar);
+      const descricao = obterDescricaoEma(ema, configAtualRadar);
+      const nome = linha.querySelector(".filter-indicator-name");
+      nome.textContent = rotulo;
+      nome.title = descricao;
+      linha.querySelectorAll(".filter-indicator-option").forEach(opcao => {
+        opcao.title = descricao;
+      });
+      linha.querySelector("[data-ema-filter]").setAttribute(
+        "aria-label", `Usar ${rotulo} como filtro`
+      );
+      linha.querySelector("[data-coluna-visibilidade-classe]").setAttribute(
+        "aria-label", `Exibir ${rotulo} na tabela`
+      );
+      linha.querySelector('[data-ema-param="periodo"]').setAttribute(
+        "aria-label", `Período da ${rotulo}`
+      );
+      linha.querySelector('[data-ema-param="timeframe"]').setAttribute(
+        "aria-label", `Tempo gráfico da ${rotulo}`
+      );
+      linha.querySelector('[data-ema-param="condicao"]').setAttribute(
+        "aria-label", `Condição de filtro da ${rotulo}`
+      );
+      const remover = linha.querySelector("[data-remover-ema]");
+      remover.setAttribute("aria-label", `Remover ${rotulo}`);
+      ordenarIndicadoresDaLista(linha.parentElement);
+    };
+    container.oninput = atualizarRotuloEma;
+    container.onchange = atualizarRotuloEma;
     document.querySelector('#form-config-filtros [type="submit"]').disabled = false;
     document.getElementById("status-config-filtros").textContent = "";
   }
@@ -507,6 +737,7 @@
     novaConfig.painel = novaConfig.painel || {};
     novaConfig.painel.colunas_visiveis =
       novaConfig.painel.colunas_visiveis || {};
+    novaConfig.indicadores = novaConfig.indicadores || {};
     for (const campo of formulario.querySelectorAll("[data-filtro-classe]")) {
       const valor = Number(campo.value);
       const escala = Number(campo.dataset.filtroEscala);
@@ -518,7 +749,46 @@
         valor / escala;
     }
     for (const definicao of DEFINICOES_FILTROS_PAINEL) {
-      delete novaConfig.classes[definicao.classe].rsi_min;
+      const configClasse = novaConfig.classes[definicao.classe];
+      delete configClasse.rsi_min;
+      delete configClasse.fator_ema;
+      configClasse.filtros_ativos = configClasse.filtros_ativos || {};
+      delete configClasse.filtros_ativos.ema;
+
+      const cartao = formulario.querySelector(
+        `[data-filter-class="${definicao.classe}"]`
+      );
+      const emas = Array.from(cartao.querySelectorAll("[data-ema-config-id]"))
+        .map(linha => {
+          const periodo = Number(linha.querySelector('[data-ema-param="periodo"]').value);
+          const timeframe = linha.querySelector('[data-ema-param="timeframe"]').value;
+          const condicao = linha.querySelector('[data-ema-param="condicao"]').value;
+          const id = linha.dataset.emaConfigId;
+          if (
+            !/^ema_[1-9]\d*$/.test(id) ||
+            !Number.isInteger(periodo) ||
+            periodo < 1 ||
+            periodo > 1000 ||
+            !obterTemposGraficosEma(novaConfig)[timeframe] ||
+            !["acima", "abaixo"].includes(condicao)
+          ) {
+            status.textContent = "Há uma configuração de EMA inválida; revise os campos.";
+            return null;
+          }
+          return {
+            id,
+            periodo,
+            timeframe,
+            condicao,
+            filtrar: linha.querySelector("[data-ema-filter]").checked
+          };
+        });
+      if (emas.some(ema => ema === null)) return;
+      if (new Set(emas.map(ema => ema.id)).size !== emas.length) {
+        status.textContent = "Há identificadores de EMA duplicados; revise as configurações.";
+        return;
+      }
+      configClasse.emas = emas;
     }
     for (const indicador of formulario.querySelectorAll("[data-filtro-indicador-classe]")) {
       const classe = indicador.dataset.filtroIndicadorClasse;
@@ -533,6 +803,19 @@
       novaConfig.painel.colunas_visiveis[classe] =
         novaConfig.painel.colunas_visiveis[classe] || {};
       novaConfig.painel.colunas_visiveis[classe][chave] = coluna.checked;
+    }
+    delete novaConfig.indicadores.Dist_MA_Sem;
+    for (const definicao of DEFINICOES_FILTROS_PAINEL) {
+      const visiveis = novaConfig.painel.colunas_visiveis[definicao.classe] || {};
+      delete visiveis.Dist_MA_Sem;
+      const idsEma = new Set(
+        novaConfig.classes[definicao.classe].emas.map(ema => ema.id)
+      );
+      for (const coluna of Object.keys(visiveis)) {
+        if (/^ema_[1-9]\d*$/.test(coluna) && !idsEma.has(coluna)) {
+          delete visiveis[coluna];
+        }
+      }
     }
 
     const faixas = [
@@ -612,7 +895,6 @@
 
   function renderizarTabelas(config, ativos) {
     const c = config.classes;
-    const metadadosIndicadores = config.indicadores || {};
     const dj = (config.macro && config.macro.decisao_juros) || {};
     const linhasPainel = normalizarLinhasPainel(ativos);
     const indicadorAtivo = (classe, indicador) =>
@@ -629,33 +911,39 @@
 
       if (classe === "Cripto") {
         adicionar("stoch_semanal", "Stoch_Sem", `≤ ${formatarNumero(cfg.stoch_semanal_max)}`);
-        return regras;
+      } else {
+        adicionar("liquidez", "Liquidez", `≥ R$ ${formatarNumero(cfg.liq_min / 1e6)}M/dia`);
+        if (classe === "Crescimento") {
+          adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
+          adicionar("crescimento_receita", "Cresc_Receita", `≥ ${formatarNumero(cfg.cresc_min)}%`);
+          adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
+          adicionar("margem", "Margem", `≥ ${formatarNumero(cfg.margem_min)}%`);
+        } else if (classe === "Dividendos") {
+          adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
+          adicionar("pvp", "PVP", `0,1–${formatarNumero(cfg.pvp_max)}`);
+          adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
+          adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
+          adicionar("divida_pl", "Div_PL", `≤ ${formatarNumero(cfg.div_pl_max)}`);
+        } else if (classe === "FII") {
+          adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
+          adicionar("pvp", "PVP", `${formatarNumero(cfg.pvp_min)}–${formatarNumero(cfg.pvp_max)}`);
+          adicionar("vacancia", "Vacancia", `≤ ${formatarNumero(cfg.vacancia_max)}%`);
+        }
+        adicionar("rsi_semanal", "RSI_Sem", `≤ ${formatarNumero(cfg.rsi_max === undefined ? cfg.rsi_min : cfg.rsi_max)}`);
       }
-
-      adicionar("liquidez", "Liquidez", `≥ R$ ${formatarNumero(cfg.liq_min / 1e6)}M/dia`);
-      if (classe === "Crescimento") {
-        adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
-        adicionar("crescimento_receita", "Cresc_Receita", `≥ ${formatarNumero(cfg.cresc_min)}%`);
-        adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
-        adicionar("margem", "Margem", `≥ ${formatarNumero(cfg.margem_min)}%`);
-      } else if (classe === "Dividendos") {
-        adicionar("pl", "PL", `0,1–${formatarNumero(cfg.pl_max)}`);
-        adicionar("pvp", "PVP", `0,1–${formatarNumero(cfg.pvp_max)}`);
-        adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
-        adicionar("roe", "ROE", `≥ ${formatarNumero(cfg.roe_min)}%`);
-        adicionar("divida_pl", "Div_PL", `≤ ${formatarNumero(cfg.div_pl_max)}`);
-      } else if (classe === "FII") {
-        adicionar("dy", "DY", `${formatarNumero(cfg.dy_min)}–${formatarNumero(cfg.dy_max)}%`);
-        adicionar("pvp", "PVP", `${formatarNumero(cfg.pvp_min)}–${formatarNumero(cfg.pvp_max)}`);
-        adicionar("vacancia", "Vacancia", `≤ ${formatarNumero(cfg.vacancia_max)}%`);
-      }
-      adicionar("ema", "Dist_MA_Sem", `preço ≥ ${formatarNumero(cfg.fator_ema * 100)}% da média semanal`);
-      adicionar("rsi_semanal", "RSI_Sem", `≤ ${formatarNumero(cfg.rsi_max === undefined ? cfg.rsi_min : cfg.rsi_max)}`);
+      (cfg.emas || []).forEach(ema => {
+        if (ema.filtrar) {
+          regras.push({
+            coluna: ema.id,
+            regra: `cotação ${ema.condicao === "acima" ? "acima" : "abaixo"}`
+          });
+        }
+      });
       return regras;
     };
-    const renderizarRegras = regras => regras.length
+    const renderizarRegras = (classe, regras) => regras.length
       ? regras.map(({ coluna, regra }) => {
-        const metadados = metadadosIndicadores[coluna] || {};
+        const metadados = obterMetadadosIndicador(config, classe, coluna);
         const rotulo = metadados.rotulo || coluna;
         const explicacao = metadados.descricao || "";
         return `<span class="filter-rule" title="${escaparHtml(explicacao)}"><strong>${escaparHtml(rotulo)}:</strong> ${escaparHtml(regra)}</span>`;
@@ -718,7 +1006,7 @@
     secoes.forEach(sec => {
       const linhas = linhasPainel.filter(r => r.Classe === sec.chave);
       const colunasDaClasse = colunasSalvas[sec.chave] || {};
-      const colunas = obterColunasTabela(sec.chave).filter(coluna =>
+      const colunas = obterColunasTabela(sec.chave, c[sec.chave]).filter(coluna =>
         ["Ativo", "Preco", "Status"].includes(coluna) ||
         colunasDaClasse[coluna] !== false
       );
@@ -728,9 +1016,8 @@
         const preferencias = obterPreferenciasTabela(sec.chave);
         const linhasOrdenadas = ordenarLinhas(linhas, sec.chave, colunas);
         const cabecalho = colunas.map(coluna => {
-          const rotulo = metadadosIndicadores[coluna]
-            ? metadadosIndicadores[coluna].rotulo || coluna
-            : coluna;
+          const metadados = obterMetadadosIndicador(config, sec.chave, coluna);
+          const rotulo = metadados.rotulo || coluna;
           const ordenacaoAtiva = preferencias.ordenacao &&
             preferencias.ordenacao.coluna === coluna &&
             ["asc", "desc"].includes(preferencias.ordenacao.direcao);
@@ -765,7 +1052,7 @@
             <div class="filter-highlight">
               <strong>🔎 Regras vigentes</strong>
               <div class="filter-rank">${escaparHtml(resumoRanking(sec.chave))}</div>
-              <div class="filter-rule-list">${renderizarRegras(obterRegrasIndicadores(sec.chave))}</div>
+              <div class="filter-rule-list">${renderizarRegras(sec.chave, obterRegrasIndicadores(sec.chave))}</div>
               ${sec.observacao ? `<div class="filter-note">${escaparHtml(sec.observacao)}</div>` : ""}
             </div>
             <div class="meta-line">🧭 <strong>Comprar no ciclo de juros atual?</strong> ${sec.juros}</div>

@@ -13,11 +13,11 @@
     },
     {
       "selo": "🟢 APORTE FORTE (Desconto)",
-      "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto) ou preço encostado na EMA 200 semanal (<= +5%)."
+      "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto)."
     },
     {
       "selo": "🏷️ DESCONTO PROFUNDO",
-      "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora)."
+      "descricao": "RSI Semanal <= 35 ou toque na Banda Inferior de Bollinger. Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora)."
     },
     {
       "selo": "🟡 ACUMULAÇÃO / DCA",
@@ -77,10 +77,6 @@
       "rotulo": "Dívida/PL",
       "descricao": "Relação entre a dívida da empresa e seu patrimônio líquido."
     },
-    "Dist_MA_Sem": {
-      "rotulo": "EMA 200 S",
-      "descricao": "Distância percentual entre a cotação e a média móvel semanal de longo prazo (EMA 200; EMA 50 quando o histórico é insuficiente)."
-    },
     "RSI_Sem": {
       "rotulo": "RSI S",
       "descricao": "Oscilador de 0 a 100 calculado com dados semanais. O filtro usa o limite máximo configurado."
@@ -96,6 +92,24 @@
     "Stoch_Dia": {
       "rotulo": "StochRSI D",
       "descricao": "StochRSI calculado com dados diários, em uma escala de 0 a 100."
+    },
+    "EMA": {
+      "rotulo": "EMA",
+      "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
+      "tempos_graficos": {
+        "1d": {
+          "abreviatura": "D",
+          "rotulo": "diário"
+        },
+        "1wk": {
+          "abreviatura": "S",
+          "rotulo": "semanal"
+        },
+        "1mo": {
+          "abreviatura": "M",
+          "rotulo": "mensal"
+        }
+      }
     },
     "Status": {
       "rotulo": "Status",
@@ -127,15 +141,14 @@
       "roe_min": 12,
       "margem_min": 3,
       "pl_max": 25,
-      "fator_ema": 0.85,
       "rsi_max": 20,
+      "emas": [],
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
         "crescimento_receita": false,
         "roe": false,
         "margem": false,
-        "ema": false,
         "rsi_semanal": true
       }
     },
@@ -148,8 +161,8 @@
       "div_pl_max": 3.5,
       "pl_max": 18,
       "pvp_max": 2.5,
-      "fator_ema": 0.8,
       "rsi_max": 20,
+      "emas": [],
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
@@ -157,7 +170,6 @@
         "dy": false,
         "roe": false,
         "divida_pl": false,
-        "ema": false,
         "rsi_semanal": true
       }
     },
@@ -169,31 +181,30 @@
       "pvp_min": 0.7,
       "pvp_max": 1.05,
       "vacancia_max": 12,
-      "fator_ema": 0.7,
       "rsi_max": 20,
+      "emas": [],
       "filtros_ativos": {
         "liquidez": false,
         "dy": false,
         "pvp": false,
         "vacancia": false,
-        "ema": false,
         "rsi_semanal": true
       }
     },
     "ETF": {
       "top_n": 15,
       "liq_min": 2000000,
-      "fator_ema": 0.85,
       "rsi_max": 20,
+      "emas": [],
       "filtros_ativos": {
         "liquidez": false,
-        "ema": false,
         "rsi_semanal": true
       }
     },
     "Cripto": {
       "top_n": 15,
       "stoch_semanal_max": 20,
+      "emas": [],
       "filtros_ativos": {
         "stoch_semanal": true
       }
@@ -209,7 +220,6 @@
         "ROE": true,
         "Margem": true,
         "Div_PL": true,
-        "Dist_MA_Sem": true,
         "RSI_Sem": true,
         "Stoch_Sem": true,
         "RSI_Dia": true,
@@ -222,7 +232,6 @@
         "PVP": true,
         "ROE": true,
         "Div_PL": true,
-        "Dist_MA_Sem": true,
         "RSI_Sem": true,
         "Stoch_Sem": true,
         "RSI_Dia": true,
@@ -233,7 +242,6 @@
         "DY": true,
         "PVP": true,
         "Vacancia": true,
-        "Dist_MA_Sem": true,
         "RSI_Sem": true,
         "Stoch_Sem": true,
         "RSI_Dia": true,
@@ -241,14 +249,12 @@
       },
       "ETF": {
         "Liquidez": true,
-        "Dist_MA_Sem": true,
         "RSI_Sem": true,
         "Stoch_Sem": true,
         "RSI_Dia": true,
         "Stoch_Dia": true
       },
       "Cripto": {
-        "Dist_MA_Sem": true,
         "RSI_Sem": true,
         "Stoch_Sem": true,
         "RSI_Dia": true,

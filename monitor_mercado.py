@@ -37,11 +37,11 @@ CONFIG_PADRAO = {
         },
         {
             "selo": "🟢 APORTE FORTE (Desconto)",
-            "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto) ou preço encostado na EMA 200 semanal (<= +5%).",
+            "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto).",
         },
         {
             "selo": "🏷️ DESCONTO PROFUNDO",
-            "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D).",
+            "descricao": "RSI Semanal <= 35 ou toque na Banda Inferior de Bollinger. Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D).",
         },
         {
             "selo": "🟡 ACUMULAÇÃO / DCA",
@@ -56,6 +56,17 @@ CONFIG_PADRAO = {
             "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento.",
         },
     ],
+    "indicadores": {
+        "EMA": {
+            "rotulo": "EMA",
+            "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
+            "tempos_graficos": {
+                "1d": {"abreviatura": "D", "rotulo": "diário"},
+                "1wk": {"abreviatura": "S", "rotulo": "semanal"},
+                "1mo": {"abreviatura": "M", "rotulo": "mensal"},
+            },
+        }
+    },
     "macro": {
         "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
         "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
@@ -76,15 +87,14 @@ CONFIG_PADRAO = {
             "roe_min": 12.0,
             "margem_min": 3.0,
             "pl_max": 25.0,
-            "fator_ema": 0.85,
             "rsi_max": 35.0,
+            "emas": [],
             "filtros_ativos": {
                 "liquidez": True,
                 "pl": True,
                 "crescimento_receita": True,
                 "roe": True,
                 "margem": True,
-                "ema": True,
                 "rsi_semanal": True,
             },
         },
@@ -97,8 +107,8 @@ CONFIG_PADRAO = {
             "div_pl_max": 3.5,
             "pl_max": 18.0,
             "pvp_max": 2.5,
-            "fator_ema": 0.80,
             "rsi_max": 35.0,
+            "emas": [],
             "filtros_ativos": {
                 "liquidez": True,
                 "pl": True,
@@ -106,7 +116,6 @@ CONFIG_PADRAO = {
                 "dy": True,
                 "roe": True,
                 "divida_pl": True,
-                "ema": True,
                 "rsi_semanal": True,
             },
         },
@@ -118,35 +127,91 @@ CONFIG_PADRAO = {
             "pvp_min": 0.70,
             "pvp_max": 1.05,
             "vacancia_max": 12.0,
-            "fator_ema": 0.70,
             "rsi_max": 28.0,
+            "emas": [],
             "filtros_ativos": {
                 "liquidez": True,
                 "dy": True,
                 "pvp": True,
                 "vacancia": True,
-                "ema": True,
                 "rsi_semanal": True,
             },
         },
         "ETF": {
             "top_n": 15,
             "liq_min": 2000000,
-            "fator_ema": 0.85,
             "rsi_max": 35.0,
+            "emas": [],
             "filtros_ativos": {
                 "liquidez": True,
-                "ema": True,
                 "rsi_semanal": True,
             },
         },
         "Cripto": {
             "top_n": 15,
             "stoch_semanal_max": 20.0,
+            "emas": [],
             "filtros_ativos": {"stoch_semanal": True},
         },
     },
 }
+
+
+TEMPOS_GRAFICOS_EMA = {
+    "1d": {"abreviatura": "D", "rotulo": "diário"},
+    "1wk": {"abreviatura": "S", "rotulo": "semanal"},
+    "1mo": {"abreviatura": "M", "rotulo": "mensal"},
+}
+
+
+def normalizar_emas_configuradas(emas):
+    if not isinstance(emas, list):
+        raise ValueError("A configuração de EMAs deve ser uma lista.")
+
+    normalizadas = []
+    ids = set()
+    for ema in emas:
+        if not isinstance(ema, dict):
+            raise ValueError("Cada configuração de EMA deve ser um objeto.")
+
+        identificador = ema.get("id")
+        periodo = ema.get("periodo")
+        timeframe = ema.get("timeframe")
+        condicao = ema.get("condicao")
+        filtrar = ema.get("filtrar", False)
+
+        if not isinstance(identificador, str) or not re.fullmatch(
+            r"ema_[1-9]\d*", identificador
+        ):
+            raise ValueError("A configuração de EMA contém um identificador inválido.")
+        if identificador in ids:
+            raise ValueError(f"Identificador de EMA duplicado: {identificador}.")
+        if (
+            isinstance(periodo, bool)
+            or not isinstance(periodo, (int, float))
+            or not float(periodo).is_integer()
+            or not 1 <= periodo <= 1000
+        ):
+            raise ValueError(f"Período inválido para a EMA {identificador}.")
+        if timeframe not in TEMPOS_GRAFICOS_EMA:
+            raise ValueError(f"Tempo gráfico inválido para a EMA {identificador}.")
+        if condicao not in ("acima", "abaixo"):
+            raise ValueError(f"Condição inválida para a EMA {identificador}.")
+        if not isinstance(filtrar, bool):
+            raise ValueError(f"Opção de filtro inválida para a EMA {identificador}.")
+
+        ids.add(identificador)
+        normalizadas.append(
+            {
+                "id": identificador,
+                "periodo": int(periodo),
+                "timeframe": timeframe,
+                "condicao": condicao,
+                "filtrar": filtrar,
+            }
+        )
+    return normalizadas
+
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
@@ -165,11 +230,22 @@ def carregar_config():
                     **CONFIG_PADRAO["alocacao_pilares"],
                     **dados.get("alocacao_pilares", {}),
                 }
-                indicadores = dados.get("indicadores", {})
+                indicadores = {
+                    **CONFIG_PADRAO["indicadores"],
+                    **dados.get("indicadores", {}),
+                }
+                indicadores["EMA"] = {
+                    **CONFIG_PADRAO["indicadores"]["EMA"],
+                    **dados.get("indicadores", {}).get("EMA", {}),
+                }
                 classes = {}
                 for chave, padrao in CONFIG_PADRAO["classes"].items():
                     classe_salva = dados.get("classes", {}).get(chave, {})
                     classes[chave] = {**padrao, **classe_salva}
+                    classes[chave].pop("fator_ema", None)
+                    classes[chave]["emas"] = normalizar_emas_configuradas(
+                        classe_salva.get("emas", padrao["emas"])
+                    )
                     if "rsi_max" not in classe_salva and "rsi_min" in classe_salva:
                         classes[chave]["rsi_max"] = classe_salva["rsi_min"]
                     classes[chave].pop("rsi_min", None)
@@ -177,6 +253,7 @@ def carregar_config():
                         **padrao.get("filtros_ativos", {}),
                         **classe_salva.get("filtros_ativos", {}),
                     }
+                    classes[chave]["filtros_ativos"].pop("ema", None)
                 return geral, legendas, macro, alocacao, classes, indicadores
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
@@ -186,7 +263,7 @@ def carregar_config():
         CONFIG_PADRAO["macro"],
         CONFIG_PADRAO["alocacao_pilares"],
         CONFIG_PADRAO["classes"],
-        {},
+        CONFIG_PADRAO["indicadores"],
     )
 
 
@@ -752,18 +829,61 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
     return None
 
 
-def obter_media_referencia(df):
-    qtd = len(df)
-    if qtd >= 205:
-        periodo = 200
-    elif qtd >= 55:
-        periodo = 50
-    else:
-        return "Histórico Insuficiente", 0.0
+def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
+    if timeframe == "1d":
+        return df_dia["Close"]
+    if timeframe == "1wk":
+        return df_sem["Close"]
+    if timeframe == "1mo":
+        return df_sem["Close"].resample("M").last().dropna()
+    raise ValueError(f"Tempo gráfico não suportado para EMA: {timeframe}.")
 
-    ema = EMAIndicator(close=df["Close"], window=periodo).ema_indicator()
-    valor_ma = float(ema.iloc[-1])
-    return f"EMA {periodo}", valor_ma
+
+def avaliar_emas_configuradas(df_sem, df_dia, cfg_classe, preco):
+    valores = {}
+    for ema in cfg_classe["emas"]:
+        fechamentos = obter_fechamentos_tempo_grafico(
+            df_sem, df_dia, ema["timeframe"]
+        )
+        valor_ema = None
+        if len(fechamentos) >= ema["periodo"]:
+            serie_ema = EMAIndicator(
+                close=fechamentos, window=ema["periodo"]
+            ).ema_indicator()
+            valor_calculado = serie_ema.iloc[-1]
+            if pd.notna(valor_calculado):
+                valor_ema = float(valor_calculado)
+        valores[ema["id"]] = valor_ema
+
+        if not ema["filtrar"]:
+            continue
+        if valor_ema is None:
+            return valores, False
+        if ema["condicao"] == "acima" and preco <= valor_ema:
+            return valores, False
+        if ema["condicao"] == "abaixo" and preco >= valor_ema:
+            return valores, False
+
+    return valores, True
+
+
+def rotulo_ema(ema):
+    metadados = CFG_INDICADORES.get("EMA", CONFIG_PADRAO["indicadores"]["EMA"])
+    tempos = metadados.get("tempos_graficos", TEMPOS_GRAFICOS_EMA)
+    timeframe = tempos.get(ema["timeframe"], TEMPOS_GRAFICOS_EMA[ema["timeframe"]])
+    rotulo = metadados.get("rotulo", "EMA")
+    return f"{rotulo} {ema['periodo']} {timeframe['abreviatura']}"
+
+
+def descricao_ema(ema):
+    metadados = CFG_INDICADORES.get("EMA", CONFIG_PADRAO["indicadores"]["EMA"])
+    tempos = metadados.get("tempos_graficos", TEMPOS_GRAFICOS_EMA)
+    timeframe = tempos.get(ema["timeframe"], TEMPOS_GRAFICOS_EMA[ema["timeframe"]])
+    descricao = metadados.get("descricao", "Média móvel exponencial.")
+    return (
+        f"{descricao} Calculada com {ema['periodo']} períodos no gráfico "
+        f"{timeframe['rotulo']}. O filtro compara a cotação atual com essa média."
+    )
 
 
 def calcular_indicadores(df):
@@ -787,16 +907,16 @@ def calcular_indicadores(df):
     return df
 
 
-def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
+def classificar_oportunidade(rsi_sem, k_sem, k_dia, div_sem, tocou_bb_low):
     extra_div = f" + Div. {div_sem}" if div_sem else ""
 
     if rsi_sem >= 70.0 and k_sem >= 80.0:
         return "🔴 AGUARDAR (Esticado)"
     if div_sem and rsi_sem <= 62.0:
         return f"💎 APORTE OURO (Div. {div_sem})"
-    if dist_ma_sem <= -10.0 or rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
+    if rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
         return f"🏷️ DESCONTO PROFUNDO{extra_div}"
-    if dist_ma_sem <= 5.0 or k_sem <= NIVEL_SOBREVENDA:
+    if k_sem <= NIVEL_SOBREVENDA:
         return "🟢 APORTE FORTE (Desconto)"
     if rsi_sem <= 62.0 or k_dia <= NIVEL_SOBREVENDA:
         return "🟡 ACUMULAÇÃO / DCA"
@@ -812,11 +932,6 @@ def avaliar_ativo_mtf(
 
     cfg_classe = CONFIG_CLASSES[info["classe"]]
     eh_cripto = info["classe"] == "Cripto"
-    usa_ema = not eh_cripto and filtro_ativo(cfg_classe, "ema")
-    nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
-    tem_media_semanal = pd.notna(val_ma_sem) and val_ma_sem > 0.0
-    if usa_ema and not tem_media_semanal:
-        return None
 
     df_sem = calcular_indicadores(df_sem)
     rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
@@ -830,8 +945,6 @@ def avaliar_ativo_mtf(
         ):
             return None
     else:
-        if usa_ema and preco < val_ma_sem * cfg_classe["fator_ema"]:
-            return None
         if filtro_ativo(cfg_classe, "rsi_semanal") and (
             pd.isna(rsi_sem) or rsi_sem > cfg_classe["rsi_max"]
         ):
@@ -846,11 +959,11 @@ def avaliar_ativo_mtf(
     k_atual, d_atual = float(dia_atual["stoch_k"]), float(dia_atual["stoch_d"])
     k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
     preco_fmt = info["fmt_preco"](preco)
-    dist_ma_sem = (
-        round(((preco - val_ma_sem) / val_ma_sem) * 100, 1)
-        if tem_media_semanal
-        else 0.0
+    valores_ema, emas_aprovadas = avaliar_emas_configuradas(
+        df_sem, df_dia, cfg_classe, preco
     )
+    if not emas_aprovadas:
+        return None
 
     tocou_bb_low = preco <= bb_low_sem * 1.01
 
@@ -858,7 +971,7 @@ def avaliar_ativo_mtf(
     k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
 
     status = classificar_oportunidade(
-        rsi_sem, k_sem, k_dia_r, dist_ma_sem, div_sem, tocou_bb_low
+        rsi_sem, k_sem, k_dia_r, div_sem, tocou_bb_low
     )
 
     if not status:
@@ -880,12 +993,6 @@ def avaliar_ativo_mtf(
             if info.get("dy", "—") != "—"
             else ""
         )
-        linha_ma_sem = (
-            f"• Distância p/ {nome_ma_sem}: {dist_ma_sem:+.1f}% "
-            f"({info['fmt_preco'](val_ma_sem)})\n"
-            if tem_media_semanal
-            else "• Média semanal: histórico insuficiente\n"
-        )
         linhas_fundamentais = "".join(
             f"• *{rotulo}:* {info.get(chave, '—')}\n"
             for chave, rotulo in (
@@ -902,7 +1009,6 @@ def avaliar_ativo_mtf(
             f"{linha_dy}{linhas_fundamentais}"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
             f"🏛️ *Longo Prazo (Semanal):*\n"
-            f"{linha_ma_sem}"
             f"{linha_div}"
             f"• *RSI Semanal:* {rsi_sem} | *StochRSI Semanal:* {k_sem}\n\n"
             f"🎯 *Timing (Diário):*\n"
@@ -925,13 +1031,18 @@ def avaliar_ativo_mtf(
         "ROE": info.get("roe", "—"),
         "Margem": info.get("margem", "—"),
         "Div_PL": info.get("div_pl", "—"),
-        "Dist_MA_Sem": f"{dist_ma_sem:+.1f}%" if tem_media_semanal else "—",
         "RSI_Sem": rsi_sem,
         "Stoch_Sem": k_sem,
         "RSI_Dia": rsi_dia,
         "Stoch_Dia": f"{k_dia_r} (D:{d_dia_r})",
         "Stoch_Dia_Num": k_dia_r,
         "Status": status,
+        **{
+            ema["id"]: info["fmt_preco"](valores_ema[ema["id"]])
+            if valores_ema[ema["id"]] is not None
+            else "—"
+            for ema in cfg_classe["emas"]
+        },
     }
 
 
@@ -998,7 +1109,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "PVP",
                 "Vacancia",
                 "DY",
-                "Dist_MA_Sem",
                 "Div_Semanal",
                 "RSI_Sem",
                 "Stoch_Sem",
@@ -1006,6 +1116,11 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "Stoch_Dia",
                 "Hash_Config_Geracao",
             }
+            colunas_necessarias.update(
+                ema["id"]
+                for cfg_classe in CONFIG_CLASSES.values()
+                for ema in cfg_classe["emas"]
+            )
             if colunas_necessarias.issubset(df_antigo.columns):
                 df_b3 = df_antigo[
                     df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])
@@ -1087,22 +1202,22 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 
 def descricao_filtro_tecnico(cfg_classe, classe=None):
+    regras = []
     if classe == "Cripto":
         if filtro_ativo(cfg_classe, "stoch_semanal"):
-            return (
-                "Técnico: StochRSI semanal <= "
-                f"{cfg_classe['stoch_semanal_max']:g}."
+            regras.append(
+                "StochRSI semanal <= "
+                f"{cfg_classe['stoch_semanal_max']:g}"
             )
-        return "Técnico: nenhum indicador selecionado."
-
-    regras = []
-    if filtro_ativo(cfg_classe, "ema"):
-        regras.append(
-            f"preço >= {int(cfg_classe['fator_ema'] * 100)}% da média semanal "
-            "(EMA 200; EMA 50 se histórico insuficiente)"
-        )
-    if filtro_ativo(cfg_classe, "rsi_semanal"):
+    elif filtro_ativo(cfg_classe, "rsi_semanal"):
         regras.append(f"RSI semanal <= {cfg_classe['rsi_max']:g}")
+
+    for ema in cfg_classe["emas"]:
+        if not ema["filtrar"]:
+            continue
+        condicao = "acima da" if ema["condicao"] == "acima" else "abaixo da"
+        regras.append(f"Cotação {condicao} {rotulo_ema(ema)}")
+
     return f"Técnico: {' e '.join(regras)}." if regras else "Técnico: nenhum indicador selecionado."
 
 
@@ -1166,7 +1281,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "ROE",
         "Margem",
         "Div_PL",
-        "Dist_MA_Sem",
         "RSI_Sem",
         "Stoch_Sem",
         "RSI_Dia",
@@ -1174,6 +1288,15 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Stoch_Dia_Num",
         "Status",
     ]
+    colunas.extend(
+        sorted(
+            {
+                ema["id"]
+                for cfg_classe in CONFIG_CLASSES.values()
+                for ema in cfg_classe["emas"]
+            }
+        )
+    )
     df_painel = pd.DataFrame(registros, columns=colunas)
 
     if not df_painel.empty:
@@ -1269,6 +1392,17 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         df_classe = df_export[df_export["Classe"] == chave_classe].drop(
             columns=["Classe"]
         )
+        ids_emas = {
+            ema["id"]
+            for cfg_classe in CONFIG_CLASSES.values()
+            for ema in cfg_classe["emas"]
+        }
+        ids_emas_classe = {
+            ema["id"] for ema in CONFIG_CLASSES[chave_classe]["emas"]
+        }
+        df_classe = df_classe.drop(
+            columns=list(ids_emas - ids_emas_classe), errors="ignore"
+        )
 
         if chave_classe not in ["Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
@@ -1290,7 +1424,11 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         if chave_classe == "Cripto":
             df_classe = df_classe.drop(columns=["Liquidez"], errors="ignore")
 
-        df_classe = df_classe.rename(columns=rotulos_colunas)
+        rotulos_classe = {
+            ema["id"]: rotulo_ema(ema)
+            for ema in CONFIG_CLASSES[chave_classe]["emas"]
+        }
+        df_classe = df_classe.rename(columns={**rotulos_colunas, **rotulos_classe})
 
         if df_classe.empty:
             blocos_md.append(

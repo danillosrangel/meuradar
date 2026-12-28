@@ -184,7 +184,7 @@
       "top_n": 15,
       "liq_min": 2000000,
       "fator_ema": 0.85,
-      "rsi_max": 35,
+      "rsi_max": 20,
       "filtros_ativos": {
         "liquidez": false,
         "ema": false,

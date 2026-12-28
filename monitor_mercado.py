@@ -219,26 +219,28 @@ def salvar_historico(historico):
     with open(ARQUIVO_HISTORICO, "w") as f:
         json.dump(historico, f, indent=2)
 
-def enviar_telegram(mensagem):
+def enviar_telegram(mensagem, historico=None):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-
     texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({LINK_PAINEL})"
-    
-    payload = {
-        "chat_id": CHAT_ID,
-        "text": texto_completo,
-        "parse_mode": "Markdown",
-        "disable_web_page_preview": True
-    }
-    try:
-        resp = requests.post(url, json=payload, timeout=15)
-        if resp.status_code != 200:
-            print(f"Erro Telegram ({resp.status_code}): {resp.text}")
-    except Exception as e:
-        print(f"Erro ao conectar Telegram: {e}")
 
+    destinatarios = {str(CHAT_ID)}
+    if historico and "INSCRITOS" in historico:
+        for uid in historico["INSCRITOS"]:
+            destinatarios.add(str(uid))
 
-
+    for uid in destinatarios:
+        payload = {
+            "chat_id": uid,
+            "text": texto_completo,
+            "parse_mode": "Markdown",
+            "disable_web_page_preview": True
+        }
+        try:
+            resp = requests.post(url, json=payload, timeout=15)
+            if resp.status_code != 200:
+                print(f"Erro Telegram para {uid} ({resp.status_code}): {resp.text}")
+        except Exception as e:
+            print(f"Erro ao conectar Telegram para {uid}: {e}")
 
 def obter_top_criptos_binance(top_n=35):
     urls = [
@@ -677,13 +679,16 @@ def verificar_comando_start(historico):
     ultimo_id = historico.get("LAST_UPDATE_ID", 0)
     params = {"offset": ultimo_id + 1, "timeout": 5}
 
+    inscritos = set(str(x) for x in historico.get("INSCRITOS", [str(CHAT_ID)]))
+    inscritos.add(str(CHAT_ID))
+
     try:
         resp = requests.get(url, params=params, timeout=10).json()
         if not resp.get("ok"):
-            return False
+            return
 
-        pediu_start = False
         maior_id = ultimo_id
+        novos_pedidos = set()
 
         for item in resp.get("result", []):
             update_id = item.get("update_id", 0)
@@ -694,35 +699,37 @@ def verificar_comando_start(historico):
             chat_remetente = str(msg.get("chat", {}).get("id", ""))
             texto = msg.get("text", "").strip().lower()
 
-            if chat_remetente == str(CHAT_ID) and (texto.startswith("/start") or texto.startswith("/mercado")):
-                pediu_start = True
-       
+            if chat_remetente and (texto.startswith("/start") or texto.startswith("/mercado")):
+                inscritos.add(chat_remetente)
+                novos_pedidos.add(chat_remetente)
+
+        historico["INSCRITOS"] = list(inscritos)
         if maior_id > ultimo_id:
             historico["LAST_UPDATE_ID"] = maior_id
-            salvar_historico(historico)
+        salvar_historico(historico)
 
-        if pediu_start:
+        for uid in novos_pedidos:
             boas_vindas = (
                 f"🤖 *Radar de Investimentos Ativo!*\n\n"
                 f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"
                 f"🕒 *Como funcionam as mensagens aqui:*\n"
-                f"• *1. Boas-vindas (/start):* Envia este link direto para o seu painel (dica: fixe esta mensagem no topo do chat).\n"
-                f"• *2. Gatilhos de Compra (de hora em hora):* Você só receberá alertas quando um ativo aprovado nos fundamentos ativar um gatilho de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
+                f"• *1. Boas-vindas (/start):* Envia este link direto para o painel (dica: fixe esta mensagem no topo do chat).\n"
+                f"• *2. Gatilhos de Compra (de hora em hora):* Você receberá alertas no privado sempre que um ativo aprovado nos fundamentos ativar um gatilho de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
                 f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
                 f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão (segunda a sexta, das 10h às 18h)."
             )
             requests.post(
                 "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",
                 json={
-                    "chat_id": CHAT_ID,
+                    "chat_id": uid,
                     "text": boas_vindas,
                     "parse_mode": "Markdown",
                     "disable_web_page_preview": True
                 },
                 timeout=15
             )
+            print(f"Novo usuário cadastrado e respondido: {uid}")
 
-        return pediu_start
     except Exception as e:
         print(f"Erro ao ler comandos do Telegram: {e}")
         return False
@@ -737,9 +744,11 @@ def main():
     if not os.path.exists(ARQUIVO_HISTORICO):
         enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
     
-    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH", "LAST_UPDATE_ID"}
+    chaves_permanentes = {"PAINEL_MSG_ID", "PAINEL_HASH", "LAST_UPDATE_ID", "INSCRITOS"}
     historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
+
+    verificar_comando_start(historico)
 
     # Se você enviou /start, envia a mensagem explicativa e recria a mensagem fixada no topo
     if verificar_comando_start(historico):

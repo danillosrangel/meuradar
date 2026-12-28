@@ -24,6 +24,16 @@ LINK_PAINEL = "https://danillosrangel.github" + ".io/meuradar/"
 
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
+HEADERS_FUNDAMENTUS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": "https://www.fundamentus.com.br/",
+}
 
 CONFIG_PADRAO = {
     "geral": {
@@ -427,22 +437,28 @@ def limpar_numero_br(serie):
 
 def ler_tabela_fundamentus(url, headers):
     resp = requests.get(url, headers=headers, timeout=20)
+    resp.raise_for_status()
     resp.encoding = "ISO-8859-1"
     soup = BeautifulSoup(resp.text, "lxml")
-    tabela = soup.find("table")
-    if not tabela:
-        return pd.DataFrame()
-    colunas = [th.get_text(strip=True) for th in tabela.find_all("th")]
-    linhas = []
-    for tr in tabela.find_all("tr")[1:]:
-        celulas = [td.get_text(strip=True) for td in tr.find_all("td")]
-        if len(celulas) == len(colunas):
-            linhas.append(celulas)
-    return pd.DataFrame(linhas, columns=colunas)
+    for tabela in soup.find_all("table"):
+        colunas = [th.get_text(strip=True) for th in tabela.find_all("th")]
+        if "Papel" not in colunas:
+            continue
+        linhas = []
+        for tr in tabela.find_all("tr")[1:]:
+            celulas = [td.get_text(strip=True) for td in tr.find_all("td")]
+            if len(celulas) == len(colunas):
+                linhas.append(celulas)
+        if not linhas:
+            raise ValueError("Tabela do Fundamentus sem linhas de ativos.")
+        return pd.DataFrame(linhas, columns=colunas)
+    raise ValueError(
+        "Resposta do Fundamentus sem tabela de ativos com a coluna Papel."
+    )
 
 
 def _obter_universo_b3_dinamico_antigo():
-    headers = {"User-Agent": "Mozilla/5.0"}
+    headers = HEADERS_FUNDAMENTUS
     ativos_categorizados = []
     acoes_conhecidas = set()
 
@@ -700,7 +716,7 @@ def _obter_universo_b3_dinamico_antigo():
 
 
 def obter_universo_b3_dinamico():
-    headers = {"User-Agent": "Mozilla/5.0"}
+    headers = HEADERS_FUNDAMENTUS
     ativos = []
     acoes_conhecidas = set()
     mapeamento_acoes = {

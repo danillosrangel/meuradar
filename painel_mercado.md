@@ -1,17 +1,17 @@
 # 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: 25% Ações / 25% FIIs / 25% Renda Fixa (ETFs) / 25% Cripto)
-**Última atualização:** 2026-12-27 23:04 (Horário de Brasília)
+**Última atualização:** 2026-12-27 23:20 (Horário de Brasília)
 
 > 🧭 **Termômetro Macro (Juros Elevados / Transição para Corte (Copom)):** Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
-* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal
+* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal.
 
-* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)
+* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%).
 
-* **🏷️ DESCONTO PROFUNDO:** Ativo excelente abaixo da EMA 200 semanal com exaustão de venda (RSI Semanal <= 35 ou Banda Inferior de Bollinger) + estabilização no diário
+* **🏷️ DESCONTO PROFUNDO:** Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora).
 
-* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente
+* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente.
 
-* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês
+* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.
 
 
 ---
@@ -108,16 +108,16 @@
 
 | Ativo   | Preco        | Dist_MA_Sem       | Div_Semanal          |   RSI_Sem |   Stoch_Sem |   RSI_Dia | Stoch_Dia     | Status                    |
 |:--------|:-------------|:------------------|:---------------------|----------:|------------:|----------:|:--------------|:--------------------------|
-| ZEC     | $790.7000    | +129.7% (EMA 200) | —                    |      47.9 |        10.8 |      52.6 | 93.6 (D:96.5) | 🟢 APORTE FORTE (Desconto) |
-| PUMP    | $0.0033      | -3.9% (EMA 50)    | —                    |      50.2 |        21.4 |      63.5 | 93.5 (D:95.8) | 🟢 APORTE FORTE (Desconto) |
-| USD1    | $0.9995      | -0.0% (EMA 50)    | —                    |      47.8 |        45.3 |      45.5 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
-| NEAR    | $2.1920      | -42.4% (EMA 200)  | —                    |      41.9 |         0   |      34.3 | 64.7 (D:71.9) | 🏷️ DESCONTO PROFUNDO      |
-| DOGE    | $0.0479      | -63.1% (EMA 200)  | —                    |      31.4 |         2.8 |      43.1 | 69.6 (D:77.7) | 🏷️ DESCONTO PROFUNDO      |
-| XRP     | $0.7848      | -42.2% (EMA 200)  | —                    |      31.6 |         4.6 |      43.6 | 78.8 (D:87.6) | 🏷️ DESCONTO PROFUNDO      |
-| BNB     | $462.2000    | -23.3% (EMA 200)  | —                    |      31.4 |         4.8 |      44.5 | 93.7 (D:96.8) | 🏷️ DESCONTO PROFUNDO      |
-| SOL     | $59.5200     | -47.0% (EMA 200)  | —                    |      33.5 |         5.2 |      44.3 | 83.2 (D:89.4) | 🏷️ DESCONTO PROFUNDO      |
-| BTC     | $48,770.3900 | -30.5% (EMA 200)  | —                    |      31   |         9.6 |      46.1 | 90.8 (D:94.7) | 🏷️ DESCONTO PROFUNDO      |
-| UNI     | $4.5410      | -32.8% (EMA 200)  | Oculta (Continuação) |      45   |        11.8 |      54.3 | 99.3 (D:97.0) | 🏷️ DESCONTO PROFUNDO      |
-| ETH     | $1,565.3800  | -38.5% (EMA 200)  | —                    |      35   |        15.4 |      50.8 | 93.9 (D:96.6) | 🏷️ DESCONTO PROFUNDO      |
-| ENA     | $0.1252      | -27.9% (EMA 50)   | —                    |      46.8 |        24.3 |      56.4 | 68.7 (D:75.5) | 🏷️ DESCONTO PROFUNDO      |
-| TAO     | $180.3000    | -24.6% (EMA 50)   | —                    |      42.6 |        26.6 |      57.8 | 91.6 (D:90.8) | 🏷️ DESCONTO PROFUNDO      |
+| ZEC     | $787.6000    | +128.8% (EMA 200) | —                    |      47.8 |        10.7 |      52.3 | 93.1 (D:96.3) | 🟢 APORTE FORTE (Desconto) |
+| PUMP    | $0.0032      | -4.4% (EMA 50)    | —                    |      50   |        21.3 |      62.9 | 92.7 (D:95.6) | 🟢 APORTE FORTE (Desconto) |
+| USD1    | $0.9995      | -0.0% (EMA 50)    | —                    |      48   |        45.6 |      45.9 | 16.0 (D:35.8) | 🟢 APORTE FORTE (Desconto) |
+| NEAR    | $2.1990      | -42.2% (EMA 200)  | —                    |      42   |         0   |      34.6 | 65.7 (D:72.2) | 🏷️ DESCONTO PROFUNDO      |
+| DOGE    | $0.0478      | -63.2% (EMA 200)  | —                    |      31.3 |         2.7 |      42.8 | 69.2 (D:77.6) | 🏷️ DESCONTO PROFUNDO      |
+| XRP     | $0.7831      | -42.3% (EMA 200)  | —                    |      31.6 |         4.5 |      43.3 | 78.3 (D:87.5) | 🏷️ DESCONTO PROFUNDO      |
+| BNB     | $461.3000    | -23.5% (EMA 200)  | —                    |      31.3 |         4.8 |      44.2 | 93.1 (D:96.7) | 🏷️ DESCONTO PROFUNDO      |
+| SOL     | $59.3900     | -47.1% (EMA 200)  | —                    |      33.4 |         5.2 |      44   | 82.8 (D:89.2) | 🏷️ DESCONTO PROFUNDO      |
+| BTC     | $48,670.1000 | -30.6% (EMA 200)  | —                    |      30.9 |         9.6 |      45.8 | 90.4 (D:94.5) | 🏷️ DESCONTO PROFUNDO      |
+| UNI     | $4.5250      | -33.0% (EMA 200)  | Oculta (Continuação) |      44.9 |        11.7 |      53.8 | 98.4 (D:96.7) | 🏷️ DESCONTO PROFUNDO      |
+| ETH     | $1,563.0400  | -38.6% (EMA 200)  | —                    |      35   |        15.4 |      50.6 | 93.5 (D:96.5) | 🏷️ DESCONTO PROFUNDO      |
+| ENA     | $0.1248      | -28.1% (EMA 50)   | —                    |      46.7 |        24.2 |      56.1 | 68.1 (D:75.4) | 🏷️ DESCONTO PROFUNDO      |
+| TAO     | $180.2000    | -24.7% (EMA 50)   | —                    |      42.6 |        26.6 |      57.7 | 91.5 (D:90.8) | 🏷️ DESCONTO PROFUNDO      |

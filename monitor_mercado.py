@@ -364,9 +364,9 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     ticker_limpo = ticker_sa.replace(".SA", "")
 
     # 1. Tenta primeiro a API oficial da brapi.dev (dados da B3 com splits corrigidos)
-    if BRAPI_TOKEN:
+        if BRAPI_TOKEN:
         try:
-            url = f"https://brapi.dev{ticker_limpo}"
+            url = "https://" + "brapi.dev" + f"/api/quote/{ticker_limpo}"
             params = {"range": range_brapi, "interval": intervalo, "token": BRAPI_TOKEN}
             resp = requests.get(url, params=params, timeout=15).json()
             resultados = resp.get("results", [])
@@ -401,8 +401,12 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
 
     return df
 
+def detectar_divergencia_alta(df, janela=35, ordem=2):
+    if len(df) < janela + ordem * 2:
+        return None
 
     recorte = df.tail(janela).copy()
+
     precos = recorte["Close"].values
     rsis = recorte["rsi_padrao"].values
 
@@ -606,10 +610,10 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
     print("Coletando e analisando Universo Dinâmico da B3...")
     registros = []
-    lista_completa = obter_universo_b3_dinamico()
+        lista_completa = obter_universo_b3_dinamico()
     print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
 
-        for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
+    for ticker, categoria, vol_minimo, dy_str, val_str in lista_completa:
         try:
             df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
             if len(df_dia) < 60:

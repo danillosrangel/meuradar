@@ -572,6 +572,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             print(f"Erro B3 {ticker}: {e}")
 
     return registros
+
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
     colunas = ["Classe", "Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
     df_painel = pd.DataFrame(registros, columns=colunas)
@@ -589,7 +590,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
-    sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual)
+
     c_cr = CONFIG_CLASSES["Crescimento"]
     c_dv = CONFIG_CLASSES["Dividendos"]
     c_fi = CONFIG_CLASSES["FII"]
@@ -670,84 +671,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
 
     
         
-def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
-    
-    # Gera uma assinatura única do conteúdo atual da tabela (ignorando horário)
-    conteudo_tabela = df_export.to_csv(index=False)
-    hash_atual = hashlib.md5(conteudo_tabela.encode("utf-8")).hexdigest()
-    hash_anterior = historico.get("PAINEL_HASH", "")
-
-    # Se a tabela não mudou nada desde a última atualização, não faz nada
-    if hash_atual == hash_anterior and historico.get("PAINEL_MSG_ID"):
-        print("Tabela sem alterações. Nenhuma atualização necessária no Telegram.")
-        return
-
-    total = len(df_export)
-    aporte_forte = len(df_export[df_export["Status"].str.contains("APORTE OURO|APORTE FORTE|DESCONTO PROFUNDO", na=False)])
-    acumulacao = len(df_export[df_export["Status"].str.contains("ACUMULAÇÃO", na=False)])
-    
-    texto_fixado = (
-        f"📊 [ABRIR TABELA COMPLETA DE APORTES DCA]({LINK_PAINEL})\n"
-        f"🕒 *Atualizado:* {hoje_str} às {hora_atual}\n\n"
-        f"🟢 *Aporte Forte (Desconto):* {aporte_forte}\n"
-        f"🟡 *Acumulação / Lateralizado:* {acumulacao}\n"
-        f"📋 *Total Aprovados nos Fundamentos:* {total}"
-    )
-
-    base_url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN
-    msg_id = historico.get("PAINEL_MSG_ID")
-
-    # Tenta editar a mensagem fixada existente
-    if msg_id:
-        resp_edit = requests.post(
-            f"{base_url}/editMessageText",
-            json={
-                "chat_id": CHAT_ID,
-                "message_id": msg_id,
-                "text": texto_fixado,
-                "parse_mode": "Markdown",
-                "disable_web_page_preview": True
-            },
-            timeout=15
-        ).json()
-
-        if resp_edit.get("ok"):
-            historico["PAINEL_HASH"] = hash_atual
-            salvar_historico(historico)
-            print("Mensagem fixada no Telegram editada com sucesso!")
-            return
-        else:
-            print(f"Não foi possível editar a mensagem anterior ({resp_edit.get('description')}). Criando nova...")
-
-    # Se não existia mensagem anterior (ou foi apagada), envia uma nova e fixa no topo
-    resp_send = requests.post(
-        f"{base_url}/sendMessage",
-        json={
-            "chat_id": CHAT_ID,
-            "text": texto_fixado,
-            "parse_mode": "Markdown",
-            "disable_web_page_preview": True
-        },
-        timeout=15
-    ).json()
-
-    if resp_send.get("ok"):
-        novo_msg_id = resp_send["result"]["message_id"]
-        historico["PAINEL_MSG_ID"] = novo_msg_id
-        historico["PAINEL_HASH"] = hash_atual
-        salvar_historico(historico)
-
-        # Fixa a mensagem automaticamente no topo do chat
-        requests.post(
-            f"{base_url}/pinChatMessage",
-            json={
-                "chat_id": CHAT_ID,
-                "message_id": novo_msg_id,
-                "disable_notification": True
-            },
-            timeout=10
-        )
-        print("Nova mensagem criada e fixada automaticamente no Telegram!")
 
 def verificar_comando_start(historico):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
@@ -778,16 +701,15 @@ def verificar_comando_start(historico):
             historico["LAST_UPDATE_ID"] = maior_id
             salvar_historico(historico)
 
-        if pediu_start:
+                if pediu_start:
             boas_vindas = (
                 f"🤖 *Radar de Investimentos Ativo!*\n\n"
                 f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"
-                f"🕒 *Quando você receberá mensagens aqui:*\n"
-                f"• *Painel Fixado no Topo:* Atualizado automaticamente de hora em hora **apenas quando houver mudança** nos ativos ou status da tabela.\n"
-                f"• *Alertas Imediatos de Aporte:* Disparados na hora em que um ativo aprovado nos fundamentos atingir uma janela de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
+                f"🕒 *Como funcionam as mensagens aqui:*\n"
+                f"• *1. Boas-vindas (/start):* Envia este link direto para o seu painel (dica: fixe esta mensagem no topo do chat).\n"
+                f"• *2. Gatilhos de Compra (de hora em hora):* Você só receberá alertas quando um ativo aprovado nos fundamentos ativar um gatilho de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
                 f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
-                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão (segunda a sexta, das 10h às 18h).\n\n"
-                f"💡 _Sempre que apagar a conversa ou precisar do link novamente, basta enviar /start._"
+                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão (segunda a sexta, das 10h às 18h)."
             )
             requests.post(
                 "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",

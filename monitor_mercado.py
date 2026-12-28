@@ -12,7 +12,6 @@ from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
 from ta.volatility import BollingerBands
 
-
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 BRAPI_TOKEN = os.environ.get("BRAPI_TOKEN", "").strip()
@@ -23,13 +22,34 @@ ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
 
 CONFIG_PADRAO = {
-    "geral": {"rsi_periodo": 14, "k_suavizacao": 3, "d_suavizacao": 3, "nivel_sobrevenda": 20.0, "rsi_desconto_profundo": 35.0},
+    "geral": {
+        "rsi_periodo": 14,
+        "k_suavizacao": 3,
+        "d_suavizacao": 3,
+        "nivel_sobrevenda": 20.0,
+        "rsi_desconto_profundo": 35.0,
+    },
     "legendas_status": [
-        {"selo": "💎 APORTE OURO (Divergência)", "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal."},
-        {"selo": "🟢 APORTE FORTE (Desconto)", "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)."},
-        {"selo": "🏷️ DESCONTO PROFUNDO", "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D)."},
-        {"selo": "🟡 ACUMULAÇÃO / DCA", "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente."},
-        {"selo": "🔴 AGUARDAR (Esticado)", "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês."}
+        {
+            "selo": "💎 APORTE OURO (Divergência)",
+            "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal.",
+        },
+        {
+            "selo": "🟢 APORTE FORTE (Desconto)",
+            "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%).",
+        },
+        {
+            "selo": "🏷️ DESCONTO PROFUNDO",
+            "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D).",
+        },
+        {
+            "selo": "🟡 ACUMULAÇÃO / DCA",
+            "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente.",
+        },
+        {
+            "selo": "🔴 AGUARDAR (Esticado)",
+            "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.",
+        },
     ],
     "macro": {
         "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
@@ -39,27 +59,52 @@ CONFIG_PADRAO = {
             "Dividendos": "✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.",
             "FII": "✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.",
             "ETF": "✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.",
-            "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar."
-        }
+            "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar.",
+        },
     },
-
-    "alocacao_pilares": {
-        "Acoes": 25,
-        "FII": 25,
-        "ETF": 25,
-        "Cripto": 25
-    },
+    "alocacao_pilares": {"Acoes": 25, "FII": 25, "ETF": 25, "Cripto": 25},
     "classes": {
-        "Crescimento": {"top_n": 15, "liq_min": 5000000, "cresc_min": 3.0, "roe_min": 12.0, "margem_min": 3.0, "pl_max": 25.0, "fator_ema": 0.90, "rsi_min": 42.0},
-        "Dividendos":  {"top_n": 15, "liq_min": 5000000, "dy_min": 6.0, "dy_max": 18.0, "roe_min": 10.0, "div_pl_max": 3.5, "pl_max": 18.0, "pvp_max": 2.5, "fator_ema": 0.85, "rsi_min": 38.0},
-        "FII":         {"top_n": 15, "liq_min": 1000000, "dy_min": 8.0, "dy_max": 16.0, "pvp_min": 0.70, "pvp_max": 1.05, "vacancia_max": 12.0, "fator_ema": 0.75, "rsi_min": 30.0},
-        "ETF":         {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
-        "Cripto":      {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
-    }
+        "Crescimento": {
+            "top_n": 15,
+            "liq_min": 5000000,
+            "cresc_min": 3.0,
+            "roe_min": 12.0,
+            "margem_min": 3.0,
+            "pl_max": 25.0,
+            "fator_ema": 0.90,
+            "rsi_min": 42.0,
+        },
+        "Dividendos": {
+            "top_n": 15,
+            "liq_min": 5000000,
+            "dy_min": 6.0,
+            "dy_max": 18.0,
+            "roe_min": 10.0,
+            "div_pl_max": 3.5,
+            "pl_max": 18.0,
+            "pvp_max": 2.5,
+            "fator_ema": 0.85,
+            "rsi_min": 38.0,
+        },
+        "FII": {
+            "top_n": 15,
+            "liq_min": 1000000,
+            "dy_min": 8.0,
+            "dy_max": 16.0,
+            "pvp_min": 0.70,
+            "pvp_max": 1.05,
+            "vacancia_max": 12.0,
+            "fator_ema": 0.75,
+            "rsi_min": 30.0,
+        },
+        "ETF": {"top_n": 15, "liq_min": 2000000, "fator_ema": 0.90, "rsi_min": 40.0},
+        "Cripto": {"top_n": 15, "fator_ema": 0.88, "rsi_min": 40.0},
+    },
 }
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
+
 
 def carregar_config():
     if os.path.exists(ARQUIVO_CONFIG):
@@ -67,17 +112,32 @@ def carregar_config():
             with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
                 dados = json.load(f)
                 geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
-                legendas = dados.get("legendas_status", CONFIG_PADRAO["legendas_status"])
+                legendas = dados.get(
+                    "legendas_status", CONFIG_PADRAO["legendas_status"]
+                )
                 macro = {**CONFIG_PADRAO["macro"], **dados.get("macro", {})}
-                alocacao = {**CONFIG_PADRAO["alocacao_pilares"], **dados.get("alocacao_pilares", {})}
+                alocacao = {
+                    **CONFIG_PADRAO["alocacao_pilares"],
+                    **dados.get("alocacao_pilares", {}),
+                }
                 classes = {
-                    k: {**CONFIG_PADRAO["classes"][k], **dados.get("classes", {}).get(k, {})}
+                    k: {
+                        **CONFIG_PADRAO["classes"][k],
+                        **dados.get("classes", {}).get(k, {}),
+                    }
                     for k in CONFIG_PADRAO["classes"]
                 }
                 return geral, legendas, macro, alocacao, classes
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
-    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["legendas_status"], CONFIG_PADRAO["macro"], CONFIG_PADRAO["alocacao_pilares"], CONFIG_PADRAO["classes"]
+    return (
+        CONFIG_PADRAO["geral"],
+        CONFIG_PADRAO["legendas_status"],
+        CONFIG_PADRAO["macro"],
+        CONFIG_PADRAO["alocacao_pilares"],
+        CONFIG_PADRAO["classes"],
+    )
+
 
 CFG_GERAL, CFG_LEGENDAS, CFG_MACRO, CFG_ALOCACAO, CONFIG_CLASSES = carregar_config()
 
@@ -86,6 +146,7 @@ K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
 NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
 RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
+
 
 def limpar_numero_br(serie):
     def converter(val):
@@ -100,7 +161,9 @@ def limpar_numero_br(serie):
             return float(s)
         except ValueError:
             return 0.0
+
     return serie.apply(converter)
+
 
 def ler_tabela_fundamentus(url, headers):
     resp = requests.get(url, headers=headers, timeout=20)
@@ -117,9 +180,12 @@ def ler_tabela_fundamentus(url, headers):
             linhas.append(celulas)
     return pd.DataFrame(linhas, columns=colunas)
 
+
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
-    ativos_categorizados = [] # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
+    ativos_categorizados = (
+        []
+    )  # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
     acoes_conhecidas = set()
 
     try:
@@ -142,12 +208,12 @@ def obter_universo_b3_dinamico():
         cfg_div = CONFIG_CLASSES["Dividendos"]
         divs = (
             df_acoes[
-                (df_acoes["Liq_num"] >= cfg_div["liq_min"]) &
-                (df_acoes["PL_num"].between(0.1, cfg_div["pl_max"])) &
-                (df_acoes["PVP_num"].between(0.1, cfg_div["pvp_max"])) &
-                (df_acoes["DY_num"].between(cfg_div["dy_min"], cfg_div["dy_max"])) &
-                (df_acoes["ROE_num"] >= cfg_div["roe_min"]) &
-                (df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"])
+                (df_acoes["Liq_num"] >= cfg_div["liq_min"])
+                & (df_acoes["PL_num"].between(0.1, cfg_div["pl_max"]))
+                & (df_acoes["PVP_num"].between(0.1, cfg_div["pvp_max"]))
+                & (df_acoes["DY_num"].between(cfg_div["dy_min"], cfg_div["dy_max"]))
+                & (df_acoes["ROE_num"] >= cfg_div["roe_min"])
+                & (df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"])
             ]
             .sort_values(by=["DY_num", "ROE_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -155,17 +221,25 @@ def obter_universo_b3_dinamico():
         )
         for _, row in divs.iterrows():
             val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
-            ativos_categorizados.append((f"{row['Papel']}.SA", "Dividendos", cfg_div["liq_min"], f"{row['DY_num']:.1f}%", val_str))
+            ativos_categorizados.append(
+                (
+                    f"{row['Papel']}.SA",
+                    "Dividendos",
+                    cfg_div["liq_min"],
+                    f"{row['DY_num']:.1f}%",
+                    val_str,
+                )
+            )
 
         # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO (Com teto de P/L) ---
         cfg_cresc = CONFIG_CLASSES["Crescimento"]
         cresc = (
             df_acoes[
-                (df_acoes["Liq_num"] >= cfg_cresc["liq_min"]) &
-                (df_acoes["PL_num"].between(0.1, cfg_cresc["pl_max"])) &
-                (df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"]) &
-                (df_acoes["ROE_num"] >= cfg_cresc["roe_min"]) &
-                (df_acoes["Margem_num"] >= cfg_cresc["margem_min"])
+                (df_acoes["Liq_num"] >= cfg_cresc["liq_min"])
+                & (df_acoes["PL_num"].between(0.1, cfg_cresc["pl_max"]))
+                & (df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"])
+                & (df_acoes["ROE_num"] >= cfg_cresc["roe_min"])
+                & (df_acoes["Margem_num"] >= cfg_cresc["margem_min"])
             ]
             .sort_values(by=["ROE_num", "Cresc_num"], ascending=[False, False])
             .drop_duplicates(subset=["Papel"])
@@ -173,9 +247,19 @@ def obter_universo_b3_dinamico():
         )
         for _, row in cresc.iterrows():
             val_str = f"P/L: {row['PL_num']:.1f} • P/VP: {row['PVP_num']:.1f}"
-            ativos_categorizados.append((f"{row['Papel']}.SA", "Crescimento", cfg_cresc["liq_min"], "—", val_str))
+            ativos_categorizados.append(
+                (
+                    f"{row['Papel']}.SA",
+                    "Crescimento",
+                    cfg_cresc["liq_min"],
+                    "—",
+                    val_str,
+                )
+            )
 
-        print(f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}")
+        print(
+            f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}"
+        )
     except Exception as e:
         print(f"Erro ao buscar Ações no Fundamentus: {e}")
 
@@ -200,10 +284,14 @@ def obter_universo_b3_dinamico():
 
             fiis_ok = (
                 df_fiis[
-                    (df_fiis["Liq_num"] >= cfg_fii["liq_min"]) &
-                    (df_fiis["DY_num"].between(cfg_fii["dy_min"], cfg_fii["dy_max"])) &
-                    (df_fiis["PVP_num"].between(cfg_fii["pvp_min"], cfg_fii["pvp_max"])) &
-                    (df_fiis["Vac_num"] <= cfg_fii["vacancia_max"])
+                    (df_fiis["Liq_num"] >= cfg_fii["liq_min"])
+                    & (df_fiis["DY_num"].between(cfg_fii["dy_min"], cfg_fii["dy_max"]))
+                    & (
+                        df_fiis["PVP_num"].between(
+                            cfg_fii["pvp_min"], cfg_fii["pvp_max"]
+                        )
+                    )
+                    & (df_fiis["Vac_num"] <= cfg_fii["vacancia_max"])
                 ]
                 .sort_values(by=["DY_num", "Liq_num"], ascending=[False, False])
                 .drop_duplicates(subset=["Papel"])
@@ -211,7 +299,15 @@ def obter_universo_b3_dinamico():
             )
             for _, row in fiis_ok.iterrows():
                 val_fii_str = f"P/VP: {row['PVP_num']:.2f} • Vac: {row['Vac_num']:.1f}%"
-                ativos_categorizados.append((f"{row['Papel']}.SA", "FII", cfg_fii["liq_min"], f"{row['DY_num']:.1f}%", val_fii_str))
+                ativos_categorizados.append(
+                    (
+                        f"{row['Papel']}.SA",
+                        "FII",
+                        cfg_fii["liq_min"],
+                        f"{row['DY_num']:.1f}%",
+                        val_fii_str,
+                    )
+                )
                 fiis_adicionados += 1
             print(f"Fundamentus FIIs -> Aprovados: {fiis_adicionados}")
     except Exception as e:
@@ -244,13 +340,19 @@ def obter_universo_b3_dinamico():
 
         if fiis_adicionados == 0:
             candidatos_fii.sort(key=lambda x: x[0], reverse=True)
-            for _, ticker_sa in candidatos_fii[:cfg_fii["top_n"]]:
-                ativos_categorizados.append((ticker_sa, "FII", cfg_fii["liq_min"], "—", "—"))
-            print(f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}")
+            for _, ticker_sa in candidatos_fii[: cfg_fii["top_n"]]:
+                ativos_categorizados.append(
+                    (ticker_sa, "FII", cfg_fii["liq_min"], "—", "—")
+                )
+            print(
+                f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}"
+            )
 
         candidatos_etf.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_etf[:cfg_etf["top_n"]]:
-            ativos_categorizados.append((ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—"))
+        for _, ticker_sa in candidatos_etf[: cfg_etf["top_n"]]:
+            ativos_categorizados.append(
+                (ticker_sa, "ETF", cfg_etf["liq_min"], "—", "—")
+            )
 
         print(f"Brapi -> ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
     except Exception as e:
@@ -258,19 +360,24 @@ def obter_universo_b3_dinamico():
 
     return ativos_categorizados
 
+
 def carregar_historico():
     if os.path.exists(ARQUIVO_HISTORICO):
         with open(ARQUIVO_HISTORICO, "r") as f:
             return json.load(f)
     return {}
 
+
 def salvar_historico(historico):
     with open(ARQUIVO_HISTORICO, "w") as f:
         json.dump(historico, f, indent=2)
 
+
 def enviar_telegram(mensagem, historico=None):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-    texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({LINK_PAINEL})"
+    texto_completo = (
+        f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({LINK_PAINEL})"
+    )
 
     destinatarios = {str(CHAT_ID)}
     if historico and "INSCRITOS" in historico:
@@ -282,7 +389,7 @@ def enviar_telegram(mensagem, historico=None):
             "chat_id": uid,
             "text": texto_completo,
             "parse_mode": "Markdown",
-            "disable_web_page_preview": True
+            "disable_web_page_preview": True,
         }
         try:
             resp = requests.post(url, json=payload, timeout=15)
@@ -290,6 +397,7 @@ def enviar_telegram(mensagem, historico=None):
                 print(f"Erro Telegram para {uid} ({resp.status_code}): {resp.text}")
         except Exception as e:
             print(f"Erro ao conectar Telegram para {uid}: {e}")
+
 
 def obter_top_criptos_binance(top_n=35):
     urls = [
@@ -316,9 +424,19 @@ def obter_top_criptos_binance(top_n=35):
             erros.append(f"{url}: {e}")
 
     if resp is None:
-        raise RuntimeError("Nao foi possivel obter a lista de tickers da Binance: " + " | ".join(erros))
+        raise RuntimeError(
+            "Nao foi possivel obter a lista de tickers da Binance: " + " | ".join(erros)
+        )
 
-    ignorados = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "DAIUSDT", "EURUSDT"}
+    ignorados = {
+        "USDCUSDT",
+        "FDUSDUSDT",
+        "TUSDUSDT",
+        "BUSDUSDT",
+        "USDPUSDT",
+        "DAIUSDT",
+        "EURUSDT",
+    }
     pares_validos = []
 
     for item in resp:
@@ -329,25 +447,41 @@ def obter_top_criptos_binance(top_n=35):
         if not isinstance(simbolo, str) or quote_volume is None:
             continue
         if simbolo.endswith("USDT") and simbolo not in ignorados:
-            if not any(x in simbolo for x in ["UPUSDT", "DOWNUSDT", "BULLUSDT", "BEARUSDT"]):
+            if not any(
+                x in simbolo for x in ["UPUSDT", "DOWNUSDT", "BULLUSDT", "BEARUSDT"]
+            ):
                 try:
                     volume_usdt = float(quote_volume)
                 except (TypeError, ValueError):
                     continue
                 pares_validos.append((simbolo, volume_usdt))
-                
+
     pares_validos.sort(key=lambda x: x[1], reverse=True)
     return [p[0] for p in pares_validos[:top_n]]
+
 
 def obter_candles_binance(simbolo, intervalo, limite=250):
     url = f"{BINANCE_DATA_API_BASE_URL}/api/v3/klines"
     params = {"symbol": simbolo, "interval": intervalo, "limit": limite}
     dados = requests.get(url, params=params, timeout=15).json()
-    
-    df = pd.DataFrame(dados, columns=[
-        "open_time", "Open", "High", "Low", "Close", "Volume",
-        "close_time", "quote_volume", "trades", "taker_base", "taker_quote", "ignore"
-    ])
+
+    df = pd.DataFrame(
+        dados,
+        columns=[
+            "open_time",
+            "Open",
+            "High",
+            "Low",
+            "Close",
+            "Volume",
+            "close_time",
+            "quote_volume",
+            "trades",
+            "taker_base",
+            "taker_quote",
+            "ignore",
+        ],
+    )
     df["Close"] = df["Close"].astype(float)
     df["close_time"] = pd.to_datetime(df["close_time"], unit="ms")
     df = df.set_index("close_time")
@@ -355,10 +489,13 @@ def obter_candles_binance(simbolo, intervalo, limite=250):
 
 
 def obter_dados_yf(ticker, periodo, intervalo):
-    df = yf.download(ticker, period=periodo, interval=intervalo, progress=False, auto_adjust=True)
+    df = yf.download(
+        ticker, period=periodo, interval=intervalo, progress=False, auto_adjust=True
+    )
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     return df.dropna()
+
 
 def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     ticker_limpo = ticker_sa.replace(".SA", "")
@@ -375,20 +512,34 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
                 hist = resultados[0]["historicalDataPrice"]
                 df = pd.DataFrame(hist)
                 if not df.empty and "close" in df.columns:
-                    df = df.rename(columns={
-                        "open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"
-                    })
+                    df = df.rename(
+                        columns={
+                            "open": "Open",
+                            "high": "High",
+                            "low": "Low",
+                            "close": "Close",
+                            "volume": "Volume",
+                        }
+                    )
                     df["date"] = pd.to_datetime(df["date"], unit="s")
                     df = df.set_index("date").sort_index()
                     df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
                     if len(df) >= 20:
                         return df
         except Exception as e:
-            print(f"Aviso brapi histórico ({ticker_limpo}): {e} -> usando fallback yfinance")
+            print(
+                f"Aviso brapi histórico ({ticker_limpo}): {e} -> usando fallback yfinance"
+            )
 
     # 2. Plano B automático: Yahoo Finance com saneamento anti-split
     periodo_yf = "2y" if range_brapi == "2y" else "max"
-    df = yf.download(ticker_sa, period=periodo_yf, interval=intervalo, progress=False, auto_adjust=True)
+    df = yf.download(
+        ticker_sa,
+        period=periodo_yf,
+        interval=intervalo,
+        progress=False,
+        auto_adjust=True,
+    )
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     df = df.dropna()
@@ -400,6 +551,7 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
             df = df[df.index >= quebras.index[-1]]
 
     return df
+
 
 def detectar_divergencia_alta(df, janela=35, ordem=2):
     if len(df) < janela + ordem * 2:
@@ -442,6 +594,7 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
 
     return None
 
+
 def obter_media_referencia(df):
     qtd = len(df)
     if qtd >= 205:
@@ -455,13 +608,14 @@ def obter_media_referencia(df):
     valor_ma = float(ema.iloc[-1])
     return f"EMA {periodo}", valor_ma
 
+
 def calcular_indicadores(df):
     df["rsi_padrao"] = RSIIndicator(close=df["Close"], window=RSI_PERIODO).rsi()
     stoch = StochRSIIndicator(
         close=df["Close"],
         window=RSI_PERIODO,
         smooth1=K_SUAVIZACAO,
-        smooth2=D_SUAVIZACAO
+        smooth2=D_SUAVIZACAO,
     )
     df["stoch_k"] = stoch.stochrsi_k() * 100
     df["stoch_d"] = stoch.stochrsi_d() * 100
@@ -474,6 +628,7 @@ def calcular_indicadores(df):
         df["bb_low"] = df["Close"] * 0.85
 
     return df
+
 
 def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_bb_low):
     extra_div = f" + Div. {div_sem}" if div_sem else ""
@@ -492,7 +647,9 @@ def classificar_oportunidade(rsi_sem, k_sem, k_dia, dist_ma_sem, div_sem, tocou_
     return None
 
 
-def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True):
+def avaliar_ativo_mtf(
+    df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
+):
     nome_ma_sem, val_ma_sem = obter_media_referencia(df_sem)
     if val_ma_sem == 0.0:
         return None
@@ -525,12 +682,27 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
     if not status:
         return None
 
-    eh_oportunidade_top = status.startswith(("💎 APORTE OURO", "🟢 APORTE FORTE", "🏷️ DESCONTO PROFUNDO"))
+    eh_oportunidade_top = status.startswith(
+        ("💎 APORTE OURO", "🟢 APORTE FORTE", "🏷️ DESCONTO PROFUNDO")
+    )
 
-    if permitir_alerta and eh_oportunidade_top and cruzou_cima and historico.get(info["chave_hist"]) != hoje_str:
+    if (
+        permitir_alerta
+        and eh_oportunidade_top
+        and cruzou_cima
+        and historico.get(info["chave_hist"]) != hoje_str
+    ):
         linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
-        linha_dy = f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n" if info.get("dy", "—") != "—" else ""
-        linha_val = f"• *Valuation:* {info.get('valuation', '—')}\n" if info.get("valuation", "—") != "—" else ""
+        linha_dy = (
+            f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n"
+            if info.get("dy", "—") != "—"
+            else ""
+        )
+        linha_val = (
+            f"• *Valuation:* {info.get('valuation', '—')}\n"
+            if info.get("valuation", "—") != "—"
+            else ""
+        )
         msg = (
             f"{info['emoji']} *JANELA DE APORTE DCA [{info['classe'].upper()}] ({hora_atual})*\n"
             f"📌 *Classificação:* {status}\n"
@@ -560,8 +732,9 @@ def avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, per
         "RSI_Dia": rsi_dia,
         "Stoch_Dia": f"{k_dia_r} (D:{d_dia_r})",
         "Stoch_Dia_Num": k_dia_r,
-        "Status": status
+        "Status": status,
     }
+
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     print("Coletando e analisando Top Criptomoedas...")
@@ -584,10 +757,12 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                 "extra_label": "Qualidade",
                 "extra_valor": f"Top {top_criptos} Liquidez Global Binance",
                 "dy": "—",
-                "valuation": "—"
+                "valuation": "—",
             }
 
-            item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual)
+            item = avaliar_ativo_mtf(
+                df_sem, df_dia, info, historico, hoje_str, hora_atual
+            )
             if item:
                 registros.append(item)
         except Exception as e:
@@ -595,13 +770,25 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
 
     return registros
 
+
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             df_antigo = pd.read_csv("painel_mercado.csv")
-            colunas_necessarias = {"Valuation", "DY", "Dist_MA_Sem", "Div_Semanal", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia"}
+            colunas_necessarias = {
+                "Valuation",
+                "DY",
+                "Dist_MA_Sem",
+                "Div_Semanal",
+                "RSI_Sem",
+                "Stoch_Sem",
+                "RSI_Dia",
+                "Stoch_Dia",
+            }
             if colunas_necessarias.issubset(df_antigo.columns):
-                df_b3 = df_antigo[df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])]
+                df_b3 = df_antigo[
+                    df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])
+                ]
                 if not df_b3.empty:
                     print("B3 fechada: reaproveitando dados da B3 do último pregão.")
                     return df_antigo[df_antigo["Classe"] != "Cripto"].to_dict("records")
@@ -626,7 +813,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             df_sem = obter_dados_b3(ticker, range_brapi="5y", intervalo="1wk")
 
             nome_limpo = ticker.replace(".SA", "")
-            permitir_alerta = pregao_aberto and (str(df_dia.index[-1].date()) == hoje_str)
+            permitir_alerta = pregao_aberto and (
+                str(df_dia.index[-1].date()) == hoje_str
+            )
 
             info = {
                 "classe": categoria,
@@ -638,9 +827,11 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "extra_label": "Liquidez Média (20d)",
                 "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
                 "dy": dy_str,
-                "valuation": val_str
+                "valuation": val_str,
             }
-            item = avaliar_ativo_mtf(df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta)
+            item = avaliar_ativo_mtf(
+                df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta
+            )
             if item:
                 registros.append(item)
         except Exception as e:
@@ -648,20 +839,41 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
     return registros
 
+
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
-    colunas = ["Classe", "Ativo", "Preco", "DY", "Valuation", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Stoch_Dia_Num", "Status"]
+    colunas = [
+        "Classe",
+        "Ativo",
+        "Preco",
+        "DY",
+        "Valuation",
+        "Dist_MA_Sem",
+        "RSI_Sem",
+        "Stoch_Sem",
+        "RSI_Dia",
+        "Stoch_Dia",
+        "Stoch_Dia_Num",
+        "Status",
+    ]
     df_painel = pd.DataFrame(registros, columns=colunas)
 
     if not df_painel.empty:
+
         def obter_prioridade(st):
-            if str(st).startswith("💎 APORTE OURO"): return 0
-            if str(st).startswith("🟢 APORTE FORTE"): return 1
-            if str(st).startswith("🏷️ DESCONTO PROFUNDO"): return 2
-            if str(st).startswith("🟡 ACUMULAÇÃO"): return 3
+            if str(st).startswith("💎 APORTE OURO"):
+                return 0
+            if str(st).startswith("🟢 APORTE FORTE"):
+                return 1
+            if str(st).startswith("🏷️ DESCONTO PROFUNDO"):
+                return 2
+            if str(st).startswith("🟡 ACUMULAÇÃO"):
+                return 3
             return 4
 
         df_painel["Ordem"] = df_painel["Status"].apply(obter_prioridade)
-        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(columns=["Ordem"])
+        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(
+            columns=["Ordem"]
+        )
 
     df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
     df_export.to_csv("painel_mercado.csv", index=False)
@@ -684,48 +896,54 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             "Crescimento",
             f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L <= {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico: >= {int(c_cr['fator_ema']*100)}% EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Crescimento']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
             "Dividendos",
             f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY {c_dv['dy_min']:g}%–{c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív/PL <= {c_dv['div_pl_max']:g} | Técnico: >= {int(c_dv['fator_ema']*100)}% EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**."
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
-                (
+        (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
             f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY | Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}, Vacância <= {c_fi['vacancia_max']:g}% | Técnico: >= {int(c_fi['fator_ema']*100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
-            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil)."
+            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
         ),
         (
             f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
             "ETF",
             f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia | Técnico: >= {int(c_et['fator_ema']*100)}% EMA 200 e RSI >= {c_et['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['ETF']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa."
+            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.",
         ),
         (
             f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
             "Cripto",
             f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance | Técnico: >= {int(c_cp['fator_ema']*100)}% EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Cripto']}",
-            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual."
+            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.",
         ),
     ]
-    linhas_legenda = [f"* **{item['selo']}:** {item['descricao']}\n" for item in CFG_LEGENDAS]
+    linhas_legenda = [
+        f"* **{item['selo']}:** {item['descricao']}\n" for item in CFG_LEGENDAS
+    ]
     blocos_md = [
         f"# 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: {resumo_pilares})",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
         f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
-        *linhas_legenda
+        *linhas_legenda,
     ]
 
     for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
-        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
-        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+        blocos_md.append(
+            f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n"
+        )
+        df_classe = df_export[df_export["Classe"] == chave_classe].drop(
+            columns=["Classe"]
+        )
 
         if chave_classe not in ["Dividendos", "FII"]:
             df_classe = df_classe.drop(columns=["DY"], errors="ignore")
@@ -733,15 +951,15 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
 
         if df_classe.empty:
-            blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
+            blocos_md.append(
+                "_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n"
+            )
         else:
             blocos_md.append(df_classe.to_markdown(index=False) + "\n")
 
     with open("painel_mercado.md", "w", encoding="utf-8") as f:
         f.write("\n".join(blocos_md))
 
-    
-        
 
 def verificar_comando_start(historico):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
@@ -768,7 +986,9 @@ def verificar_comando_start(historico):
             chat_remetente = str(msg.get("chat", {}).get("id", ""))
             texto = msg.get("text", "").strip().lower()
 
-            if chat_remetente and (texto.startswith("/start") or texto.startswith("/mercado")):
+            if chat_remetente and (
+                texto.startswith("/start") or texto.startswith("/mercado")
+            ):
                 inscritos.add(chat_remetente)
                 novos_pedidos.add(chat_remetente)
 
@@ -793,16 +1013,17 @@ def verificar_comando_start(historico):
                     "chat_id": uid,
                     "text": boas_vindas,
                     "parse_mode": "Markdown",
-                    "disable_web_page_preview": True
+                    "disable_web_page_preview": True,
                 },
-                timeout=15
+                timeout=15,
             )
             print(f"Novo usuário cadastrado e respondido: {uid}")
 
     except Exception as e:
         print(f"Erro ao ler comandos do Telegram: {e}")
         return False
-      
+
+
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -810,10 +1031,14 @@ def main():
 
     historico = carregar_historico()
     if not os.path.exists(ARQUIVO_HISTORICO):
-        enviar_telegram("🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades.")
+        enviar_telegram(
+            "🤖 *Radar Cripto & B3 conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades."
+        )
 
     chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
-    historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
+    historico = {
+        k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes
+    }
     salvar_historico(historico)
     verificar_comando_start(historico)
 
@@ -824,6 +1049,6 @@ def main():
 
     salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual)
 
+
 if __name__ == "__main__":
     main()
-

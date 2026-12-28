@@ -222,7 +222,7 @@ def salvar_historico(historico):
 def enviar_telegram(mensagem):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
 
-    texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({link_painel})"
+    texto_completo = f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({LINK_PAINEL})"
     
     payload = {
         "chat_id": CHAT_ID,
@@ -687,7 +687,7 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     acumulacao = len(df_export[df_export["Status"].str.contains("ACUMULAÇÃO", na=False)])
     
     texto_fixado = (
-        f"📊 [ABRIR TABELA COMPLETA DE APORTES DCA]({link_painel})\n"
+        f"📊 [ABRIR TABELA COMPLETA DE APORTES DCA]({LINK_PAINEL})\n"
         f"🕒 *Atualizado:* {hoje_str} às {hora_atual}\n\n"
         f"🟢 *Aporte Forte (Desconto):* {aporte_forte}\n"
         f"🟡 *Acumulação / Lateralizado:* {acumulacao}\n"
@@ -781,7 +781,7 @@ def verificar_comando_start(historico):
         if pediu_start:
             boas_vindas = (
                 f"🤖 *Radar de Investimentos Ativo!*\n\n"
-                f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({link_painel})\n\n"
+                f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"
                 f"🕒 *Quando você receberá mensagens aqui:*\n"
                 f"• *Painel Fixado no Topo:* Atualizado automaticamente de hora em hora **apenas quando houver mudança** nos ativos ou status da tabela.\n"
                 f"• *Alertas Imediatos de Aporte:* Disparados na hora em que um ativo aprovado nos fundamentos atingir uma janela de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"

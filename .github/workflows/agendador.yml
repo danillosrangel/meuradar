@@ -3,6 +3,7 @@ name: Radar 24h Cripto e B3
 
 on:
   schedule:
+    # Roda a cada hora (sempre aos 15 minutos de cada hora no Horário de Brasília / UTC-3)
     - cron: '15 * * * *'
   workflow_dispatch:
 

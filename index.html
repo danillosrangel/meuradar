@@ -63,13 +63,6 @@
       border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
     }
     button.sort-button:hover { color: var(--text); opacity: 1; }
-    .filter-row th { padding: 6px; }
-    .filter-row input {
-      width: 100%; min-width: 82px; padding: 6px;
-      border: 1px solid var(--border); border-radius: 5px;
-      background: var(--bg); color: var(--text); font: inherit;
-    }
-    .filter-row input::placeholder { color: var(--muted); }
     td a { color: var(--accent); }
     tr:hover td { background: rgba(255,255,255,0.03); }
     .empty-msg { padding: 16px; color: var(--muted); font-style: italic; }
@@ -234,13 +227,10 @@
   function obterPreferenciasTabela(classe) {
     let preferencias = preferenciasTabelas[classe];
     if (!preferencias || typeof preferencias !== "object" || Array.isArray(preferencias)) {
-      preferencias = { filtros: {}, ordenacao: null };
+      preferencias = { ordenacao: null };
       preferenciasTabelas[classe] = preferencias;
     }
-    if (!preferencias.filtros || typeof preferencias.filtros !== "object" ||
-        Array.isArray(preferencias.filtros)) {
-      preferencias.filtros = {};
-    }
+    delete preferencias.filtros;
     return preferencias;
   }
 
@@ -258,48 +248,13 @@
     return Number.isFinite(numero) ? numero : null;
   }
 
-  function correspondeAoFiltro(valor, coluna, filtro) {
-    const termo = filtro.trim();
-    if (!termo) return true;
-
-    const numero = obterNumeroDaCelula(coluna, valor);
-    if (numero !== null) {
-      const comparacao = termo.match(/^([<>]=?|=)\s*(-?\d+(?:[.,]\d+)?)$/);
-      if (comparacao) {
-        const limite = Number(comparacao[2].replace(",", "."));
-        if (comparacao[1] === ">") return numero > limite;
-        if (comparacao[1] === ">=") return numero >= limite;
-        if (comparacao[1] === "<") return numero < limite;
-        if (comparacao[1] === "<=") return numero <= limite;
-        return numero === limite;
-      }
-
-      const intervalo = termo.match(/^(-?\d+(?:[.,]\d+)?)\s*\.\.\s*(-?\d+(?:[.,]\d+)?)$/);
-      if (intervalo) {
-        const minimo = Number(intervalo[1].replace(",", "."));
-        const maximo = Number(intervalo[2].replace(",", "."));
-        return numero >= minimo && numero <= maximo;
-      }
-    }
-
-    return String(valor || "—").toLocaleLowerCase()
-      .includes(termo.toLocaleLowerCase());
-  }
-
-  function filtrarOrdenarLinhas(linhas, classe, colunas) {
+  function ordenarLinhas(linhas, classe, colunas) {
     const preferencias = obterPreferenciasTabela(classe);
-    const filtradas = linhas.filter(linha => colunas.every(coluna =>
-      correspondeAoFiltro(
-        linha[coluna] || "—",
-        coluna,
-        String(preferencias.filtros[coluna] || "")
-      )
-    ));
     const ordenacao = preferencias.ordenacao;
-    if (!ordenacao || !colunas.includes(ordenacao.coluna)) return filtradas;
-    if (!["asc", "desc"].includes(ordenacao.direcao)) return filtradas;
+    if (!ordenacao || !colunas.includes(ordenacao.coluna)) return linhas;
+    if (!["asc", "desc"].includes(ordenacao.direcao)) return linhas;
 
-    return filtradas
+    return linhas
       .map((linha, indice) => ({ linha, indice }))
       .sort((a, b) => {
         const valorA = a.linha[ordenacao.coluna] || "—";
@@ -530,7 +485,7 @@
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento.</div>`;
       if (linhas.length > 0) {
         const preferencias = obterPreferenciasTabela(sec.chave);
-        const linhasVisiveis = filtrarOrdenarLinhas(linhas, sec.chave, colunas);
+        const linhasOrdenadas = ordenarLinhas(linhas, sec.chave, colunas);
         const cabecalho = colunas.map(coluna => {
           const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
           const ordenacaoAtiva = preferencias.ordenacao &&
@@ -544,27 +499,17 @@
             : "none";
           return `<th aria-sort="${ariaSort}"><button class="sort-button" type="button" data-sort-table="${sec.chave}" data-sort-column="${coluna}" aria-label="Ordenar por ${escaparHtml(rotulo)}"><span>${escaparHtml(rotulo)}</span><span aria-hidden="true" data-sort-indicator="${coluna}">${indicador}</span></button></th>`;
         }).join("");
-        const filtros = colunas.map(coluna => {
-          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
-          const placeholder = COLUNAS_NUMERICAS_TABELA.has(coluna)
-            ? ">=n, <=n ou min..max"
-            : "Buscar...";
-          const valor = escaparHtml(preferencias.filtros[coluna] || "");
-          return `<th><input type="text" data-filter-table="${sec.chave}" data-filter-column="${coluna}" value="${valor}" placeholder="${placeholder}" aria-label="Filtrar ${escaparHtml(rotulo)}" autocomplete="off"></th>`;
-        }).join("");
-        const corpo = linhasVisiveis.length
-          ? linhasVisiveis.map(linha =>
-            `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
-          ).join("")
-          : `<tr><td class="empty-msg" colspan="${colunas.length}">Nenhum ativo corresponde aos filtros desta tabela.</td></tr>`;
+        const corpo = linhasOrdenadas.map(linha =>
+          `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
+        ).join("");
         tabelaHtml = `
           <div class="table-tools">
-            <span>Filtros atuam somente nos dados recebidos do CSV. Numéricos aceitam >=n, <=n ou min..max.</span>
-            <span data-table-count="${sec.chave}">${linhasVisiveis.length} de ${linhas.length} ativos</span>
-            <button class="secondary" type="button" data-clear-table="${sec.chave}">Limpar filtros e ordem</button>
+            <span>A ordenação altera somente a visualização dos dados recebidos do CSV.</span>
+            <span>${linhas.length} ativos</span>
+            <button class="secondary" type="button" data-clear-order="${sec.chave}">Limpar ordenação</button>
           </div>
           <table>
-            <thead><tr>${cabecalho}</tr><tr class="filter-row">${filtros}</tr></thead>
+            <thead><tr>${cabecalho}</tr></thead>
             <tbody data-table-body="${sec.chave}">${corpo}</tbody>
           </table>`;
       }
@@ -588,18 +533,12 @@
       const corpo = container.querySelector(`[data-table-body="${classe}"]`);
       if (!dados || !corpo) return;
 
-      const linhasVisiveis = filtrarOrdenarLinhas(
+      const linhasOrdenadas = ordenarLinhas(
         dados.linhas, classe, dados.colunas
       );
-      corpo.innerHTML = linhasVisiveis.length
-        ? linhasVisiveis.map(linha =>
-          `<tr>${dados.colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
-        ).join("")
-        : `<tr><td class="empty-msg" colspan="${dados.colunas.length}">Nenhum ativo corresponde aos filtros desta tabela.</td></tr>`;
-      const contador = container.querySelector(`[data-table-count="${classe}"]`);
-      if (contador) {
-        contador.textContent = `${linhasVisiveis.length} de ${dados.linhas.length} ativos`;
-      }
+      corpo.innerHTML = linhasOrdenadas.map(linha =>
+        `<tr>${dados.colunas.map(coluna => renderizarCelulaTabela(linha, coluna)).join("")}</tr>`
+      ).join("");
 
       const preferencias = obterPreferenciasTabela(classe);
       container.querySelectorAll(`[data-sort-table="${classe}"]`).forEach(botao => {
@@ -618,30 +557,15 @@
       });
     }
 
-    container.oninput = evento => {
-      const alvo = evento.target instanceof Element ? evento.target : null;
-      const campo = alvo ? alvo.closest("[data-filter-table]") : null;
-      if (!campo) return;
-
-      const preferencias = obterPreferenciasTabela(campo.dataset.filterTable);
-      preferencias.filtros[campo.dataset.filterColumn] = campo.value;
-      salvarPreferenciasTabelas();
-      atualizarTabela(campo.dataset.filterTable);
-    };
-
     container.onclick = evento => {
       const alvo = evento.target instanceof Element ? evento.target : null;
       if (!alvo) return;
 
-      const limpar = alvo.closest("[data-clear-table]");
+      const limpar = alvo.closest("[data-clear-order]");
       if (limpar) {
-        const classe = limpar.dataset.clearTable;
+        const classe = limpar.dataset.clearOrder;
         const preferencias = obterPreferenciasTabela(classe);
-        preferencias.filtros = {};
         preferencias.ordenacao = null;
-        container.querySelectorAll(`[data-filter-table="${classe}"]`).forEach(campo => {
-          campo.value = "";
-        });
         salvarPreferenciasTabelas();
         atualizarTabela(classe);
         return;

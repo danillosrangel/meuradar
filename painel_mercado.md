@@ -1,5 +1,5 @@
 # 📡 Monitor de Mercado
-**Última atualização:** 2026-12-28 19:51 (Horário de Brasília)
+**Última atualização:** 2026-12-28 20:14 (Horário de Brasília)
 
 > **Termômetro macro:** Juros Elevados / Transição para Corte (Copom) — Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 

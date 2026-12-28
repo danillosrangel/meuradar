@@ -22,6 +22,13 @@ ARQUIVO_HISTORICO = "alertas_enviados.json"
 
 CONFIG_PADRAO = {
     "geral": {"rsi_periodo": 14, "k_suavizacao": 3, "d_suavizacao": 3, "nivel_sobrevenda": 20.0, "rsi_desconto_profundo": 35.0},
+    "legendas_status": [
+        {"selo": "💎 APORTE OURO (Divergência)", "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal."},
+        {"selo": "🟢 APORTE FORTE (Desconto)", "descricao": "StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)."},
+        {"selo": "🏷️ DESCONTO PROFUNDO", "descricao": "Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= 35 ou Banda Inferior de Bollinger). Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D)."},
+        {"selo": "🟡 ACUMULAÇÃO / DCA", "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente."},
+        {"selo": "🔴 AGUARDAR (Esticado)", "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês."}
+    ],
     "macro": {
         "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
         "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
@@ -52,25 +59,25 @@ CONFIG_PADRAO = {
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
 
-
 def carregar_config():
     if os.path.exists(ARQUIVO_CONFIG):
         try:
             with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as f:
                 dados = json.load(f)
-                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
+                                geral = {**CONFIG_PADRAO["geral"], **dados.get("geral", {})}
+                legendas = dados.get("legendas_status", CONFIG_PADRAO["legendas_status"])
                 macro = {**CONFIG_PADRAO["macro"], **dados.get("macro", {})}
                 alocacao = {**CONFIG_PADRAO["alocacao_pilares"], **dados.get("alocacao_pilares", {})}
                 classes = {
                     k: {**CONFIG_PADRAO["classes"][k], **dados.get("classes", {}).get(k, {})}
                     for k in CONFIG_PADRAO["classes"]
                 }
-                return geral, macro, alocacao, classes
+                return geral, legendas, macro, alocacao, classes
         except Exception as e:
             print(f"Erro ao ler {ARQUIVO_CONFIG}, usando padrão: {e}")
-    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["macro"], CONFIG_PADRAO["alocacao_pilares"], CONFIG_PADRAO["classes"]
+    return CONFIG_PADRAO["geral"], CONFIG_PADRAO["legendas_status"], CONFIG_PADRAO["macro"], CONFIG_PADRAO["alocacao_pilares"], CONFIG_PADRAO["classes"]
 
-CFG_GERAL, CFG_MACRO, CFG_ALOCACAO, CONFIG_CLASSES = carregar_config()
+CFG_GERAL, CFG_LEGENDAS, CFG_MACRO, CFG_ALOCACAO, CONFIG_CLASSES = carregar_config()
 
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
@@ -651,16 +658,12 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual."
         ),
     ]
-
+    linhas_legenda = [f"* **{item['selo']}:** {item['descricao']}\n" for item in CFG_LEGENDAS]
     blocos_md = [
         f"# 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: {resumo_pilares})",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
         f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
-        f"* **💎 APORTE OURO (Divergência):** Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal\n",
-        f"* **🟢 APORTE FORTE (Desconto):** StochRSI Semanal <= 20 ou preço encostado na EMA 200 semanal (<= +5%)\n",
-        f"* **🏷️ DESCONTO PROFUNDO:** Ativo excelente bem abaixo da EMA 200 semanal (<= -15%, RSI Semanal <= {RSI_DESCONTO_PROFUNDO:g} ou Banda Inferior de Bollinger). *Gatilho de compra (Telegram):* exige **estabilização no diário** (StochRSI Diário cruzando para cima `K > D`, confirmando que parou de cair no curto prazo)\n",
-        f"* **🟡 ACUMULAÇÃO / DCA:** Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente\n",
-        f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
+        *linhas_legenda
     ]
 
     for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:

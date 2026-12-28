@@ -1,5 +1,5 @@
 # 📡 Monitor de Mercado
-**Última atualização:** 2026-12-28 19:32 (Horário de Brasília)
+**Última atualização:** 2026-12-28 19:51 (Horário de Brasília)
 
 > **Termômetro macro:** Juros Elevados / Transição para Corte (Copom) — Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).
 
@@ -13,7 +13,7 @@
 ---
 ## Ações de Crescimento
 **Top 15** · ROE ↓ · Cresc_Receita ↓
-**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 5000000 · P/L (x): Entre 0.1 e 25 · Crescimento da receita (%): Maior ou igual a 3 · ROE (%): Maior ou igual a 12 · Margem líquida (%): Maior ou igual a 3 · RSI (0–100): Menor ou igual a 35
+**Filtros:** Liquidez média 20d (R$/dia): Maior ou igual a 5000000 · P/L (x): Entre 0.1 e 25 · Crescimento da receita (%): Maior ou igual a 3 · ROE (%): Maior ou igual a 12 · Margem líquida (%): Maior ou igual a 3 · RSI (0–100): Menor ou igual a 35 · SRSI (0–100): Menor ou igual a 20
 **Contexto de juros:** 🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.
 **Impostos:** Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte.
 

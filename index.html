@@ -82,18 +82,18 @@
   </div>
 
   <div class="macro-banner" id="macro-banner">🧭 <strong>Termômetro Macro:</strong> Carregando...</div>
-  <details class="filter-settings" id="painel-config-filtros">
+  <details class="filter-settings" id="painel-config-filtros" open>
     <summary>⚙️ Configurar filtros da geração do monitor</summary>
     <p class="filter-settings-note">
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       A nova seleção de ativos e os alertas serão atualizados na próxima execução automática do monitor.
     </p>
-    <form id="form-config-filtros" hidden onsubmit="salvarFiltrosPainel(event)">
-      <div class="filter-settings-grid" id="campos-config-filtros"></div>
+    <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
+      <div class="filter-settings-grid" id="campos-config-filtros">Carregando configurações...</div>
       <div class="filter-settings-actions">
-        <button class="save-gh" type="submit">💾 Salvar filtros no GitHub</button>
-        <span class="filter-settings-status" id="status-config-filtros" role="status" aria-live="polite"></span>
+        <button class="save-gh" type="submit" disabled>💾 Salvar filtros no GitHub</button>
+        <span class="filter-settings-status" id="status-config-filtros" role="status" aria-live="polite">Carregando configurações...</span>
       </div>
     </form>
   </details>
@@ -314,7 +314,6 @@
 
   function renderizarCamposConfigFiltros(config) {
     const container = document.getElementById("campos-config-filtros");
-    document.getElementById("form-config-filtros").hidden = false;
     container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
       const campos = definicao.campos.map(campo => {
         const escala = campo.escala || 1;
@@ -336,6 +335,8 @@
           <div class="filter-settings-fields">${campos}</div>
         </section>`;
     }).join("");
+    document.querySelector('#form-config-filtros [type="submit"]').disabled = false;
+    document.getElementById("status-config-filtros").textContent = "";
   }
 
   async function salvarFiltrosPainel(evento) {
@@ -421,6 +422,10 @@
       renderizarTabelas(config, ativos);
     } catch (e) {
       document.getElementById("status-carregamento").innerText = "⚠️ Erro ao carregar dados do repositório.";
+      if (!configAtualRadar) {
+        document.getElementById("status-config-filtros").textContent =
+          "Não foi possível carregar os filtros. Verifique a conexão e atualize o painel.";
+      }
       console.error(e);
     }
   }

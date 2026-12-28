@@ -500,7 +500,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 5000000
           }
@@ -508,7 +508,7 @@
         "PL": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 0.1,
             "max": 25
@@ -525,7 +525,7 @@
         "Cresc_Receita": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 3
           }
@@ -533,7 +533,7 @@
         "ROE": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 12
           }
@@ -541,7 +541,7 @@
         "Margem": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "gte",
             "valor": 3
           }
@@ -563,7 +563,7 @@
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "lte",
             "valor": 35
           }
@@ -577,7 +577,7 @@
           "filtro": {
             "ativo": true,
             "operador": "lte",
-            "valor": 20
+            "valor": 35
           }
         },
         {

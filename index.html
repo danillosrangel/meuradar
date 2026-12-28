@@ -55,19 +55,17 @@
       overflow-x: auto; border: 1px solid var(--border); border-top: none;
       border-radius: 0 0 10px 10px; background: var(--card);
     }
-    .table-wrap table { min-width: 900px; table-layout: fixed; }
+    .table-wrap table { width: max-content; min-width: 100%; table-layout: auto; }
     .table-tools {
       display: flex; justify-content: space-between; align-items: center;
       gap: 10px; padding: 10px 12px; color: var(--muted); font-size: 0.8rem;
     }
-    table { width: 100%; border-collapse: collapse; font-size: clamp(0.72rem, 0.78vw, 0.86rem); }
-    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-    th:first-child, td:first-child { width: 9%; }
-    th:last-child, td:last-child { width: 28%; }
+    table { border-collapse: collapse; font-size: clamp(0.72rem, 0.78vw, 0.86rem); }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: pre; vertical-align: top; }
     th { background: #1c2128; color: var(--muted); font-weight: 600; }
     button.sort-button {
       display: inline-flex; align-items: center; gap: 5px; padding: 0;
-      border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left;
+      border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; white-space: pre;
     }
     button.sort-button:hover { color: var(--text); opacity: 1; }
     td a { color: var(--accent); }
@@ -96,7 +94,7 @@
     <p class="filter-settings-note">
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
-      Marque os indicadores que devem filtrar cada classe; os indicadores desmarcados continuam disponíveis nas tabelas.
+      Marque os indicadores que devem filtrar cada classe e escolha separadamente quais colunas exibir nas tabelas.
       O limite Top N e a ordem de classificação de cada classe continuam sendo aplicados. A nova seleção de ativos e os alertas serão atualizados na próxima execução automática do monitor.
     </p>
     <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
@@ -137,6 +135,95 @@
     RSI_Dia: "RSI D",
     Stoch_Dia: "StochRSI D"
   };
+  const DESCRICOES_INDICADORES = {
+    liquidez: {
+      descricao: "Volume financeiro médio negociado por dia; valores maiores tendem a indicar mais facilidade para negociar.",
+      campos: ["liq_min"]
+    },
+    pl: {
+      descricao: "Preço da ação em relação ao lucro por ação; indica quanto se paga pelo lucro.",
+      campos: ["pl_max"]
+    },
+    crescimento_receita: {
+      descricao: "Variação média anual da receita nos últimos cinco anos.",
+      campos: ["cresc_min"]
+    },
+    roe: {
+      descricao: "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio.",
+      campos: ["roe_min"]
+    },
+    margem: {
+      descricao: "Percentual da receita que permanece como lucro líquido.",
+      campos: ["margem_min"]
+    },
+    pvp: {
+      descricao: "Preço da cota em relação ao valor patrimonial por cota.",
+      campos: ["pvp_min", "pvp_max"]
+    },
+    dy: {
+      descricao: "Rendimento distribuído nos últimos 12 meses em relação ao preço do ativo.",
+      campos: ["dy_min", "dy_max"]
+    },
+    divida_pl: {
+      descricao: "Relação entre a dívida da empresa e seu patrimônio líquido.",
+      campos: ["div_pl_max"]
+    },
+    vacancia: {
+      descricao: "Percentual da área imobiliária que está desocupada.",
+      campos: ["vacancia_max"]
+    },
+    ema: {
+      descricao: "Compara o preço atual com a média móvel semanal de longo prazo.",
+      campos: ["fator_ema"]
+    },
+    rsi_semanal: {
+      descricao: "Oscilador de 0 a 100 calculado com dados semanais; o limite máximo seleciona ativos com RSI igual ou abaixo do valor configurado.",
+      campos: ["rsi_max"]
+    },
+    stoch_semanal: {
+      descricao: "StochRSI semanal, oscilador de 0 a 100 baseado no RSI; valores baixos indicam região de sobrevenda.",
+      campos: ["stoch_semanal_max"]
+    }
+  };
+  const DESCRICOES_COLUNAS = {
+    Liquidez: "Volume financeiro médio negociado por dia nos últimos 20 pregões.",
+    DY: "Rendimento distribuído nos últimos 12 meses em relação ao preço do ativo.",
+    PL: "Preço da ação em relação ao lucro por ação.",
+    PVP: "Preço da cota em relação ao valor patrimonial por cota.",
+    Vacancia: "Percentual da área imobiliária que está desocupada.",
+    Cresc_Receita: "Variação da receita nos últimos cinco anos.",
+    ROE: "Retorno sobre o patrimônio líquido.",
+    Margem: "Percentual da receita que permanece como lucro líquido.",
+    Div_PL: "Relação entre a dívida da empresa e seu patrimônio líquido.",
+    Dist_MA_Sem: "Distância percentual do preço até a média móvel semanal de longo prazo.",
+    RSI_Sem: "Valor do RSI calculado com dados semanais, em uma escala de 0 a 100.",
+    Stoch_Sem: "Valor do StochRSI calculado com dados semanais, em uma escala de 0 a 100.",
+    RSI_Dia: "Valor do RSI calculado com dados diários, em uma escala de 0 a 100.",
+    Stoch_Dia: "Valor do StochRSI calculado com dados diários, em uma escala de 0 a 100."
+  };
+  const COLUNAS_TABELA_POR_CLASSE = {
+    Crescimento: [
+      "Ativo", "Preco", "Liquidez", "PL", "PVP", "Cresc_Receita", "ROE",
+      "Margem", "Div_PL", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
+      "Stoch_Dia", "Status"
+    ],
+    Dividendos: [
+      "Ativo", "Preco", "Liquidez", "DY", "PL", "PVP", "ROE", "Div_PL",
+      "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
+    ],
+    FII: [
+      "Ativo", "Preco", "Liquidez", "DY", "PVP", "Vacancia", "Dist_MA_Sem",
+      "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
+    ],
+    ETF: [
+      "Ativo", "Preco", "Liquidez", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem",
+      "RSI_Dia", "Stoch_Dia", "Status"
+    ],
+    Cripto: [
+      "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
+      "Stoch_Dia", "Status"
+    ]
+  };
   const DEFINICOES_FILTROS_PAINEL = [
     {
       classe: "Crescimento",
@@ -149,7 +236,7 @@
         { chave: "margem_min", rotulo: "Margem líquida mínima (%)", step: 0.1, min: 0 },
         { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
         { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
-        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
     {
@@ -165,7 +252,7 @@
         { chave: "pl_max", rotulo: "P/L máximo", step: 0.1, min: 0 },
         { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.1, min: 0 },
         { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
-        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
     {
@@ -180,7 +267,7 @@
         { chave: "pvp_max", rotulo: "P/VP máximo", step: 0.01, min: 0 },
         { chave: "vacancia_max", rotulo: "Vacância máxima (%)", step: 0.1, min: 0, max: 100 },
         { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
-        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
     {
@@ -190,7 +277,7 @@
         { chave: "top_n", rotulo: "Quantidade máxima de candidatos", step: 1, min: 1, max: 1000 },
         { chave: "liq_min", rotulo: "Liquidez mínima (R$ milhões/dia)", step: 0.1, min: 0, escala: 0.000001 },
         { chave: "fator_ema", rotulo: "Preço mínimo vs média semanal (%)", step: 1, min: 0, max: 200, escala: 100 },
-        { chave: "rsi_min", rotulo: "RSI semanal mínimo", step: 1, min: 0, max: 100 }
+        { chave: "rsi_max", rotulo: "RSI semanal máximo", step: 1, min: 0, max: 100 }
       ]
     },
     {
@@ -369,25 +456,57 @@
   function renderizarCamposConfigFiltros(config) {
     const container = document.getElementById("campos-config-filtros");
     container.innerHTML = DEFINICOES_FILTROS_PAINEL.map(definicao => {
-      const filtrosAtivos = config.classes[definicao.classe].filtros_ativos || {};
+      const configClasse = config.classes[definicao.classe];
+      const filtrosAtivos = configClasse.filtros_ativos || {};
       const indicadores = INDICADORES_FILTRAVEIS_POR_CLASSE[definicao.classe]
-        .map(indicador => `
-          <label class="filter-indicator">
+        .map(({ chave, rotulo }) => `
+          <label class="filter-indicator" title="${escaparHtml(DESCRICOES_INDICADORES[chave].descricao)}">
             <input type="checkbox"
+              title="${escaparHtml(DESCRICOES_INDICADORES[chave].descricao)}"
               data-filtro-indicador-classe="${definicao.classe}"
-              data-filtro-indicador-chave="${indicador.chave}"
-              ${filtrosAtivos[indicador.chave] !== false ? "checked" : ""}>
-            ${escaparHtml(indicador.rotulo)}
+              data-filtro-indicador-chave="${chave}"
+              ${filtrosAtivos[chave] !== false ? "checked" : ""}>
+            ${escaparHtml(rotulo)}
           </label>`)
+        .join("");
+      const colunasVisiveis = config.painel && config.painel.colunas_visiveis
+        ? config.painel.colunas_visiveis[definicao.classe] || {}
+        : {};
+      const seletoresColunas = COLUNAS_TABELA_POR_CLASSE[definicao.classe]
+        .filter(coluna => !["Ativo", "Preco", "Status"].includes(coluna))
+        .map(coluna => {
+          const rotulo = ROTULOS_COLUNAS[coluna] || coluna;
+          const descricao = DESCRICOES_COLUNAS[coluna] || `Exibir a coluna ${rotulo} na tabela.`;
+          return `
+            <label class="filter-indicator" title="${escaparHtml(descricao)}">
+              <input type="checkbox"
+                title="${escaparHtml(descricao)}"
+                data-coluna-visibilidade-classe="${definicao.classe}"
+                data-coluna-visibilidade-chave="${coluna}"
+                ${colunasVisiveis[coluna] !== false ? "checked" : ""}>
+              ${escaparHtml(rotulo)}
+            </label>`;
+        })
         .join("");
       const campos = definicao.campos.map(campo => {
         const escala = campo.escala || 1;
-        const valor = Number(config.classes[definicao.classe][campo.chave]) * escala;
+        const valorSalvo = campo.chave === "rsi_max" &&
+          config.classes[definicao.classe].rsi_max === undefined
+          ? config.classes[definicao.classe].rsi_min
+          : config.classes[definicao.classe][campo.chave];
+        const valor = Number(valorSalvo) * escala;
         const maximo = campo.max === undefined ? "" : `max="${campo.max}"`;
+        const indicadorDoCampo = INDICADORES_FILTRAVEIS_POR_CLASSE[definicao.classe]
+          .find(indicador =>
+            DESCRICOES_INDICADORES[indicador.chave].campos.includes(campo.chave)
+          );
+        const descricaoCampo = indicadorDoCampo
+          ? `title="${escaparHtml(DESCRICOES_INDICADORES[indicadorDoCampo.chave].descricao)}"`
+          : "";
         return `
-          <label class="filter-settings-field">
+          <label class="filter-settings-field" ${descricaoCampo}>
             ${escaparHtml(campo.rotulo)}
-            <input type="number" required step="${campo.step}" min="${campo.min}" ${maximo}
+            <input type="number" required step="${campo.step}" min="${campo.min}" ${maximo} ${descricaoCampo}
               value="${escaparHtml(String(valor))}"
               data-filtro-classe="${definicao.classe}"
               data-filtro-chave="${campo.chave}"
@@ -400,6 +519,10 @@
           <div class="filter-indicators">
             <span class="filter-indicators-title">Indicadores usados como filtro</span>
             ${indicadores}
+          </div>
+          <div class="filter-indicators">
+            <span class="filter-indicators-title">Colunas exibidas na tabela</span>
+            ${seletoresColunas}
           </div>
           <div class="filter-settings-fields">${campos}</div>
         </section>`;
@@ -415,6 +538,9 @@
     if (!configAtualRadar || !formulario.reportValidity()) return;
 
     const novaConfig = JSON.parse(JSON.stringify(configAtualRadar));
+    novaConfig.painel = novaConfig.painel || {};
+    novaConfig.painel.colunas_visiveis =
+      novaConfig.painel.colunas_visiveis || {};
     for (const campo of formulario.querySelectorAll("[data-filtro-classe]")) {
       const valor = Number(campo.value);
       const escala = Number(campo.dataset.filtroEscala);
@@ -425,12 +551,22 @@
       novaConfig.classes[campo.dataset.filtroClasse][campo.dataset.filtroChave] =
         valor / escala;
     }
+    for (const definicao of DEFINICOES_FILTROS_PAINEL) {
+      delete novaConfig.classes[definicao.classe].rsi_min;
+    }
     for (const indicador of formulario.querySelectorAll("[data-filtro-indicador-classe]")) {
       const classe = indicador.dataset.filtroIndicadorClasse;
       const chave = indicador.dataset.filtroIndicadorChave;
       novaConfig.classes[classe].filtros_ativos =
         novaConfig.classes[classe].filtros_ativos || {};
       novaConfig.classes[classe].filtros_ativos[chave] = indicador.checked;
+    }
+    for (const coluna of formulario.querySelectorAll("[data-coluna-visibilidade-classe]")) {
+      const classe = coluna.dataset.colunaVisibilidadeClasse;
+      const chave = coluna.dataset.colunaVisibilidadeChave;
+      novaConfig.painel.colunas_visiveis[classe] =
+        novaConfig.painel.colunas_visiveis[classe] || {};
+      novaConfig.painel.colunas_visiveis[classe][chave] = coluna.checked;
     }
 
     const faixas = [
@@ -455,7 +591,7 @@
     try {
       salvou = await salvarConfigGitHub(
         novaConfig,
-        "Atualiza filtros do monitor pelo painel"
+        "Atualiza filtros e colunas do painel"
       );
     } catch (erro) {
       console.error("Falha ao salvar os filtros no GitHub.", erro);
@@ -474,7 +610,7 @@
     renderizarCamposConfigFiltros(configAtualRadar);
     renderizarTabelas(configAtualRadar, ativosAtuaisRadar);
     status.textContent =
-      "✅ Filtros salvos. A nova seleção e os alertas serão atualizados na próxima execução automática do monitor.";
+      "✅ Filtros e colunas salvos. A nova seleção e os alertas serão atualizados na próxima execução automática do monitor.";
   }
 
   async function iniciarRadar() {
@@ -512,6 +648,8 @@
     const c = config.classes;
     const dj = (config.macro && config.macro.decisao_juros) || {};
     const linhasPainel = normalizarLinhasPainel(ativos);
+    const obterRsiMaximo = cfg =>
+      cfg.rsi_max === undefined ? cfg.rsi_min : cfg.rsi_max;
     const indicadorAtivo = (classe, indicador) =>
       !c[classe].filtros_ativos || c[classe].filtros_ativos[indicador] !== false;
     const formatarNumero = valor => Number(valor).toLocaleString("pt-BR", {
@@ -531,7 +669,7 @@
         );
       }
       if (indicadorAtivo(classe, "rsi_semanal")) {
-        regras.push(`RSI semanal >= ${formatarNumero(cfg.rsi_min)}`);
+        regras.push(`RSI semanal <= ${formatarNumero(obterRsiMaximo(cfg))}`);
       }
       return regras.length ? regras.join(" e ") + "." : "Nenhum indicador técnico selecionado.";
     };
@@ -602,32 +740,16 @@
     container.innerHTML = "";
 
     const dadosPorClasse = new Map();
-    const colunasPorClasse = {
-      Crescimento: [
-        "Ativo", "Preco", "Liquidez", "PL", "PVP", "Cresc_Receita", "ROE",
-        "Margem", "Div_PL", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
-        "Stoch_Dia", "Status"
-      ],
-      Dividendos: [
-        "Ativo", "Preco", "Liquidez", "DY", "PL", "PVP", "ROE", "Div_PL",
-        "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
-      ],
-      FII: [
-        "Ativo", "Preco", "Liquidez", "DY", "PVP", "Vacancia", "Dist_MA_Sem",
-        "RSI_Sem", "Stoch_Sem", "RSI_Dia", "Stoch_Dia", "Status"
-      ],
-      ETF: [
-        "Ativo", "Preco", "Liquidez", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem",
-        "RSI_Dia", "Stoch_Dia", "Status"
-      ],
-      Cripto: [
-        "Ativo", "Preco", "Dist_MA_Sem", "RSI_Sem", "Stoch_Sem", "RSI_Dia",
-        "Stoch_Dia", "Status"
-      ]
-    };
+    const colunasSalvas = config.painel && config.painel.colunas_visiveis
+      ? config.painel.colunas_visiveis
+      : {};
     secoes.forEach(sec => {
       const linhas = linhasPainel.filter(r => r.Classe === sec.chave);
-      const colunas = colunasPorClasse[sec.chave];
+      const colunasDaClasse = colunasSalvas[sec.chave] || {};
+      const colunas = COLUNAS_TABELA_POR_CLASSE[sec.chave].filter(coluna =>
+        ["Ativo", "Preco", "Status"].includes(coluna) ||
+        colunasDaClasse[coluna] !== false
+      );
 
       let tabelaHtml = `<div class="empty-msg">Nenhum ativo desta classe foi aprovado pelos critérios selecionados no momento.</div>`;
       if (linhas.length > 0) {

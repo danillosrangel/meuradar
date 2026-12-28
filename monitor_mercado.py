@@ -77,7 +77,7 @@ CONFIG_PADRAO = {
             "margem_min": 3.0,
             "pl_max": 25.0,
             "fator_ema": 0.85,
-            "rsi_min": 35.0,
+            "rsi_max": 35.0,
             "filtros_ativos": {
                 "liquidez": True,
                 "pl": True,
@@ -98,7 +98,7 @@ CONFIG_PADRAO = {
             "pl_max": 18.0,
             "pvp_max": 2.5,
             "fator_ema": 0.80,
-            "rsi_min": 35.0,
+            "rsi_max": 35.0,
             "filtros_ativos": {
                 "liquidez": True,
                 "pl": True,
@@ -119,7 +119,7 @@ CONFIG_PADRAO = {
             "pvp_max": 1.05,
             "vacancia_max": 12.0,
             "fator_ema": 0.70,
-            "rsi_min": 28.0,
+            "rsi_max": 28.0,
             "filtros_ativos": {
                 "liquidez": True,
                 "dy": True,
@@ -133,7 +133,7 @@ CONFIG_PADRAO = {
             "top_n": 15,
             "liq_min": 2000000,
             "fator_ema": 0.85,
-            "rsi_min": 35.0,
+            "rsi_max": 35.0,
             "filtros_ativos": {
                 "liquidez": True,
                 "ema": True,
@@ -187,6 +187,9 @@ def carregar_config():
                 for chave, padrao in CONFIG_PADRAO["classes"].items():
                     classe_salva = dados.get("classes", {}).get(chave, {})
                     classes[chave] = {**padrao, **classe_salva}
+                    if "rsi_max" not in classe_salva and "rsi_min" in classe_salva:
+                        classes[chave]["rsi_max"] = classe_salva["rsi_min"]
+                    classes[chave].pop("rsi_min", None)
                     classes[chave]["filtros_ativos"] = {
                         **padrao.get("filtros_ativos", {}),
                         **classe_salva.get("filtros_ativos", {}),
@@ -838,7 +841,9 @@ def avaliar_ativo_mtf(
     else:
         if usa_ema and preco < val_ma_sem * cfg_classe["fator_ema"]:
             return None
-        if filtro_ativo(cfg_classe, "rsi_semanal") and rsi_sem < cfg_classe["rsi_min"]:
+        if filtro_ativo(cfg_classe, "rsi_semanal") and (
+            pd.isna(rsi_sem) or rsi_sem > cfg_classe["rsi_max"]
+        ):
             return None
 
     div_sem = detectar_divergencia_alta(df_sem)
@@ -1106,7 +1111,7 @@ def descricao_filtro_tecnico(cfg_classe, classe=None):
             "(EMA 200; EMA 50 se histórico insuficiente)"
         )
     if filtro_ativo(cfg_classe, "rsi_semanal"):
-        regras.append(f"RSI semanal >= {cfg_classe['rsi_min']:g}")
+        regras.append(f"RSI semanal <= {cfg_classe['rsi_max']:g}")
     return f"Técnico: {' e '.join(regras)}." if regras else "Técnico: nenhum indicador selecionado."
 
 

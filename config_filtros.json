@@ -58,7 +58,7 @@
       "margem_min": 3,
       "pl_max": 25,
       "fator_ema": 0.85,
-      "rsi_min": 35,
+      "rsi_max": 35,
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
@@ -79,7 +79,7 @@
       "pl_max": 18,
       "pvp_max": 2.5,
       "fator_ema": 0.8,
-      "rsi_min": 35,
+      "rsi_max": 35,
       "filtros_ativos": {
         "liquidez": false,
         "pl": false,
@@ -100,7 +100,7 @@
       "pvp_max": 1.05,
       "vacancia_max": 12,
       "fator_ema": 0.7,
-      "rsi_min": 28,
+      "rsi_max": 28,
       "filtros_ativos": {
         "liquidez": false,
         "dy": false,
@@ -114,7 +114,7 @@
       "top_n": 15,
       "liq_min": 2000000,
       "fator_ema": 0.85,
-      "rsi_min": 35,
+      "rsi_max": 35,
       "filtros_ativos": {
         "liquidez": false,
         "ema": false,

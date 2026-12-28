@@ -183,9 +183,7 @@ def ler_tabela_fundamentus(url, headers):
 
 def obter_universo_b3_dinamico():
     headers = {"User-Agent": "Mozilla/5.0"}
-    ativos_categorizados = (
-        []
-    )  # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
+    ativos_categorizados = []  # Lista de tuplas: (ticker_sa, categoria, vol_minimo, dy_str)
     acoes_conhecidas = set()
 
     try:
@@ -894,35 +892,35 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         (
             f"🚀 Ações de Crescimento (Pilar Ações — {p_acoes}%)",
             "Crescimento",
-            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min']/1_000_000:g}M/dia, P/L <= {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico: >= {int(c_cr['fator_ema']*100)}% EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE | Liquidez >= R$ {c_cr['liq_min'] / 1_000_000:g}M/dia, P/L <= {c_cr['pl_max']:g}, Cresc. Receita 5a >= {c_cr['cresc_min']:g}%, ROE >= {c_cr['roe_min']:g}%, Margem Líq. >= {c_cr['margem_min']:g}% | Técnico: >= {int(c_cr['fator_ema'] * 100)}% EMA 200 e RSI >= {c_cr['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Crescimento']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
             "Dividendos",
-            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY | Liquidez >= R$ {c_dv['liq_min']/1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY {c_dv['dy_min']:g}%–{c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív/PL <= {c_dv['div_pl_max']:g} | Técnico: >= {int(c_dv['fator_ema']*100)}% EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY | Liquidez >= R$ {c_dv['liq_min'] / 1_000_000:g}M/dia, P/L <= {c_dv['pl_max']:g}, P/VP <= {c_dv['pvp_max']:g}, DY {c_dv['dy_min']:g}%–{c_dv['dy_max']:g}%, ROE >= {c_dv['roe_min']:g}%, Dív/PL <= {c_dv['div_pl_max']:g} | Técnico: >= {int(c_dv['fator_ema'] * 100)}% EMA 200 e RSI >= {c_dv['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Dividendos']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
         ),
         (
             f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
             "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY | Liquidez >= R$ {c_fi['liq_min']/1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}, Vacância <= {c_fi['vacancia_max']:g}% | Técnico: >= {int(c_fi['fator_ema']*100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY | Liquidez >= R$ {c_fi['liq_min'] / 1_000_000:g}M/dia, DY {c_fi['dy_min']:g}%–{c_fi['dy_max']:g}%, P/VP {c_fi['pvp_min']:g}–{c_fi['pvp_max']:g}, Vacância <= {c_fi['vacancia_max']:g}% | Técnico: >= {int(c_fi['fator_ema'] * 100)}% EMA 200 e RSI >= {c_fi['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['FII']}",
             "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
         ),
         (
             f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
             "ETF",
-            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min']/1_000_000:g}M/dia | Técnico: >= {int(c_et['fator_ema']*100)}% EMA 200 e RSI >= {c_et['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por Liquidez >= R$ {c_et['liq_min'] / 1_000_000:g}M/dia | Técnico: >= {int(c_et['fator_ema'] * 100)}% EMA 200 e RSI >= {c_et['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['ETF']}",
             "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.",
         ),
         (
             f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
             "Cripto",
-            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance | Técnico: >= {int(c_cp['fator_ema']*100)}% EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
+            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por Volume 24h na Binance | Técnico: >= {int(c_cp['fator_ema'] * 100)}% EMA 200 e RSI >= {c_cp['rsi_min']:g}.",
             f"🧭 *Comprar no ciclo de juros atual?* {dj['Cripto']}",
             "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.",
         ),

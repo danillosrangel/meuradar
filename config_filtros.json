@@ -559,7 +559,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -571,7 +571,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -583,7 +583,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -595,7 +595,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -688,7 +688,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -700,7 +700,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 197,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -712,7 +712,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -724,7 +724,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -800,7 +800,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -812,7 +812,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -824,7 +824,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -836,7 +836,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -883,7 +883,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -895,7 +895,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -907,7 +907,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -919,7 +919,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -973,7 +973,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -985,7 +985,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -997,7 +997,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1009,7 +1009,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1110,7 +1110,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1122,7 +1122,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1134,7 +1134,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1146,7 +1146,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1239,7 +1239,7 @@
         {
           "id": "rsi_1",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1251,7 +1251,7 @@
         {
           "id": "srsi_1",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1wk",
           "exibir": true,
           "filtro": {
@@ -1263,7 +1263,7 @@
         {
           "id": "rsi_2",
           "tipo": "RSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {
@@ -1275,7 +1275,7 @@
         {
           "id": "srsi_2",
           "tipo": "SRSI",
-          "periodo": 200,
+          "periodo": 14,
           "timeframe": "1d",
           "exibir": true,
           "filtro": {

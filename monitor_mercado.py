@@ -650,47 +650,26 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual, enviar_re
         f"* **🔴 AGUARDAR (Esticado):** RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês\n"
     ]
 
-    resumo_blocos = {}
 
-    for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
-        blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
-        df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
+ for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
+     blocos_md.append(f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n")
+     df_classe = df_export[df_export["Classe"] == chave_classe].drop(columns=["Classe"])
 
-        if chave_classe != "Dividendos":
-            df_classe = df_classe.drop(columns=["DY"], errors="ignore")
-        if chave_classe not in ["Crescimento", "Dividendos"]:
-            df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
+     if chave_classe != "Dividendos":
+         df_classe = df_classe.drop(columns=["DY"], errors="ignore")
+     if chave_classe not in ["Crescimento", "Dividendos"]:
+         df_classe = df_classe.drop(columns=["Valuation"], errors="ignore")
 
-        if df_classe.empty:
-            blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
-            resumo_blocos[chave_classe] = "• Nenhuma oportunidade dentro dos critérios no momento."
-        else:
-            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
-            top5 = df_classe.head(5)
-            linhas_resumo = []
-            for _, row in top5.iterrows():
-                extra_dy = f" | DY: {row['DY']}" if chave_classe == "Dividendos" else ""
-                linhas_resumo.append(
-                    f"• *{row['Ativo']}* ({row['Preco']}{extra_dy}) — RSI Sem: {row['RSI_Sem']} | Stoch Sem: {row['Stoch_Sem']}"
-                )
-            resumo_blocos[chave_classe] = "\n".join(linhas_resumo)
+     if df_classe.empty:
+         blocos_md.append("_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n")
+     else:
+         blocos_md.append(df_classe.to_markdown(index=False) + "\n")
 
-    with open("painel_mercado.md", "w", encoding="utf-8") as f:
-        f.write("\n".join(blocos_md))
+ with open("painel_mercado.md", "w", encoding="utf-8") as f:
+     f.write("\n".join(blocos_md))
 
-    if enviar_resumo_domingo:
-        msg = (
-            f"📋 *RADAR SEMANAL - CARTEIRA ({resumo_pilares})*\n"
-            f"🧭 _{CFG_MACRO['cenario_juros']}_\n\n"
-            f"🚀 *AÇÕES DE CRESCIMENTO:*\n{resumo_blocos['Crescimento']}\n\n"
-            f"💰 *PAGADORAS DE DIVIDENDOS:*\n{resumo_blocos['Dividendos']}\n\n"
-            f"🏢 *FUNDOS IMOBILIÁRIOS (FIIs):*\n{resumo_blocos['FII']}\n\n"
-            f"📦 *ETFs (RENDA FIXA / ÍNDICES):*\n{resumo_blocos['ETF']}\n\n"
-            f"🪙 *CRIPTOMOEDAS (TOP {c_cp['top_n']} LIQUIDEZ):*\n{resumo_blocos['Cripto']}"
-        )
-        enviar_telegram(msg)
-        historico["RESUMO_SEMANAL"] = hoje_str
-        salvar_historico(historico)
+    
+        
 def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
     link_painel = "https://danillosrangel.github.io/meuradar/"
     
@@ -773,6 +752,7 @@ def sincronizar_mensagem_fixada(df_export, historico, hoje_str, hora_atual):
 
 def verificar_comando_start(historico):
     url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
+    link_painel = "https://github.io"
     ultimo_id = historico.get("LAST_UPDATE_ID", 0)
     params = {"offset": ultimo_id + 1, "timeout": 5}
 
@@ -800,11 +780,33 @@ def verificar_comando_start(historico):
             historico["LAST_UPDATE_ID"] = maior_id
             salvar_historico(historico)
 
+        if pediu_start:
+            boas_vindas = (
+                f"🤖 *Radar de Investimentos Ativo!*\n\n"
+                f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({link_painel})\n\n"
+                f"🕒 *Quando você receberá mensagens aqui:*\n"
+                f"• *Painel Fixado no Topo:* Atualizado automaticamente de hora em hora **apenas quando houver mudança** nos ativos ou status da tabela.\n"
+                f"• *Alertas Imediatos de Aporte:* Disparados na hora em que um ativo aprovado nos fundamentos atingir uma janela de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
+                f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
+                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão (segunda a sexta, das 10h às 18h).\n\n"
+                f"💡 _Sempre que apagar a conversa ou precisar do link novamente, basta enviar /start._"
+            )
+            requests.post(
+                "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",
+                json={
+                    "chat_id": CHAT_ID,
+                    "text": boas_vindas,
+                    "parse_mode": "Markdown",
+                    "disable_web_page_preview": True
+                },
+                timeout=15
+            )
+
         return pediu_start
     except Exception as e:
         print(f"Erro ao ler comandos do Telegram: {e}")
         return False
-        
+      
 def main():
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -819,20 +821,20 @@ def main():
     historico = {k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes}
     salvar_historico(historico)
 
-    # Se você enviou /start (por exemplo, após apagar o chat), força o reenvio e fixação do painel
+    # Se você enviou /start, envia a mensagem explicativa e recria a mensagem fixada no topo
     if verificar_comando_start(historico):
         historico.pop("PAINEL_MSG_ID", None)
         historico.pop("PAINEL_HASH", None)
         salvar_historico(historico)
-        print("Comando /start detectado: recriando mensagem fixada com o link do painel...")
+        print("Comando /start detectado: mensagem de boas-vindas enviada e painel recriado.")
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
-    enviar_resumo_domingo = (agora_br.weekday() == 6) and (agora_br.hour == 20) and (historico.get("RESUMO_SEMANAL") != hoje_str)
 
     dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
     dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)
 
-    salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual, enviar_resumo_domingo)
+    salvar_painel_e_resumo(dados_cripto + dados_b3, historico, hoje_str, hora_atual)
 
 if __name__ == "__main__":
     main()
+

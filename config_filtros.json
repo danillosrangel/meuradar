@@ -690,9 +690,9 @@
         "unidade": "% a.a.",
         "fonte": "BCB SGS 432",
         "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json",
-        "valor": null,
-        "data_referencia": null,
-        "direcao": null
+        "valor": 13.75,
+        "data_referencia": "2026-12-29",
+        "direcao": "em queda"
       },
       "fed_funds": {
         "rotulo": "Fed Funds efetiva",
@@ -700,21 +700,21 @@
         "fonte": "FRED FEDFUNDS",
         "coluna_csv": "FEDFUNDS",
         "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
-        "valor": null,
-        "data_referencia": null,
-        "direcao": null
+        "valor": 3.88,
+        "data_referencia": "2026-11-01",
+        "direcao": "em alta"
       }
     },
-    "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-    "foco_alocacao": "Hierarquia na Queda da Selic: 1º Ações (maior potencial de alta) | 2º FIIs de Tijolo (renda isenta + valorização) | 3º ETFs Renda Fixa (marcação a mercado) | 4º Cripto (proteção global).",
+    "cenario_juros": "Selic: 13,75 % a.a. (dados de 29/12/2026); Fed Funds efetiva: 3,88 % a.a. (dados de 01/11/2026).",
+    "foco_alocacao": "Trajetória recente: Selic em queda; Fed Funds em alta. Acompanhe esses movimentos como contexto macroeconômico; eles não alteram automaticamente os filtros.",
     "decisao_juros": {
-      "Crescimento": "🏆 PRIORIDADE 1 (Maior Potencial de Alta) — Comprar forte antes dos cortes: a queda da Selic reduz dívidas e multiplica o lucro das empresas.",
-      "Dividendos": "🏆 PRIORIDADE 1 (Travar Yields Altos) — Comprar forte: a migração de capital da Renda Fixa para a Bolsa reprecifica as ações pagadoras.",
-      "FII": "🥈 PRIORIDADE 2 (Focar em FIIs de Tijolo) — Comprar forte: a queda dos juros valoriza as cotas descontadas e torna a renda isenta mais atrativa.",
-      "ETF": "🥉 PRIORIDADE 3 (Antecipação Segura) — Comprar para travar taxas altas (IRFM11/IMAB11) e lucrar na marcação a mercado no início dos cortes.",
-      "Cripto": "⚖️ PILAR DE PROTEÇÃO (Manter DCA Regular) — Depende dos juros nos EUA (Fed); equilibra o risco Brasil e protege o patrimônio em dólar.",
-      "AcoesAmericanas_Crescimento": "Ações do S&P 500 em dólares; considere risco cambial e diversificação internacional.",
-      "AcoesAmericanas_Dividendos": "Ações do S&P 500 em dólares; avalie dividendos e tributação aplicável ao investidor brasileiro."
+      "Crescimento": "Selic: 13,75 % a.a. (em queda; dados de 29/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Dividendos": "Selic: 13,75 % a.a. (em queda; dados de 29/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "FII": "Selic: 13,75 % a.a. (em queda; dados de 29/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "ETF": "Selic: 13,75 % a.a. (em queda; dados de 29/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Cripto": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "AcoesAmericanas_Crescimento": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "AcoesAmericanas_Dividendos": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado."
     }
   },
   "alocacao_pilares": {

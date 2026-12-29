@@ -1553,6 +1553,18 @@ def explicar_contexto_status(contexto, classe_id=None):
     return " ".join(mensagens_contexto_status(contexto, classe_id).values())
 
 
+def resumir_gatilhos_alerta(gatilhos):
+    rotulos = {
+        "ignição semanal com RSI em alta": "ignição semanal",
+        "cruzamento diário com K semanal ≤ 20": "cruzamento diário",
+        "divergências semanal e diária": "divergências RSI semanal/diária",
+    }
+    return " + ".join(
+        rotulos.get(gatilho, "outro gatilho técnico")
+        for gatilho in gatilhos
+    ) or "gatilho técnico confirmado"
+
+
 def detectar_cruzamento_srsi(k_anterior, d_anterior, k_atual, d_atual):
     valores = (k_anterior, d_anterior, k_atual, d_atual)
     if any(valor is None or pd.isna(valor) for valor in valores):
@@ -2069,7 +2081,7 @@ def avaliar_ativo_mtf(
             alertas_ativos.pop(chave_alerta, None)
             return None
 
-    sinais_entrada, explicacao_sinal = avaliar_sinal_entrada(
+    sinais_entrada, _ = avaliar_sinal_entrada(
         df_sem, df_dia, info["classe"]
     )
     divergencias_baixa = sinais_entrada.pop("Divergencias_Baixa")
@@ -2107,35 +2119,33 @@ def avaliar_ativo_mtf(
         sinais_entrada["Detalhes_Status"] = json.dumps(
             contexto, ensure_ascii=False, separators=(",", ":"), allow_nan=False
         )
-        if status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]:
-            explicacao_sinal = explicar_contexto_status(contexto, info["classe"])
-
     if (
         permitir_alerta
         and status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
         and any(gatilho not in alertas_ativos.get(chave_alerta, []) for gatilho in gatilhos)
     ):
         nome_classe = cfg_classe.get("nome", info["classe"])
-        linha_dy = (
-            f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n"
-            if info.get("dy", "—") != "—"
-            else ""
-        )
-        linhas_fundamentais = "".join(
-            f"• *{rotulo}:* {info.get(chave, '—')}\n"
+        indicadores_fundamentais = [
+            f"{rotulo} {info[chave]}"
             for chave, rotulo in (
+                ("dy", "DY 12m"),
                 ("pl", "P/L"),
                 ("pvp", "P/VP"),
                 ("vacancia", "Vacância"),
             )
             if info.get(chave, "—") != "—"
+        ]
+        linha_fundamentais = (
+            f"📊 *Fundamentos:* {' | '.join(indicadores_fundamentais)}\n"
+            if indicadores_fundamentais
+            else ""
         )
         msg = (
             f"{info['emoji']} *SINAL DE ENTRADA [{nome_classe.upper()}] ({hora_atual})*\n"
             f"📌 *Sinal:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
-            f"*Motivo:* {explicacao_sinal}\n"
-            f"{linha_dy}{linhas_fundamentais}"
+            f"*Gatilho:* {resumir_gatilhos_alerta(gatilhos)}\n"
+            f"{linha_fundamentais}"
             f"*{info['extra_label']}:* {info['extra_valor']}"
             f"{' ✅' if liquidez is not None else ''}"
         )

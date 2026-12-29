@@ -272,8 +272,9 @@ class SignalMtfTests(unittest.TestCase):
         self.assertIn(rotulo_ema, mensagem)
         self.assertIn("preço 101.0", mensagem)
         telegram = enviar.call_args.args[0]
-        self.assertIn(rotulo_ema, telegram)
-        self.assertIn("Gatilho ativo:", telegram)
+        self.assertNotIn(rotulo_ema, telegram)
+        self.assertIn("*Gatilho:*", telegram)
+        self.assertNotIn("Filtros ativos da classe", telegram)
         self.assertNotIn('"versao"', telegram)
 
     def test_legacy_status_tooltip_escapes_markdown(self):
@@ -519,6 +520,7 @@ class SignalMtfTests(unittest.TestCase):
         info = {
             "classe": self.classe_id, "nome": "TESTE", "fmt_preco": str,
             "emoji": "🪙",
+            "dy": "24.5%", "pvp": "0.49", "vacancia": "0.0%",
         }
         historico = {}
         estado = {
@@ -544,9 +546,20 @@ class SignalMtfTests(unittest.TestCase):
             avaliar()
             avaliar()
             self.assertEqual(enviar.call_count, 1)
+            mensagem = enviar.call_args.args[0]
+            self.assertIn("*Gatilho:* ignição semanal", mensagem)
+            self.assertIn(
+                "📊 *Fundamentos:* DY 12m 24.5% | P/VP 0.49 | Vacância 0.0%",
+                mensagem,
+            )
+            self.assertNotIn("com RSI em alta", mensagem)
+            self.assertNotIn("*Motivo:*", mensagem)
             estado["Gatilhos_Ativos"] = ["cruzamento diário com K semanal ≤ 20"]
             avaliar()
             self.assertEqual(enviar.call_count, 2)
+            self.assertIn(
+                "*Gatilho:* cruzamento diário", enviar.call_args.args[0]
+            )
             estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"]
             avaliar()
             estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]

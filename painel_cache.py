@@ -14,6 +14,7 @@ def hash_config_geracao(config):
         "perfis_filtros": config["perfis_filtros"],
         "classes": config["classes"],
         "sinais_entrada": config["sinais_entrada"],
+        "estrategias": config["estrategias"],
         "formato_condicoes_indicadores": 2,
     }
     return hashlib.sha256(
@@ -45,7 +46,8 @@ def hash_busca(config):
         if k not in {"mensagens", "visualizacao_indicadores", "colunas"}
     }
     sinais["colunas"] = sorted(config["sinais_entrada"]["colunas"])
-    busca = {"geral": config["geral"], "classes": classes, "perfis": perfis, "sinais": sinais}
+    busca = {"geral": config["geral"], "classes": classes, "perfis": perfis, "sinais": sinais,
+             "estrategias": config["estrategias"]}
     return hashlib.sha256(
         json.dumps(busca, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()

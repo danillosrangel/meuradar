@@ -84,29 +84,33 @@ class MarketCacheTests(unittest.TestCase):
         )
         self.assertEqual(resultado.stdout.strip(), "false")
 
-    def test_main_skips_market_and_telegram_when_panel_is_current(self):
+    def test_main_scans_even_when_panel_is_current(self):
         with (
             patch.object(monitor, "painel_compativel", return_value=True),
             patch.object(monitor, "atualizar_indicadores_juros") as juros,
-            patch.object(monitor, "verificar_comando_start") as telegram,
-            patch.object(monitor, "coletar_e_alertar_criptos") as cripto,
-            patch.object(monitor, "coletar_e_alertar_b3") as b3,
-            patch.object(monitor, "coletar_e_alertar_acoes_americanas") as americanas,
+            patch.object(monitor.TELEGRAM, "verificar_comandos") as telegram,
+            patch.object(monitor, "carregar_historico", return_value={}),
+            patch.object(monitor.os.path, "exists", return_value=True),
+            patch.object(monitor, "salvar_historico"),
+            patch.object(monitor, "salvar_painel_e_resumo"),
+            patch.object(monitor, "registrar_painel"),
+            patch.object(monitor, "coletar_e_alertar_criptos", return_value=[]) as cripto,
+            patch.object(monitor, "coletar_e_alertar_b3", return_value=[]) as b3,
+            patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]) as americanas,
         ):
             monitor.main()
         for chamada in (juros, telegram, cripto, b3, americanas):
-            chamada.assert_not_called()
+            chamada.assert_called_once()
 
     def test_main_scans_and_records_only_after_panel_is_written(self):
         etapas = []
         with (
             patch.object(monitor, "painel_compativel", return_value=False),
-            patch.object(monitor, "mercados_fechados_sem_cache", return_value=[]),
             patch.object(monitor, "atualizar_indicadores_juros"),
             patch.object(monitor, "carregar_historico", return_value={}),
             patch.object(monitor.os.path, "exists", return_value=True),
             patch.object(monitor, "salvar_historico"),
-            patch.object(monitor, "verificar_comando_start"),
+            patch.object(monitor.TELEGRAM, "verificar_comandos"),
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[{"Ativo": "BTC"}]),
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]),
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]),
@@ -116,23 +120,20 @@ class MarketCacheTests(unittest.TestCase):
             monitor.main()
         self.assertEqual(etapas, ["painel", "estado"])
 
-    def test_scan_waits_for_closed_markets_without_compatible_cache(self):
-        agora = datetime(2026, 12, 29, 22, 0, tzinfo=timezone.utc)
-        with patch.object(monitor, "carregar_registros_cache_painel", return_value=None):
-            self.assertEqual(monitor.mercados_fechados_sem_cache(agora), ["B3", "S&P 500"])
-        with patch.object(monitor, "carregar_registros_cache_painel", return_value=[]):
-            self.assertEqual(monitor.mercados_fechados_sem_cache(agora), [])
-        with (
-            patch.object(monitor, "painel_compativel", return_value=False),
-            patch.object(monitor, "mercados_fechados_sem_cache", return_value=["B3"]),
-            patch.object(monitor, "coletar_e_alertar_criptos") as coletar,
-            patch.object(monitor, "salvar_painel_e_resumo") as salvar,
-            patch.object(monitor, "registrar_painel") as registrar,
-        ):
-            monitor.main()
-        coletar.assert_not_called()
-        salvar.assert_not_called()
-        registrar.assert_not_called()
+    def test_closed_market_preserves_previous_data_as_stale_without_signals(self):
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                pd.DataFrame([{
+                    "Classe": "FII", "Ativo": "TESTE", "Status": "🚀 GATILHO ATIVO",
+                    "Resultados_Estrategias": '[{"compra":true}]',
+                }]).to_csv("painel_mercado.csv", index=False)
+                registros = monitor.carregar_registros_desatualizados({"FII"})
+            finally:
+                os.chdir(anterior)
+        self.assertEqual(registros[0]["Status"], "Dados desatualizados")
+        self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
 
     def test_liquidity_uses_configured_period_and_timeframe(self):
         dias = pd.bdate_range("2026-01-05", periods=10)
@@ -297,7 +298,7 @@ class MarketCacheTests(unittest.TestCase):
         resultado = monitor.selecionar_registros_painel(
             registros, 1, [{"indicador": "Liquidez", "direcao": "desc"}]
         )
-        self.assertEqual([item["Ativo"] for item in resultado], ["B"])
+        self.assertEqual([item["Ativo"] for item in resultado], ["B", "A"])
 
     def test_monthly_crypto_indicators_request_enough_daily_history(self):
         classe_id = next(
@@ -601,7 +602,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "avaliar_ativo_mtf", side_effect=avaliar),
         ):
             resultado = monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
-        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA"])
+        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA", "OUTRO"])
 
     def test_closed_b3_uses_empty_cache_without_scanning(self):
         original_cwd = os.getcwd()

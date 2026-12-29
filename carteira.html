@@ -176,10 +176,20 @@
       return;
     }
 
-    configAtual.alocacao_pilares = { Acoes: pAcoes, FII: pFii, ETF: pEtf, Cripto: pCripto };
-    const ok = await salvarConfigGitHub(configAtual, `Atualiza pilares (${pAcoes}/${pFii}/${pEtf}/${pCripto}) via Carteira Web`);
-    if (ok) {
-      alert("✅ Proporções oficiais salvas no config_filtros.json!");
+    const novaConfig = {
+      ...configAtual,
+      alocacao_pilares: { Acoes: pAcoes, FII: pFii, ETF: pEtf, Cripto: pCripto }
+    };
+    try {
+      const ok = await salvarConfigGitHub(novaConfig, `Atualiza pilares (${pAcoes}/${pFii}/${pEtf}/${pCripto}) via Carteira Web`, {
+        secoes: ["alocacao_pilares"], base: configAtual
+      });
+      if (ok) {
+        configAtual = novaConfig;
+        alert("✅ Proporções oficiais salvas no config_filtros.json!");
+      }
+    } catch (erro) {
+      alert(`❌ ${erro.message}`);
     }
   }
 

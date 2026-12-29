@@ -17,7 +17,8 @@ from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
-from painel_cache import hash_config_geracao, painel_compativel, registrar_painel
+from painel_cache import hash_config_geracao, hash_busca, painel_compativel, registrar_painel
+from estrategias import validar_estrategias, avaliar_estrategias
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -57,6 +58,7 @@ def carregar_config():
         "fontes_dados",
         "perfis_filtros",
         "classes",
+        "estrategias",
     )
     ausentes = [chave for chave in obrigatorios if chave not in dados]
     if ausentes:
@@ -68,6 +70,7 @@ def carregar_config():
 
 
 def validar_configuracao(configuracao):
+    validar_estrategias(configuracao["estrategias"])
     cache_mercado = configuracao.get("cache_mercado")
     if not isinstance(cache_mercado, dict) or any(
         isinstance(cache_mercado.get(chave), bool)
@@ -723,7 +726,7 @@ def obter_universo_b3_dinamico():
                     ascending=[ascendente for _, ascendente in ranking],
                     na_position="last",
                 )
-            filtradas = filtradas.drop_duplicates(subset=["Papel"]).head(cfg["top_n"] * 5)
+            filtradas = filtradas.drop_duplicates(subset=["Papel"])
             for _, linha in filtradas.iterrows():
                 ativos.append((
                     f"{linha['Papel']}.SA",
@@ -800,7 +803,7 @@ def obter_universo_b3_dinamico():
                     ascending=[ascendente for _, ascendente in ranking],
                     na_position="last",
                 )
-            for _, linha in fiis.drop_duplicates("Papel").head(cfg["top_n"] * 5).iterrows():
+            for _, linha in fiis.drop_duplicates("Papel").iterrows():
                 ativos.append((
                     f"{linha['Papel']}.SA", classe_id, 0,
                     f"{linha['DY_num']:.1f}%", "—", f"{linha['PVP_num']:.2f}",
@@ -896,7 +899,7 @@ def obter_universo_b3_dinamico():
                     else ("Liquidez",)
                 ),
             )
-            grupo = grupo.sort_values("Liq_num", ascending=False).head(cfg["top_n"] * 5)
+            grupo = grupo.sort_values("Liq_num", ascending=False)
             for _, linha in grupo.iterrows():
                 ativos.append((
                     f"{linha['ticker']}.SA", classe_id, 0, "—", "—", "—",
@@ -922,34 +925,76 @@ def salvar_historico(historico):
         json.dump(historico, f, indent=2)
 
 
-def enviar_telegram(mensagem, historico=None):
-    url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage"
-    texto_completo = (
-        f"{mensagem}\n\n📊 [Abrir Tabela Completa em Tempo Real]({LINK_PAINEL})"
-    )
+class Telegram:
+    def __init__(self, token, chat_id, link):
+        self.url = "https://" + "api.telegram.org/bot" + token
+        self.chat_id = str(chat_id)
+        self.link = link
 
-    destinatarios = {str(CHAT_ID)}
-    if historico and "INSCRITOS" in historico:
-        for uid in historico["INSCRITOS"]:
-            destinatarios.add(str(uid))
-
-    sucesso = True
-    for uid in destinatarios:
-        payload = {
-            "chat_id": uid,
-            "text": texto_completo,
-            "parse_mode": "Markdown",
-            "disable_web_page_preview": True,
-        }
-        try:
-            resp = requests.post(url, json=payload, timeout=15)
-            if resp.status_code != 200:
+    def enviar(self, mensagem, historico=None, destinatarios=None):
+        if destinatarios is None:
+            destinatarios = {self.chat_id} | set(
+                str(uid) for uid in (historico or {}).get("INSCRITOS", [])
+            )
+        sucesso = True
+        for uid in destinatarios:
+            try:
+                resp = requests.post(
+                    self.url + "/sendMessage",
+                    json={
+                        "chat_id": uid,
+                        "text": f"{mensagem}\n\n📊 Abrir painel: {self.link}",
+                        "disable_web_page_preview": True,
+                    },
+                    timeout=15,
+                )
+                if resp.status_code != 200:
+                    sucesso = False
+                    print(f"Erro Telegram para {uid} ({resp.status_code}): {resp.text}")
+                elif not resp.json().get("ok"):
+                    sucesso = False
+                    print(f"Telegram não confirmou a entrega para {uid}.")
+            except (requests.RequestException, ValueError, AttributeError) as erro:
                 sucesso = False
-                print(f"Erro Telegram para {uid} ({resp.status_code}): {resp.text}")
-        except Exception as e:
-            sucesso = False
-            print(f"Erro ao conectar Telegram para {uid}: {e}")
-    return sucesso
+                print(f"Erro ao conectar Telegram para {uid}: {erro}")
+        return sucesso
+
+    def verificar_comandos(self, historico):
+        params = {"offset": historico.get("LAST_UPDATE_ID", 0) + 1, "timeout": 5}
+        inscritos = set(str(uid) for uid in historico.get("INSCRITOS", [self.chat_id]))
+        inscritos.add(self.chat_id)
+        try:
+            resposta = requests.get(self.url + "/getUpdates", params=params, timeout=10)
+            resposta.raise_for_status()
+            dados = resposta.json()
+            if not dados.get("ok"):
+                print("Telegram recusou a consulta de comandos.")
+                return False
+            maior_id = historico.get("LAST_UPDATE_ID", 0)
+            novos = set()
+            for item in dados.get("result", []):
+                maior_id = max(maior_id, item.get("update_id", 0))
+                mensagem = item.get("message", {})
+                uid = str(mensagem.get("chat", {}).get("id", ""))
+                texto = mensagem.get("text", "").strip().lower()
+                if uid and (texto.startswith("/start") or texto.startswith("/mercado")):
+                    inscritos.add(uid)
+                    novos.add(uid)
+            historico["INSCRITOS"] = list(inscritos)
+            historico["LAST_UPDATE_ID"] = maior_id
+            salvar_historico(historico)
+            if novos:
+                return self.enviar(
+                    "🤖 Radar de Investimentos ativo. As estratégias habilitadas são avaliadas periodicamente.",
+                    destinatarios=novos,
+                )
+            return True
+        except (requests.RequestException, ValueError, TypeError) as erro:
+            print(f"Erro ao ler comandos do Telegram: {erro}")
+            return False
+
+
+TELEGRAM = Telegram(TELEGRAM_TOKEN, CHAT_ID, LINK_PAINEL)
 
 
 def obter_top_criptos_binance(top_n=35):
@@ -1932,6 +1977,22 @@ def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
     return valores, aprovados, cruzamentos
 
 
+def regra_estrategia_ativa(indicador, tipos, operadores=None):
+    def corresponde(regra):
+        if regra["tipo"] == "grupo":
+            return any(corresponde(filho) for filho in regra["condicoes"])
+        return (
+            regra["tipo"] in tipos
+            and regra["periodo"] == indicador["periodo"]
+            and regra["tempo"] == indicador["timeframe"]
+            and (operadores is None or regra["operador"] in operadores)
+        )
+    return any(
+        perfil["ativa"] and any(corresponde(etapa["regra"]) for etapa in perfil["etapas"])
+        for perfil in CFG_CONFIG["estrategias"]
+    )
+
+
 def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
     condicoes = []
     mensagens = CFG_SINAIS_ENTRADA["mensagens"]
@@ -1949,6 +2010,7 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
         indicador["tipo"] == "RSI"
         and indicador["periodo"] == RSI_PERIODO
         and timeframe in ("1wk", "1d")
+        and regra_estrategia_ativa(indicador, {"DIVERGENCIA_RSI"})
     ):
         divergencia = sinais.get(
             "Divergencia_Sem" if timeframe == "1wk" else "Divergencia_Dia"
@@ -1958,7 +2020,9 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
         divergencia_baixa = condicoes_internas.get(f"div_{timeframe}")
         if divergencia_baixa in ("Clássica", "Oculta"):
             adicionar_divergencia(divergencia_baixa, "baixa", "🔀⬇️")
-    if indicador["tipo"] == "SRSI":
+    if indicador["tipo"] == "SRSI" and regra_estrategia_ativa(
+        indicador, {"SRSI_K"}, {"cruza_acima", "cruza_abaixo"}
+    ):
         cruzamento = condicoes_internas.get(indicador["id"])
         correspondencia = re.fullmatch(
             r"(alta|baixa)(?:@(\d+))?", cruzamento or ""
@@ -2056,6 +2120,57 @@ def calcular_liquidez_media(df_dia, periodo, timeframe, fonte):
     return resultado if math.isfinite(resultado) else None
 
 
+def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None):
+    agora = _obter_agora_fonte(fonte, agora)
+
+    def obter_serie(tempo, candle):
+        serie = obter_fechamentos_tempo_grafico(df_sem, df_dia, tempo)
+        if candle == "fechado":
+            if tempo == "1d":
+                return obter_fechamentos_diarios_confirmados(serie, fonte, agora)
+            return _remover_periodo_em_formacao(serie, tempo, fonte, agora)
+        return serie
+
+    def divergencia(serie, rsi, regra):
+        config = CFG_SINAIS_ENTRADA["divergencia_rsi"]
+        tempo = regra["tempo"]
+        janela = config["janela_por_tempo"][tempo]
+        if len(serie) < janela or rsi.tail(janela).notna().sum() < config["ordem_pivo"] * 2 + 2:
+            return None, None
+        dados = pd.DataFrame({"Close": serie, "rsi": rsi})
+        detector = detectar_divergencia_alta if regra["operador"] == "alta" else detectar_divergencia_baixa
+        resultado = detector(
+            dados, janela=janela, ordem=config["ordem_pivo"],
+            recencia_max_periodos=config["recencia_max_periodos_por_tempo"][tempo],
+            distancia_min_periodos=config["distancia_min_periodos"],
+            coluna_oscilador="rsi", tipos_aceitos=config["tipos_aceitos"],
+        )
+        return bool(resultado), resultado
+
+    return avaliar_estrategias(
+        CFG_CONFIG["estrategias"], obter_serie, divergencia,
+        (K_SUAVIZACAO, D_SUAVIZACAO),
+    )
+
+
+def configuracao_atual_para_alerta():
+    url = "https://raw.githubusercontent.com/danillosrangel/meuradar/main/config_filtros.json"
+    try:
+        resposta = requests.get(
+            url, params={"t": datetime.now(timezone.utc).isoformat()},
+            timeout=15, headers={"Cache-Control": "no-cache"},
+        )
+        resposta.raise_for_status()
+        atual = resposta.json()
+        if hash_busca(atual) != hash_busca(CFG_CONFIG):
+            print("Alerta adiado: configuração alterada durante a varredura.")
+            return False
+        return True
+    except (requests.RequestException, ValueError, KeyError, TypeError) as erro:
+        print(f"Alerta adiado: não foi possível confirmar a configuração atual: {erro}")
+        return False
+
+
 def avaliar_ativo_mtf(
     df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
 ):
@@ -2063,7 +2178,7 @@ def avaliar_ativo_mtf(
         return None
 
     cfg_classe = CONFIG_CLASSES[info["classe"]]
-    alertas_ativos = historico.setdefault("SINAIS_ATIVOS", {})
+    alertas_ativos = historico.setdefault("ALERTAS_ESTRATEGIAS", {})
     chave_alerta = f"{info['classe']}:{info['nome']}"
     preco = float(df_dia["Close"].iloc[-1])
     preco_fmt = info["fmt_preco"](preco)
@@ -2098,7 +2213,8 @@ def avaliar_ativo_mtf(
         calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco)
     )
     if not indicadores_criados_aprovados:
-        alertas_ativos.pop(chave_alerta, None)
+        for estados in alertas_ativos.values():
+            estados.pop(chave_alerta, None)
         return None
     valores_prontos = {
         "Preco": preco,
@@ -2118,83 +2234,54 @@ def avaliar_ativo_mtf(
         if regra.get("ativo") and not avaliar_regra(
             valores_prontos.get(identificador), regra, preco
         ):
-            alertas_ativos.pop(chave_alerta, None)
+            for estados in alertas_ativos.values():
+                estados.pop(chave_alerta, None)
             return None
 
     sinais_entrada, _ = avaliar_sinal_entrada(
         df_sem, df_dia, info["classe"]
     )
     divergencias_baixa = sinais_entrada.pop("Divergencias_Baixa")
-    gatilhos = sinais_entrada.pop("Gatilhos_Ativos", [])
-    status = sinais_entrada["Status"]
-    if status == CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]:
-        alertas_ativos.pop(chave_alerta, None)
-        return None
-    if status != CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]:
-        alertas_ativos.pop(chave_alerta, None)
-    detalhes = sinais_entrada.get("Detalhes_Status", "")
-    if detalhes.startswith("{"):
-        contexto = json.loads(detalhes)
-
-        def registrar_filtro(identificador, valor, regra):
-            item = {
-                "indicador": identificador,
-                "rotulo": metadados_indicador(info["classe"], identificador, True)["rotulo"],
-                "valor": float(valor),
-                "regra": regra,
-            }
-            if regra["operador"] in ("price_above", "price_below"):
-                item["preco"] = float(preco)
-            return item
-
-        contexto["filtros"] = [
-            registrar_filtro(identificador, valores_prontos[identificador], estado["filtro"])
-            for identificador, estado in cfg_classe.get("indicadores_prontos", {}).items()
-            if estado.get("filtro", {}).get("ativo")
-        ] + [
-            registrar_filtro(indicador["id"], valores_criados[indicador["id"]], indicador["filtro"])
-            for indicador in cfg_classe.get("indicadores_criados", [])
-            if indicador.get("filtro", {}).get("ativo")
-        ]
-        sinais_entrada["Detalhes_Status"] = json.dumps(
-            contexto, ensure_ascii=False, separators=(",", ":"), allow_nan=False
-        )
-    if (
-        permitir_alerta
-        and status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
-        and any(gatilho not in alertas_ativos.get(chave_alerta, []) for gatilho in gatilhos)
-    ):
-        nome_classe = cfg_classe.get("nome", info["classe"])
-        indicadores_fundamentais = [
-            f"{rotulo} {info[chave]}"
-            for chave, rotulo in (
-                ("dy", "DY 12m"),
-                ("pl", "P/L"),
-                ("pvp", "P/VP"),
-                ("vacancia", "Vacância"),
+    sinais_entrada.pop("Gatilhos_Ativos", None)
+    resultados = avaliar_perfis_estrategia(df_sem, df_dia, cfg_classe["fonte"])
+    perfis = {perfil["id"]: perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]}
+    for resultado in resultados:
+        perfil = perfis[resultado["id"]]
+        estados = alertas_ativos.setdefault(perfil["id"], {})
+        if estados.get("_revisao") != perfil["revisao"]:
+            estados.clear()
+            estados["_revisao"] = perfil["revisao"]
+        if not resultado["compra"]:
+            estados.pop(chave_alerta, None)
+        elif permitir_alerta:
+            msg = (
+                f"{info['emoji']} SINAL DE ENTRADA [{cfg_classe.get('nome', info['classe'])}] ({hora_atual})\n"
+                f"Estratégia: {perfil['nome']}\n"
+                f"Ativo: {info['nome']} | Cotação: {preco_fmt}\n"
+                f"{perfil['mensagem']}"
             )
-            if info.get(chave, "—") != "—"
-        ]
-        linha_fundamentais = (
-            f"📊 *Fundamentos:* {' | '.join(indicadores_fundamentais)}\n"
-            if indicadores_fundamentais
-            else ""
-        )
-        msg = (
-            f"{info['emoji']} *SINAL DE ENTRADA [{nome_classe.upper()}] ({hora_atual})*\n"
-            f"📌 *Sinal:* {status}\n"
-            f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
-            f"*Gatilho:* {resumir_gatilhos_alerta(gatilhos)}\n"
-            f"{linha_fundamentais}"
-            f"*{info['extra_label']}:* {info['extra_valor']}"
-            f"{' ✅' if liquidez is not None else ''}"
-        )
-        if enviar_telegram(msg, historico):
-            alertas_ativos[chave_alerta] = gatilhos
-    elif status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"] and chave_alerta in alertas_ativos:
-        alertas_ativos[chave_alerta] = [
-            gatilho for gatilho in alertas_ativos[chave_alerta] if gatilho in gatilhos
-        ]
+            enviados = set(estados.get(chave_alerta, []))
+            destinatarios = {TELEGRAM.chat_id} | set(str(uid) for uid in historico.get("INSCRITOS", []))
+            pendentes = destinatarios - enviados
+            if pendentes and configuracao_atual_para_alerta():
+                for uid in pendentes:
+                    if TELEGRAM.enviar(msg, destinatarios={uid}):
+                        enviados.add(uid)
+                        estados[chave_alerta] = sorted(enviados)
+                        salvar_historico(historico)
+    rotulos = CFG_SINAIS_ENTRADA["rotulos"]
+    compra = any(resultado["compra"] for resultado in resultados)
+    preparado = any(
+        len(resultado["etapas"]) > 1
+        and all(etapa["resultado"]["atendida"] is True for etapa in resultado["etapas"][:-1])
+        for resultado in resultados
+    )
+    sinais_entrada["Status"] = (
+        rotulos["compra_mtf"] if compra
+        else rotulos["aguardando_gatilho"] if preparado
+        else rotulos["sem_sinal"]
+    )
+    sinais_entrada["Detalhes_Status"] = ""
 
     registro = {
         "Classe": info["classe"],
@@ -2211,6 +2298,7 @@ def avaliar_ativo_mtf(
         "Margem": info.get("margem", "—"),
         "Div_PL": info.get("div_pl", "—"),
         **sinais_entrada,
+        "Resultados_Estrategias": json.dumps(resultados, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
         "Condicoes_Indicadores": ";".join(
             [
                 f"{identificador}:{direcao}"
@@ -2262,8 +2350,6 @@ def avaliar_ativo_mtf(
 
 
 def selecionar_registros_painel(registros, limite, ranking=()):
-    rotulos = CFG_SINAIS_ENTRADA["rotulos"]
-    destaques = {rotulos["compra_mtf"], rotulos["aguardando_gatilho"]}
     if any(item["indicador"] == "Liquidez" for item in ranking):
         registros = list(registros)
         for item in reversed(ranking):
@@ -2277,11 +2363,7 @@ def selecionar_registros_painel(registros, limite, ranking=()):
                 return (0, -valor if inverso else valor)
 
             registros.sort(key=chave)
-    return [
-        registro
-        for indice, registro in enumerate(registros)
-        if indice < limite or registro["Status"] in destaques
-    ]
+    return list(registros)
 
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
@@ -2294,8 +2376,7 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     ]
     if not classes:
         return registros
-    maior_top = max(cfg["top_n"] for _, cfg in classes)
-    ativos = obter_top_criptos_binance(maior_top)
+    ativos = obter_top_criptos_binance(None)
     simbolos = [ativo[0] for ativo in ativos]
     precos = {ativo[0]: ativo[2] for ativo in ativos}
     volumes_24h = {ativo[0]: ativo[1] for ativo in ativos}
@@ -2331,6 +2412,7 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                 lambda: obter_candles_binance(simbolo, "1d", limite=limite_diario),
                 lambda: obter_candles_binance(simbolo, "1d", limite=5),
                 max_barras=limite_diario,
+                minimo_barras=2,
                 atualizar_volume=True,
             )
             if df_dia is None:
@@ -2343,8 +2425,6 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             moeda = simbolo.replace("USDT", "")
             volume = volumes_24h[simbolo]
             for classe_id, cfg in classes:
-                if simbolo not in simbolos[: cfg["top_n"]]:
-                    continue
                 info = {
                     "classe": classe_id,
                     "nome": moeda,
@@ -2494,8 +2574,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         )
         if cache is not None:
             return cache
-        print("S&P 500 fechado sem cache compatível; varredura externa ignorada.")
-        return []
+        return carregar_registros_desatualizados({classe_id for classe_id, _ in classes})
     simbolos = obter_constituintes_sp500()
     # Um histórico ausente ou curto não deve causar novas consultas de fundamentos.
     simbolos = [
@@ -2678,7 +2757,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 if tipo == "recente" and not atualizacao.empty:
                     atualizacao = mesclar_historicos(anterior, atualizacao, 1300)
                 atualizacao = atualizacao.dropna(subset=["Close"])
-                if len(atualizacao) < 60:
+                if len(atualizacao) < 2:
                     if anterior is None:
                         historicos[simbolo] = pd.DataFrame()
                         salvar_cache_historico(
@@ -2713,10 +2792,10 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
             if df_dia.empty or "Close" not in df_dia.columns:
                 continue
             df_dia = df_dia.dropna(subset=["Close"])
-            if len(df_dia) < 60:
+            if len(df_dia) < 2:
                 continue
             df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
-            if len(df_sem) < 2:
+            if df_sem.empty:
                 continue
             valores = {
                 "preco": candidato.get("Preco_num"),
@@ -2787,6 +2866,7 @@ def colunas_obrigatorias_cache(classes):
         "Hash_Config_Geracao",
         "Condicoes_Indicadores",
         "Detalhes_Status",
+        "Resultados_Estrategias",
         "Parametros_Liquidez",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
@@ -2814,6 +2894,25 @@ def carregar_registros_cache_painel(classes):
     ).to_dict("records")
 
 
+def carregar_registros_desatualizados(classes):
+    if not os.path.exists("painel_mercado.csv"):
+        print("Mercado fechado e nenhum painel anterior disponível.")
+        return []
+    try:
+        dados = pd.read_csv("painel_mercado.csv").fillna("")
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as erro:
+        raise RuntimeError(f"Não foi possível preservar o painel anterior: {erro}") from erro
+    if "Classe" not in dados:
+        raise ValueError("O painel anterior não possui a coluna Classe.")
+    registros = dados[dados["Classe"].isin(classes)].to_dict("records")
+    for registro in registros:
+        registro["Status"] = "Dados desatualizados"
+        registro["Detalhes_Status"] = ""
+        registro["Resultados_Estrategias"] = "[]"
+    print("Mercado fechado: preservando dados anteriores marcados como desatualizados.")
+    return registros
+
+
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     classes_b3 = {
         classe_id
@@ -2824,8 +2923,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         cache = carregar_registros_cache_painel(classes_b3)
         if cache is not None:
             return cache
-        print("B3 fechada sem cache compatível; varredura externa ignorada.")
-        return []
+        return carregar_registros_desatualizados(classes_b3)
 
     registros = []
     candidatos_universo = obter_universo_b3_dinamico()
@@ -2864,10 +2962,11 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                     preco_referencia,
                     lambda: buscar_historico("5y"),
                     lambda: buscar_historico("5d"),
+                    minimo_barras=2,
                     atualizar_volume=True,
                 )
             df_dia = historicos_por_ticker[ticker]
-            if df_dia is None or len(df_dia) < 60:
+            if df_dia is None or len(df_dia) < 2:
                 continue
             historicos_validos.add(ticker)
             df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
@@ -3013,6 +3112,25 @@ def formatar_status_markdown(status, detalhes, classe_id):
     )
 
 
+def formatar_estrategias_markdown(valor):
+    if not isinstance(valor, str) or not valor:
+        return "Aguardando avaliação"
+    resultados = json.loads(valor)
+    if not resultados:
+        return "Sem estratégia ativa"
+    partes = []
+    for resultado in resultados:
+        etapas = []
+        for etapa in resultado["etapas"]:
+            atendida = etapa["resultado"]["atendida"]
+            icone = "✅" if atendida is True else "❌" if atendida is False else "⚪"
+            texto = f"{icone} {etapa['nome']}"
+            ajuda = f"{etapa['descricao']} Exemplo: {etapa['exemplo']}"
+            etapas.append(f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto).replace("|", "&#124;")}</span>')
+        partes.append(f"{escape(resultado['nome']).replace('|', '&#124;')}: {' '.join(etapas)}")
+    return "<br>".join(partes)
+
+
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
     identificadores = []
     for classe in CONFIG_CLASSES.values():
@@ -3029,6 +3147,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         *CFG_SINAIS_ENTRADA["colunas"],
         "Condicoes_Indicadores",
         "Detalhes_Status",
+        "Resultados_Estrategias",
         "Parametros_Liquidez",
         "Status",
     ]
@@ -3053,9 +3172,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "# 📡 Monitor de Mercado",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)",
         f"\n> **Termômetro macro:** {macro.get('cenario_juros', '')} — {macro.get('foco_alocacao', '')}",
-        "\n> 🔀⬆️ / 🔀⬇️ divergência de alta / baixa confirmada no RSI (candles fechados); "
-        "🟢⬆️ / 🔴⬇️ último cruzamento de K sobre / sob D no StochRSI "
-        "(o candle atual pode estar em formação).",
+        "\n> ✅ condição atendida · ❌ não atendida · ⚪ histórico insuficiente.",
         "",
     ]
     linhas.extend(
@@ -3069,10 +3186,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             f"{item['indicador']} {'↑' if item['direcao'] == 'asc' else '↓'}"
             for item in classe.get("ranking", [])
         )
-        linhas.append(
-            f"**Top {classe['top_n']} + ativos com sinal ou aguardando gatilho**"
-            + (f" · {ranking}" if ranking else "")
-        )
+        linhas.append("**Ativos aprovados pelos filtros**" + (f" · {ranking}" if ranking else ""))
         regras = []
         for identificador, estado in classe.get("indicadores_prontos", {}).items():
             filtro = estado.get("filtro", {})
@@ -3123,11 +3237,12 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         ]
         dados_classe = df_export[df_export["Classe"] == classe_id]
         tabela = dados_classe[colunas_classe].copy()
-        if not dados_classe.empty and "Detalhes_Status" in dados_classe.columns and "Status" in tabela.columns:
+        if not dados_classe.empty and "Status" in tabela.columns:
             tabela["Status"] = dados_classe.apply(
-                lambda linha: formatar_status_markdown(
-                    linha["Status"], linha["Detalhes_Status"], classe_id
-                ), axis=1
+                lambda linha: "Dados desatualizados"
+                if linha["Status"] == "Dados desatualizados"
+                else formatar_estrategias_markdown(linha.get("Resultados_Estrategias")),
+                axis=1,
             )
         for indicador in classe.get("indicadores_criados", []):
             identificador = indicador["id"]
@@ -3175,125 +3290,29 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         arquivo.write("\n".join(linhas))
 
 
-def verificar_comando_start(historico):
-    url = "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/getUpdates"
-    ultimo_id = historico.get("LAST_UPDATE_ID", 0)
-    params = {"offset": ultimo_id + 1, "timeout": 5}
-
-    inscritos = set(str(x) for x in historico.get("INSCRITOS", [str(CHAT_ID)]))
-    inscritos.add(str(CHAT_ID))
-
-    try:
-        resp = requests.get(url, params=params, timeout=10).json()
-        if not resp.get("ok"):
-            return
-
-        maior_id = ultimo_id
-        novos_pedidos = set()
-
-        for item in resp.get("result", []):
-            update_id = item.get("update_id", 0)
-            if update_id > maior_id:
-                maior_id = update_id
-
-            msg = item.get("message", {})
-            chat_remetente = str(msg.get("chat", {}).get("id", ""))
-            texto = msg.get("text", "").strip().lower()
-
-            if chat_remetente and (
-                texto.startswith("/start") or texto.startswith("/mercado")
-            ):
-                inscritos.add(chat_remetente)
-                novos_pedidos.add(chat_remetente)
-
-        historico["INSCRITOS"] = list(inscritos)
-        if maior_id > ultimo_id:
-            historico["LAST_UPDATE_ID"] = maior_id
-        salvar_historico(historico)
-
-        for uid in novos_pedidos:
-            boas_vindas = (
-                f"🤖 *Radar de Investimentos Ativo!*\n\n"
-                f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"
-                f"🕒 *Como funcionam as mensagens aqui:*\n"
-                f"• *1. Boas-vindas (/start):* Envia este link direto para o painel (dica: fixe esta mensagem no topo do chat).\n"
-                f"• *2. Gatilho de aporte:* pré-requisitos mensal, semanal e trava diária aprovados, seguidos de ignição semanal, cruzamento diário em fundo semanal ou divergências semanal e diária.\n"
-                f"  ↳ Uma varredura ocorre quando os filtros mudam; sem alterações, o painel é reutilizado e não há novos alertas."
-            )
-            requests.post(
-                "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",
-                json={
-                    "chat_id": uid,
-                    "text": boas_vindas,
-                    "parse_mode": "Markdown",
-                    "disable_web_page_preview": True,
-                },
-                timeout=15,
-            )
-            print(f"Novo usuário cadastrado e respondido: {uid}")
-
-    except Exception as e:
-        print(f"Erro ao ler comandos do Telegram: {e}")
-        return False
-
-
-def mercados_fechados_sem_cache(agora_br):
-    agora_ny = agora_br.astimezone(ZoneInfo("America/New_York"))
-    minuto_ny = agora_ny.hour * 60 + agora_ny.minute
-    mercados = (
-        (
-            "B3",
-            {"acoes_b3", "fii_b3", "etf_b3"},
-            agora_br.weekday() < 5 and 10 <= agora_br.hour < 18,
-        ),
-        (
-            "S&P 500",
-            {"acoes_sp500"},
-            agora_ny.weekday() < 5 and 570 <= minuto_ny < 960,
-        ),
-    )
-    pendentes = []
-    for nome, fontes, aberto in mercados:
-        classes = {
-            classe_id for classe_id, cfg in CONFIG_CLASSES.items()
-            if cfg.get("fonte") in fontes
-        }
-        if classes and not aberto and carregar_registros_cache_painel(classes) is None:
-            pendentes.append(nome)
-    return pendentes
-
-
 def main():
-    # Sem alteração nos filtros, mantém os dados e não consulta mercado ou Telegram.
-    if painel_compativel(CFG_CONFIG):
-        print("Filtros sem alterações: reutilizando o painel existente, sem novas consultas.")
-        return
-
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
-    pendentes = mercados_fechados_sem_cache(agora_br)
-    if pendentes:
-        print(
-            "Varredura adiada para preservar o painel: mercado fechado sem cache "
-            f"compatível ({', '.join(pendentes)})."
-        )
-        return
-
     atualizar_indicadores_juros()
     hoje_str = agora_br.strftime("%Y-%m-%d")
     hora_atual = agora_br.strftime("%H:%M")
 
     historico = carregar_historico()
     if not os.path.exists(ARQUIVO_HISTORICO):
-        enviar_telegram(
-            "🤖 *Radar de Mercado conectado com sucesso!* Você receberá alertas automáticos aqui sempre que surgirem oportunidades."
+        TELEGRAM.enviar(
+            "🤖 Radar de Mercado conectado. Você receberá alertas das estratégias ativas."
         )
 
-    chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS", "SINAIS_ATIVOS"}
+    chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS", "ALERTAS_ESTRATEGIAS"}
     historico = {
         k: v for k, v in historico.items() if k in chaves_permanentes
     }
+    ativos = {perfil["id"] for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]}
+    historico["ALERTAS_ESTRATEGIAS"] = {
+        chave: valor for chave, valor in historico.get("ALERTAS_ESTRATEGIAS", {}).items()
+        if chave in ativos
+    }
     salvar_historico(historico)
-    verificar_comando_start(historico)
+    TELEGRAM.verificar_comandos(historico)
 
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour < 18)
 

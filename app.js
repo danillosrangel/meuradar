@@ -139,7 +139,7 @@ async function carregarDadosRadar() {
 }
 
 
-async function salvarConfigGitHub(novoConfig, mensagemCommit) {
+async function salvarConfigGitHub(novoConfig, mensagemCommit, edicaoParcial = null) {
   let token = localStorage.getItem("gh_pat_radar");
   if (!token) {
     token = prompt("🔐 Área Administrativa: cole seu GitHub Token (Contents: Read & Write) para salvar:");
@@ -160,6 +160,16 @@ async function salvarConfigGitHub(novoConfig, mensagemCommit) {
   }
 
   const fileData = await getResp.json();
+  if (edicaoParcial) {
+    const atual = JSON.parse(decodeURIComponent(escape(atob(fileData.content.replace(/\s/g, "")))));
+    for (const chave of edicaoParcial.secoes) {
+      if (JSON.stringify(atual[chave]) !== JSON.stringify(edicaoParcial.base[chave])) {
+        throw new Error("Estas configurações foram alteradas em outra sessão. Atualize a página antes de salvar.");
+      }
+      atual[chave] = novoConfig[chave];
+    }
+    novoConfig = atual;
+  }
   const conteudoBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(novoConfig, null, 2))));
 
   const putResp = await fetch(apiUrl, {

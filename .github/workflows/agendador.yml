@@ -36,17 +36,11 @@ jobs:
       - name: Atualizar código e filtros
         run: git pull --ff-only origin main
 
-      # Evita instalar dependências e consultar serviços se o painel ainda corresponde aos filtros.
-      - name: Verificar se o painel pode ser reutilizado
+      - name: Preparar avaliação periódica
         id: painel
         run: |
-          resultado="$(python painel_cache.py verificar)"
-          echo "$resultado" >> "$GITHUB_OUTPUT"
-          if [ "$resultado" = "reutilizar=true" ]; then
-            echo "Filtros iguais: painel reutilizado, sem consultas de mercado."
-          else
-            echo "Filtros diferentes ou painel indisponível: iniciando nova varredura."
-          fi
+          echo "reutilizar=false" >> "$GITHUB_OUTPUT"
+          echo "As estratégias ativas serão reavaliadas nesta execução."
 
       - name: Preparar cache de mercado
         if: steps.painel.outputs.reutilizar != 'true'
@@ -68,9 +62,9 @@ jobs:
       - name: Validar monitor e cache
         if: steps.painel.outputs.reutilizar != 'true'
         run: |
-          python -m py_compile monitor_mercado.py painel_cache.py
+          python -m py_compile monitor_mercado.py painel_cache.py estrategias.py
           python -m unittest discover -s . -p 'test_*.py'
-          node --test test_csv_parser.js
+          node --test test_csv_parser.js test_config_save.js
 
       - name: Rodar varredura de mercado
         if: steps.painel.outputs.reutilizar != 'true'

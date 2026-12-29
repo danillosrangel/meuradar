@@ -236,7 +236,7 @@ class SignalMtfTests(unittest.TestCase):
                         {"mensal_rsi": "Personalizado {rsi_mensal}"}):
             self.assertIn("Personalizado 45,00001", monitor.mensagens_contexto_status(contexto)["mensal"])
 
-    def test_status_context_records_actual_active_filters(self):
+    def test_strategy_results_are_kept_after_active_filters_pass(self):
         sinais, _ = self.avaliar()
         classe = {
             **monitor.CONFIG_CLASSES[self.classe_id],
@@ -249,33 +249,20 @@ class SignalMtfTests(unittest.TestCase):
             }],
         }
         info = {"classe": self.classe_id, "nome": "TESTE", "fmt_preco": str, "emoji": "🪙"}
+        resultado = {"id": monitor.CFG_CONFIG["estrategias"][0]["id"], "compra": False, "etapas": []}
         with (
             patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
             patch.object(monitor, "calcular_indicadores_criados", return_value=({"ema_1": 99.0}, True, {})),
             patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
-            patch.object(monitor, "enviar_telegram", return_value=True) as enviar,
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=[resultado]),
+            patch.object(monitor.TELEGRAM, "enviar") as enviar,
         ):
             registro = monitor.avaliar_ativo_mtf(
                 pd.DataFrame({"Close": [101]}), pd.DataFrame({"Close": [100, 101]}),
                 info, {}, "2026-12-29", "12:00",
             )
-            rotulo_preco = monitor.metadados_indicador(self.classe_id, "Preco", True)["rotulo"]
-            rotulo_ema = monitor.metadados_indicador(self.classe_id, "ema_1", True)["rotulo"]
-        filtros = json.loads(registro["Detalhes_Status"])["filtros"]
-        self.assertEqual(filtros, [
-            {"indicador": "Preco", "rotulo": rotulo_preco, "valor": 101.0,
-             "regra": {"ativo": True, "operador": "gte", "valor": 100}},
-            {"indicador": "ema_1", "rotulo": rotulo_ema, "valor": 99.0,
-             "regra": {"ativo": True, "operador": "price_above"}, "preco": 101.0},
-        ])
-        mensagem = monitor.mensagens_contexto_status(json.loads(registro["Detalhes_Status"]), self.classe_id)["filtros"]
-        self.assertIn(rotulo_ema, mensagem)
-        self.assertIn("preço 101.0", mensagem)
-        telegram = enviar.call_args.args[0]
-        self.assertNotIn(rotulo_ema, telegram)
-        self.assertIn("*Gatilho:*", telegram)
-        self.assertNotIn("Filtros ativos da classe", telegram)
-        self.assertNotIn('"versao"', telegram)
+        self.assertEqual(json.loads(registro["Resultados_Estrategias"]), [resultado])
+        enviar.assert_not_called()
 
     def test_legacy_status_tooltip_escapes_markdown(self):
         resultado = monitor.formatar_status_markdown("Preparado", 'valor "A" | B', self.classe_id)
@@ -448,9 +435,9 @@ class SignalMtfTests(unittest.TestCase):
         k = pd.Series([20.0, 30.0, 35.0, 38.0])
         d = pd.Series([25.0, 25.0, 26.0, 27.0])
         cruzamento = monitor.ultimo_cruzamento_srsi(k, d)
-        indicador = {"id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk"}
+        indicador = {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d"}
         self.assertEqual(cruzamento, "alta@2")
-        condicao = monitor.obter_condicoes_indicador(indicador, {}, {"srsi_1": cruzamento})[0]
+        condicao = monitor.obter_condicoes_indicador(indicador, {}, {"srsi_2": cruzamento})[0]
         self.assertEqual(condicao[0], "🟢⬆️ 2c")
         self.assertIn("cruzamento de alta há 2 candles", condicao[1])
         self.assertEqual(
@@ -458,7 +445,7 @@ class SignalMtfTests(unittest.TestCase):
             "sem_cruzamento",
         )
         condicao = monitor.obter_condicoes_indicador(
-            indicador, {}, monitor.ler_condicoes_indicadores("srsi_1:baixa@1")
+            indicador, {}, monitor.ler_condicoes_indicadores("srsi_2:baixa@1")
         )[0]
         self.assertEqual(condicao[0], "🔴⬇️ 1c")
         self.assertIn("cruzamento de baixa há 1 candle", condicao[1])
@@ -526,14 +513,16 @@ class SignalMtfTests(unittest.TestCase):
                 {"srsi_1": 30.0}, True, {"srsi_1": "baixa"}
             )),
             patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
-            patch.object(monitor, "enviar_telegram") as enviar,
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=[]),
+            patch.object(monitor.TELEGRAM, "enviar") as enviar,
         ):
             registro = monitor.avaliar_ativo_mtf(
                 pd.DataFrame({"Close": [10]}),
                 pd.DataFrame({"Close": [10, 11]}),
                 info, {}, "2026-12-29", "12:00",
             )
-        self.assertIsNone(registro)
+        self.assertIsNotNone(registro)
+        self.assertEqual(registro["Status"], sinais["Status"])
         enviar.assert_not_called()
 
     def test_waiting_status_never_sends_buy_alert(self):
@@ -551,7 +540,11 @@ class SignalMtfTests(unittest.TestCase):
             patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
             patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
             patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
-            patch.object(monitor, "enviar_telegram") as enviar,
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=[{
+                "id": monitor.CFG_CONFIG["estrategias"][0]["id"], "compra": False,
+                "etapas": [{"resultado": {"atendida": True}}, {"resultado": {"atendida": False}}],
+            }]),
+            patch.object(monitor.TELEGRAM, "enviar") as enviar,
         ):
             registro = monitor.avaliar_ativo_mtf(
                 pd.DataFrame({"Close": [10]}),
@@ -573,19 +566,18 @@ class SignalMtfTests(unittest.TestCase):
             "dy": "24.5%", "pvp": "0.49", "vacancia": "0.0%",
         }
         historico = {}
-        estado = {
-            "Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
-            "Divergencias_Baixa": {},
-            "Gatilhos_Ativos": ["ignição semanal com RSI em alta"],
-        }
-        def sinal(*_args):
-            return (dict(estado), "motivo")
+        estado = {"Divergencias_Baixa": {}, "Gatilhos_Ativos": [], "Status": ""}
+        perfil = monitor.CFG_CONFIG["estrategias"][0]
+        resultado = {"id": perfil["id"], "compra": True, "etapas": []}
 
         with (
             patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
             patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
-            patch.object(monitor, "avaliar_sinal_entrada", side_effect=sinal),
-            patch.object(monitor, "enviar_telegram", return_value=True) as enviar,
+            patch.object(monitor, "avaliar_sinal_entrada", side_effect=lambda *_: (dict(estado), "")),
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=[resultado]),
+            patch.object(monitor, "configuracao_atual_para_alerta", return_value=True),
+            patch.object(monitor.TELEGRAM, "enviar", return_value=True) as enviar,
+            patch.object(monitor, "salvar_historico"),
         ):
             def avaliar():
                 return monitor.avaliar_ativo_mtf(
@@ -597,24 +589,13 @@ class SignalMtfTests(unittest.TestCase):
             avaliar()
             self.assertEqual(enviar.call_count, 1)
             mensagem = enviar.call_args.args[0]
-            self.assertIn("*Gatilho:* ignição semanal", mensagem)
-            self.assertIn(
-                "📊 *Fundamentos:* DY 12m 24.5% | P/VP 0.49 | Vacância 0.0%",
-                mensagem,
-            )
-            self.assertNotIn("com RSI em alta", mensagem)
-            self.assertNotIn("*Motivo:*", mensagem)
-            estado["Gatilhos_Ativos"] = ["cruzamento diário com K semanal ≤ 20"]
+            self.assertIn(perfil["nome"], mensagem)
+            self.assertIn(perfil["mensagem"], mensagem)
+            resultado["compra"] = False
+            avaliar()
+            resultado["compra"] = True
             avaliar()
             self.assertEqual(enviar.call_count, 2)
-            self.assertIn(
-                "*Gatilho:* cruzamento diário", enviar.call_args.args[0]
-            )
-            estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"]
-            avaliar()
-            estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
-            avaliar()
-            self.assertEqual(enviar.call_count, 3)
 
     def test_failed_telegram_send_is_retried(self):
         classe = {**monitor.CONFIG_CLASSES[self.classe_id],
@@ -623,11 +604,15 @@ class SignalMtfTests(unittest.TestCase):
         sinais = {"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
                   "Divergencias_Baixa": {}, "Gatilhos_Ativos": ["ignição semanal"]}
         historico = {}
+        resultado = {"id": monitor.CFG_CONFIG["estrategias"][0]["id"], "compra": True, "etapas": []}
         with (
             patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
             patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
             patch.object(monitor, "avaliar_sinal_entrada", side_effect=lambda *_: (dict(sinais), "motivo")),
-            patch.object(monitor, "enviar_telegram", side_effect=(False, True)) as enviar,
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=[resultado]),
+            patch.object(monitor, "configuracao_atual_para_alerta", return_value=True),
+            patch.object(monitor.TELEGRAM, "enviar", side_effect=(False, True)) as enviar,
+            patch.object(monitor, "salvar_historico"),
         ):
             for _ in range(2):
                 monitor.avaliar_ativo_mtf(
@@ -645,7 +630,7 @@ class SignalMtfTests(unittest.TestCase):
             {"Ativo": "OUTRO", "Status": rotulos["sem_sinal"]},
         ]
         resultado = monitor.selecionar_registros_painel(registros, 1)
-        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA"])
+        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA", "OUTRO"])
 
     def test_markdown_only_shows_configured_columns_and_keeps_csv_numeric(self):
         classe = {
@@ -733,7 +718,12 @@ class SignalMtfTests(unittest.TestCase):
             {"Classe": self.classe_id, "Ativo": "AAA", "Status": rotulos["aguardando_gatilho"],
              "Detalhes_Status": "✅ Mensal; ⏳ aguardando cruzamento"},
             {"Classe": self.classe_id, "Ativo": "ZZZ", "Status": rotulos["compra_mtf"],
-             "Detalhes_Status": "✅ Mensal; 🚀 ignição semanal"},
+             "Resultados_Estrategias": json.dumps([{
+                 "nome": "Teste", "compra": True, "etapas": [{
+                     "nome": "Mensal", "descricao": "Explicação", "exemplo": "Exemplo",
+                     "resultado": {"atendida": True},
+                 }],
+             }], ensure_ascii=False)},
         ]
         anterior = os.getcwd()
         with tempfile.TemporaryDirectory() as diretorio:
@@ -747,7 +737,9 @@ class SignalMtfTests(unittest.TestCase):
             finally:
                 os.chdir(anterior)
         self.assertEqual(csv["Ativo"].tolist(), ["ZZZ", "AAA"])
-        self.assertIn("✅ Mensal; 🚀 ignição semanal", markdown)
+        self.assertIn("Teste: ", markdown)
+        self.assertIn("✅ Mensal", markdown)
+        self.assertIn("Explicação Exemplo: Exemplo", markdown)
         self.assertNotIn("| Detalhes_Status", markdown)
 
     def test_export_handles_classes_without_eligible_assets(self):

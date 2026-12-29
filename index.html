@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radar de Mercado — Monitoramento Técnico & Fundamentalista</title>
   <script src="app.js?v=2"></script>
+  <script src="estrategias_ui.js"></script>
 
   <style>
     .legenda-box {
@@ -40,6 +41,20 @@
     .status-resumo span, .condicao-indicador { cursor: help; white-space: nowrap; }
     .indicador-tooltip { cursor: help; }
     .indicador-tooltip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #estrategias-ativas { display: grid; gap: 10px; margin-bottom: 20px; }
+    #estrategias-ativas p, #estrategias-ativas ol { margin: 6px 0 0 20px; }
+    #editor-estrategias fieldset { border: 1px solid var(--border); padding: 10px; margin: 10px 0; }
+    #editor-estrategias label { display: inline-flex; flex-direction: column; gap: 4px; margin: 5px; }
+    #editor-estrategias input, #editor-estrategias select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 6px; }
+    #editor-estrategias input[type="checkbox"] { width: auto; }
+    #editor-estrategias button { margin: 4px; }
+    .regra-filho { border-left: 2px solid var(--border); padding-left: 10px; margin: 8px 0; }
+    .resultado-estrategia { min-width: 180px; margin: 4px 0; }
+    .resultado-estrategia summary { cursor: pointer; }
+    .etapa-estrategia { margin: 8px 0; white-space: normal; }
+    .etapa-estrategia p { margin: 4px 0; }
+    .etapa-estrategia ul { padding-left: 20px; }
+    tr[data-ativo-url] { cursor: pointer; }
     .filter-settings {
       margin-bottom: 20px; padding: 14px 16px;
       border: 1px solid var(--border); border-radius: 8px; background: var(--card);
@@ -149,6 +164,18 @@
   </div>
 
   <div class="macro-banner" id="macro-banner">🧭 <strong>Termômetro Macro:</strong> Carregando...</div>
+  <h2>Estratégias ativas</h2>
+  <div id="estrategias-ativas">Carregando estratégias...</div>
+  <details class="filter-settings">
+    <summary>⚙️ Gerenciar estratégias de compra</summary>
+    <p>As condições de cada etapa são avaliadas em conjunto; a última etapa é o gatilho. Estratégias novas começam desativadas.</p>
+    <form id="form-estrategias">
+      <div id="editor-estrategias"></div>
+      <button type="button" class="secondary" id="adicionar-estrategia">+ Nova estratégia</button>
+      <button type="submit" class="save-gh">💾 Salvar estratégias</button>
+      <span id="status-estrategias" role="status" aria-live="polite"></span>
+    </form>
+  </details>
   <details class="filter-settings" id="painel-config-filtros">
     <summary>⚙️ Configurar filtros da geração do monitor</summary>
     <p class="filter-settings-note">
@@ -176,13 +203,11 @@
     </form>
   </details>
   <details class="filter-settings" id="algoritmo-alertas">
-    <summary>📖 Como funciona o algoritmo de alertas</summary>
-    <div id="algoritmo-regras">Carregando regras configuradas...</div>
-    <p>Não há critério baseado em EMA. Cruzamentos usam o candle atual, que pode mudar; divergências usam candles fechados e pivôs conforme as janelas e a recência em <code>config_filtros.json</code>. A cada hora o painel existente é reutilizado se os filtros não mudaram: não há novas consultas nem alertas nesse caso. Alterar filtros dispara uma nova varredura; se os mercados estiverem fechados e não houver cache compatível, ela aguardará a abertura para preservar o painel. A seleção inicial pode limitar os ativos avaliados.</p>
+    <summary>📖 Como funcionam as estratégias</summary>
+    <p>As estratégias ativas são avaliadas a cada hora. Resultados de candles em formação podem mudar; divergências usam candles fechados. Histórico insuficiente é indicado como indisponível. Dados de mercados fechados podem permanecer desatualizados.</p>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
-  <p>No status: F = filtros; M = mensal (RSI/K); S = semanal (RSI/K); D = trava diária (K); G = gatilho. Passe o mouse sobre cada item para ver os motivos. As colunas mensais usam o mês em formação; o status usa o último mês fechado.</p>
-  <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Último cruzamento de K sobre / sob D no StochRSI; o candle atual pode estar em formação.</p>
+  <p>✅ atendido · ❌ não atendido · ⚪ histórico insuficiente. Abra os detalhes de cada estratégia para ver as condições.</p>
   <div id="tabelas-container"></div>
 
 <script>
@@ -459,8 +484,11 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
-    if (coluna === "Status" && config && linha.Detalhes_Status) {
-      return renderizarStatus(linha, config, classeId);
+    if (coluna === "Status" && config) {
+      if (valor === "Dados desatualizados") return `<td>${valorHtml}</td>`;
+      if (!linha.Resultados_Estrategias || linha.Resultados_Estrategias === "—")
+        return "<td>Aguardando varredura das estratégias.</td>";
+      return `<td>${renderizarResultadosEstrategias(lerResultadosEstrategias(linha), config)}</td>`;
     }
     if (coluna === "Liquidez" && config && classeId) {
       const estado = obterConfiguracaoClasse(config, classeId).indicadores_prontos.Liquidez;
@@ -472,13 +500,23 @@
       ? obterConfiguracaoClasse(config, classeId).indicadores_criados
         .find(item => item.id === coluna)
       : null;
-    if (indicador && ["RSI", "SRSI"].includes(indicador.tipo) && valor !== "—") {
+    const algumaRegra = (regra, predicado) => regra.tipo === "grupo"
+      ? regra.condicoes.some(filho => algumaRegra(filho, predicado)) : predicado(regra);
+    const regraAtiva = predicado => (config?.estrategias || []).some(perfil =>
+      perfil.ativa && perfil.etapas.some(etapa => algumaRegra(etapa.regra, predicado)));
+    const mesmoIndicador = regra => indicador &&
+      regra.periodo === indicador.periodo && regra.tempo === indicador.timeframe;
+    const indicadorAtivo = regraAtiva(regra => mesmoIndicador(regra) &&
+      (indicador.tipo === "RSI" ? ["RSI", "DIVERGENCIA_RSI"].includes(regra.tipo)
+        : ["SRSI_K", "SRSI_D"].includes(regra.tipo)));
+    if (indicador && indicadorAtivo && ["RSI", "SRSI"].includes(indicador.tipo) && valor !== "—") {
       const condicoes = [];
       const mensagens = config.sinais_entrada.mensagens;
       const condicoesInternas = String(linha.Condicoes_Indicadores || "")
         .split(";").map(item => item.split(":"));
       if (indicador.tipo === "RSI" &&
           indicador.periodo === config.geral.rsi_periodo &&
+          regraAtiva(regra => mesmoIndicador(regra) && regra.tipo === "DIVERGENCIA_RSI") &&
           ["1wk", "1d"].includes(indicador.timeframe)) {
         const divergencia = linha[indicador.timeframe === "1wk"
           ? "Divergencia_Sem" : "Divergencia_Dia"];
@@ -500,7 +538,9 @@
           condicoes.push({ texto: `🔀⬇️ ${divergenciaBaixa}`, ajuda });
         }
       }
-      if (indicador.tipo === "SRSI") {
+      if (indicador.tipo === "SRSI" &&
+          regraAtiva(regra => mesmoIndicador(regra) && regra.tipo === "SRSI_K" &&
+            ["cruza_acima", "cruza_abaixo"].includes(regra.operador))) {
         const cruzamento = condicoesInternas.find(([id]) => id === indicador.id)?.[1];
         const evento = /^(alta|baixa)(?:@(\d+))?$/.exec(cruzamento || "");
         if (evento) {
@@ -558,15 +598,11 @@
     }
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
 
-    const fonte = config.classes[classeId].fonte;
-    const simbolo = encodeURIComponent(
-      fonte === "cripto_binance"
-        ? `BINANCE:${valor}USDT`
-        : fonte === "acoes_sp500"
-          ? valor
-          : `BMFBOVESPA:${valor.replace(/\.SA$/i, "")}`
-    );
-    return `<td><a href="https://www.tradingview.com/chart/?symbol=${simbolo}&interval=1W" target="_blank" rel="noopener noreferrer">${valorHtml}</a></td>`;
+    return `<td><a href="${escaparHtml(urlAtivo(linha))}">${valorHtml}</a></td>`;
+  }
+
+  function urlAtivo(linha) {
+    return `ativo.html?${new URLSearchParams({ classe: linha.Classe, ativo: linha.Ativo })}`;
   }
 
   function normalizarLinhasPainel(ativos) {
@@ -1329,10 +1365,12 @@
     botaoSalvar.disabled = true;
     let salvou;
     try {
-      salvou = await salvarConfigGitHub(novaConfig, "Atualiza perfis de filtros do monitor");
+      salvou = await salvarConfigGitHub(novaConfig, "Atualiza perfis de filtros do monitor", {
+        secoes: ["classes", "perfis_filtros"], base: configAtualRadar
+      });
     } catch (erro) {
       console.error("Falha ao salvar os perfis de filtros no GitHub.", erro);
-      status.textContent = "Erro ao salvar no GitHub. Confira a conexão e tente novamente.";
+      status.textContent = erro.message;
       return;
     } finally {
       botaoSalvar.disabled = false;
@@ -1341,10 +1379,7 @@
       status.textContent = "Alterações não salvas; operação cancelada ou acesso não autorizado.";
       return;
     }
-    configAtualRadar = novaConfig;
-    renderizarCamposConfigFiltros(novaConfig);
-    renderizarAlgoritmo(novaConfig);
-    renderizarTabelas(novaConfig, ativosAtuaisRadar);
+    await iniciarRadar();
     status.textContent = "✅ Configurações salvas. Uma nova execução será iniciada automaticamente se os filtros mudaram.";
   }
 
@@ -1356,43 +1391,6 @@
     return `${operador.rotulo} ${regra.valor}`;
   }
 
-  function renderizarAlgoritmo(config) {
-    const sinais = config.sinais_entrada;
-    const mensal = sinais.estrutura_mensal;
-    const semanal = sinais.oportunidade_semanal;
-    const diario = sinais.gatilho_diario;
-    const periodo = config.geral.rsi_periodo;
-    const opcoesMensais = [
-      `RSI ${periodo} ≥ ${mensal.rsi_minimo}`,
-      ...(mensal.usar_divergencia ? ["divergência de alta mensal"] : []),
-      `StochRSI K ≤ ${mensal.srsi_k_maximo}`
-    ];
-    const opcoesSemanais = [
-      ...(semanal.usar_srsi ? [`K ≤ ${semanal.srsi_k_maximo} e RSI entre ${semanal.rsi_fundo_minimo} e ${semanal.rsi_fundo_maximo}`] : []),
-      ...semanal.divergencias_aceitas.map(tempo => `divergência de alta ${tempo === "1mo" ? "mensal" : "semanal"}`),
-      ...(semanal.usar_rsi ? [`RSI ≤ ${semanal.rsi_maximo}`] : [])
-    ];
-    const gatilhos = [
-      `cruzamento semanal de alta com K anterior ≤ ${sinais.gatilho_semanal.srsi_k_anterior_maximo} e RSI semanal subindo`,
-      ...(diario.usar_cruzamento ? [`cruzamento diário de alta com K diário ≤ ${diario.srsi_k_maximo} e K semanal ≤ ${semanal.srsi_k_maximo}`] : []),
-      ...(diario.usar_divergencia ? ["divergências de alta semanal e diária confirmadas"] : [])
-    ];
-    const trava = sinais.trava_diaria.ativa
-      ? `StochRSI K < ${sinais.trava_diaria.srsi_k_maximo}`
-      : "desativada";
-    document.getElementById("algoritmo-regras").innerHTML = `
-      <p>O robô seleciona candidatos da fonte e aplica os filtros da classe. Os pré-requisitos são:</p>
-      <ul>
-        <li><strong>Mensal:</strong> ${escaparHtml(opcoesMensais.join(" ou "))}.</li>
-        <li><strong>Semanal:</strong> ${escaparHtml(opcoesSemanais.join(" ou ") || "nenhuma opção ativa")}.</li>
-        <li><strong>Trava diária:</strong> ${escaparHtml(trava)}.</li>
-      </ul>
-      <p><strong>⏳ PREPARADO:</strong> pré-requisitos atendidos, K semanal ≤ D e sem cruzamento diário de alta com K ≤ ${escaparHtml(diario.srsi_k_maximo)}.
-      <strong>🚀 GATILHO ATIVO:</strong> ${escaparHtml(gatilhos.join("; ou "))}.</p>
-      <p>Histórico indisponível: nova tentativa após ${escaparHtml(config.cache_mercado.dias_sem_historico)} dias.
-      Histórico curto: após ${escaparHtml(config.cache_mercado.dias_historico_curto)} dias. Esses prazos ficam em <code>config_filtros.json</code>.</p>`;
-  }
-
   function renderizarTabelas(config, ativos) {
     const container = document.getElementById("tabelas-container");
     const tipoFiiAusente = Object.entries(config.classes || {}).some(
@@ -1401,8 +1399,7 @@
           (!linha.Tipo_FII || linha.Tipo_FII === "—")
       )
     );
-    const dadosDesatualizados =
-      tipoFiiAusente || ativos.some(linha => !linha.Detalhes_Status);
+    const dadosDesatualizados = tipoFiiAusente;
     if (dadosDesatualizados) {
       container.innerHTML = '<div class="empty-msg">Aguardando a próxima varredura para atualizar os dados da tabela.</div>';
       return;
@@ -1443,13 +1440,13 @@
             const meta = obterMetadadosIndicador(config, classeId, coluna, true);
             return `<th><button class="sort-button" type="button" title="${escaparHtml(obterAjudaIndicador(meta))}" data-sort-table="${escaparHtml(classeId)}" data-sort-column="${escaparHtml(coluna)}">${escaparHtml(meta.rotulo || coluna)} ↕</button></th>`;
           }).join("")}</tr></thead><tbody data-table-body="${escaparHtml(classeId)}">
-            ${linhasOrdenadas.map(linha => `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}
+            ${linhasOrdenadas.map(linha => `<tr data-ativo-url="${escaparHtml(urlAtivo(linha))}">${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}
           </tbody></table>`
         : '<div class="empty-msg">Nenhum ativo desta classe foi aprovado pelos critérios atuais.</div>';
       return `<div class="section" data-table-class="${escaparHtml(classeId)}">
         <div class="section-header"><h2>${escaparHtml(classe.nome || classeId)}</h2>
           <div class="filter-highlight"><strong>🔎 Regras vigentes</strong>
-            <div class="filter-rank">Perfil: ${escaparHtml(perfil?.nome || classe.perfil_filtro || "—")} · Top ${classe.top_n} + ativos com sinal ou aguardando gatilho${ranking ? ` · ${escaparHtml(ranking)}` : ""}</div>
+            <div class="filter-rank">Perfil: ${escaparHtml(perfil?.nome || classe.perfil_filtro || "—")}${ranking ? ` · ${escaparHtml(ranking)}` : ""}</div>
             <div class="filter-rule-list">${regras.join("") || '<span class="filter-no-rules">Nenhum indicador selecionado.</span>'}</div>
             ${classe.observacao ? `<div class="filter-note">${escaparHtml(classe.observacao)}</div>` : ""}
           </div>
@@ -1462,6 +1459,11 @@
     container.onclick = evento => {
       const alvo = evento.target instanceof Element ? evento.target : null;
       if (!alvo) return;
+      const linha = alvo.closest("tr[data-ativo-url]");
+      if (linha && !alvo.closest("a, button, details, summary")) {
+        window.location.href = linha.dataset.ativoUrl;
+        return;
+      }
       const classeId = alvo.closest("[data-sort-table]")?.dataset.sortTable ||
         alvo.closest("[data-clear-order]")?.dataset.clearOrder;
       if (!classeId) return;
@@ -1482,7 +1484,7 @@
         colunasOrdenacao(classeId, config.classes[classeId]), config
       );
       if (corpo) corpo.innerHTML = ordenadas.map(linha =>
-        `<tr>${colunasOrdenacao(classeId, config.classes[classeId]).map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`
+        `<tr data-ativo-url="${escaparHtml(urlAtivo(linha))}">${colunasOrdenacao(classeId, config.classes[classeId]).map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`
       ).join("");
     };
   }
@@ -1494,20 +1496,21 @@
       configAtualRadar = config;
       ativosAtuaisRadar = ativos;
       renderizarCamposConfigFiltros(configAtualRadar);
-      renderizarAlgoritmo(configAtualRadar);
+      instalarEditorEstrategias(configAtualRadar);
+      renderizarEstrategiasAtivas(configAtualRadar);
       const macro = config.macro || {};
             document.getElementById("macro-banner").innerHTML =
         `🧭 <strong>Termômetro Macro (${macro.cenario_juros || ''}):</strong> ${macro.foco_alocacao || ''}`;
 
       const legendas = config.legendas_status || [];
-      document.getElementById("legenda-box").innerHTML = legendas
+      document.getElementById("legenda-box").innerHTML = (config.estrategias || []).some(perfil => perfil.ativa) ? legendas
         .map(item => `<div><strong>${item.selo}:</strong> ${item.descricao}</div>`)
-        .join("");
+        .join("") : "";
 
 
       document.getElementById("status-carregamento").innerText =
-        ativos.some(linha => !linha.Detalhes_Status)
-          ? "⏳ Aguardando a próxima varredura do novo algoritmo."
+        ativos.some(linha => !linha.Resultados_Estrategias)
+          ? "⏳ Aguardando a próxima varredura das estratégias."
           : `✅ Radar ativo (${ativos.length} ativos selecionados nos filtros).`;
 
       renderizarTabelas(config, ativos);

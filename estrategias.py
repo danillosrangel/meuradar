@@ -1,0 +1,151 @@
+import math
+import re
+from numbers import Real
+
+import pandas as pd
+from ta.momentum import RSIIndicator, StochRSIIndicator
+
+
+TIPOS = {
+    "RSI": {"gt", "gte", "lt", "lte", "between", "sobe", "cai"},
+    "SRSI_K": {"gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo"},
+    "SRSI_D": {"gt", "gte", "lt", "lte", "between"},
+    "DIVERGENCIA_RSI": {"alta", "baixa"},
+}
+TEMPOS = {"1d", "1wk", "1mo"}
+
+
+def validar_estrategias(perfis):
+    if not isinstance(perfis, list):
+        raise ValueError("Os perfis de estratégia devem formar uma lista.")
+    ids = set()
+
+    def validar_regra(regra, profundidade=0):
+        if not isinstance(regra, dict) or profundidade > 8:
+            raise ValueError("Regra de estratégia inválida ou aninhamento excessivo.")
+        if regra.get("tipo") == "grupo":
+            itens = regra.get("condicoes")
+            if regra.get("modo") not in ("e", "ou") or not isinstance(itens, list) or not itens:
+                raise ValueError("Cada grupo deve ter ao menos uma condição e um operador E/OU.")
+            for item in itens:
+                validar_regra(item, profundidade + 1)
+            return
+        tipo = regra.get("tipo")
+        operador = regra.get("operador")
+        periodo = regra.get("periodo")
+        if tipo not in TIPOS or operador not in TIPOS[tipo]:
+            raise ValueError("Indicador ou condição de estratégia inválido.")
+        if isinstance(periodo, bool) or not isinstance(periodo, int) or not 2 <= periodo <= 1000:
+            raise ValueError("O período da estratégia deve estar entre 2 e 1000.")
+        if regra.get("tempo") not in TEMPOS or regra.get("candle") not in ("atual", "fechado"):
+            raise ValueError("Tempo gráfico ou confirmação do candle inválido.")
+        if tipo == "DIVERGENCIA_RSI" and regra["candle"] != "fechado":
+            raise ValueError("Divergências exigem candles fechados.")
+        campos = ("min", "max") if operador == "between" else (
+            ("valor",) if operador in ("gt", "gte", "lt", "lte") else ()
+        )
+        for campo in campos:
+            valor = regra.get(campo)
+            if isinstance(valor, bool) or not isinstance(valor, Real) or not math.isfinite(valor):
+                raise ValueError("Limite numérico inválido na estratégia.")
+        if operador == "between" and regra["min"] > regra["max"]:
+            raise ValueError("O mínimo não pode exceder o máximo.")
+
+    for perfil in perfis:
+        if not isinstance(perfil, dict):
+            raise ValueError("Perfil de estratégia inválido.")
+        identificador = perfil.get("id")
+        if not isinstance(identificador, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", identificador) or identificador in ids:
+            raise ValueError("Identificador de estratégia inválido ou duplicado.")
+        ids.add(identificador)
+        if any(not isinstance(perfil.get(campo), str) or not perfil[campo].strip()
+               for campo in ("nome", "descricao", "mensagem", "revisao")):
+            raise ValueError("Nome, descrição e mensagem da estratégia são obrigatórios.")
+        if not isinstance(perfil.get("ativa"), bool):
+            raise ValueError("Estado da estratégia inválido.")
+        etapas = perfil.get("etapas")
+        if not isinstance(etapas, list) or not etapas:
+            raise ValueError("A estratégia deve ter ao menos uma etapa de gatilho.")
+        for etapa in etapas:
+            if not isinstance(etapa, dict) or any(
+                not isinstance(etapa.get(campo), str) or not etapa[campo].strip()
+                for campo in ("nome", "descricao", "exemplo")
+            ):
+                raise ValueError("Cada etapa deve ter nome, explicação e exemplo.")
+            validar_regra(etapa.get("regra"))
+
+
+def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3, 3)):
+    series = {}
+    calculos = {}
+
+    def avaliar_regra(regra):
+        if regra["tipo"] == "grupo":
+            filhos = [avaliar_regra(item) for item in regra["condicoes"]]
+            resultados = [item["atendida"] for item in filhos]
+            if regra["modo"] == "e":
+                atendida = False if False in resultados else None if None in resultados else True
+            else:
+                atendida = True if True in resultados else None if None in resultados else False
+            return {"tipo": "grupo", "modo": regra["modo"], "atendida": atendida, "condicoes": filhos}
+
+        tipo, operador = regra["tipo"], regra["operador"]
+        chave = (regra["tempo"], regra["candle"])
+        if chave not in series:
+            series[chave] = obter_serie(*chave)
+        serie = series[chave]
+        periodo = regra["periodo"]
+        chave_calculo = (*chave, periodo)
+        if chave_calculo not in calculos:
+            rsi = RSIIndicator(close=serie, window=periodo).rsi() if not serie.empty else pd.Series(dtype=float)
+            if serie.empty:
+                k = d = pd.Series(dtype=float)
+            else:
+                stoch = StochRSIIndicator(close=serie, window=periodo, smooth1=suavizacao[0], smooth2=suavizacao[1])
+                k, d = stoch.stochrsi_k() * 100, stoch.stochrsi_d() * 100
+            calculos[chave_calculo] = (rsi, k, d)
+        rsi, k, d = calculos[chave_calculo]
+        dados = {"RSI": rsi, "SRSI_K": k, "SRSI_D": d}
+        valor = None
+        atendida = None
+        if tipo == "DIVERGENCIA_RSI":
+            atendida, valor = detectar_divergencia(serie, rsi, regra)
+        else:
+            valores = dados[tipo]
+            if len(valores) and pd.notna(valores.iloc[-1]) and math.isfinite(float(valores.iloc[-1])):
+                valor = float(valores.iloc[-1])
+                if operador in ("gt", "gte", "lt", "lte", "between"):
+                    atendida = {
+                        "gt": lambda: valor > regra["valor"],
+                        "gte": lambda: valor >= regra["valor"],
+                        "lt": lambda: valor < regra["valor"],
+                        "lte": lambda: valor <= regra["valor"],
+                        "between": lambda: regra["min"] <= valor <= regra["max"],
+                    }[operador]()
+                elif operador in ("sobe", "cai") and len(valores) > 1 and pd.notna(valores.iloc[-2]):
+                    anterior = float(valores.iloc[-2])
+                    if math.isfinite(anterior):
+                        atendida = bool(valor > anterior if operador == "sobe" else valor < anterior)
+                elif operador in ("cruza_acima", "cruza_abaixo") and len(k) > 1 and len(d) > 1:
+                    anterior_k, anterior_d, atual_d = k.iloc[-2], d.iloc[-2], d.iloc[-1]
+                    if all(pd.notna(item) and math.isfinite(float(item)) for item in (anterior_k, anterior_d, atual_d)):
+                        atendida = bool(
+                            anterior_k <= anterior_d and valor > atual_d
+                            if operador == "cruza_acima"
+                            else anterior_k >= anterior_d and valor < atual_d
+                        )
+        return {**regra, "atendida": atendida, "valor_atual": valor}
+
+    resultados = []
+    for perfil in perfis:
+        if not perfil["ativa"]:
+            continue
+        etapas = [
+            {**{campo: etapa[campo] for campo in ("nome", "descricao", "exemplo")},
+             "resultado": avaliar_regra(etapa["regra"])}
+            for etapa in perfil["etapas"]
+        ]
+        resultados_etapas = [etapa["resultado"]["atendida"] for etapa in etapas]
+        decisao = all(resultado is True for resultado in resultados_etapas)
+        resultados.append({"id": perfil["id"], "revisao": perfil["revisao"], "nome": perfil["nome"], "etapas": etapas, "compra": decisao})
+    return resultados

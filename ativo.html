@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhes do ativo — Radar de Mercado</title>
+  <script src="app.js?v=2"></script>
+  <script src="estrategias_ui.js"></script>
+  <style>
+    body { max-width: none; }
+    .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
+    .ativo-grid .card { min-width: 0; }
+    .grafico { min-height: 500px; }
+    .tradingview-widget-container { height: 100%; min-height: 470px; }
+    .tradingview-widget-container__widget { height: 100%; min-height: 470px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin-top: 12px; }
+    dt { color: var(--muted); } dd { margin: 0; }
+    .etapa-estrategia { margin: 12px 0; }
+    .etapa-estrategia p { margin: 6px 0; }
+    .etapa-estrategia ul { padding-left: 20px; }
+    .resultado-estrategia summary { cursor: pointer; margin-top: 12px; }
+    @media (max-width: 800px) { .ativo-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <p><a href="index.html">← Voltar ao radar</a></p>
+  <h1 id="titulo">Carregando ativo...</h1>
+  <p class="subtitle" id="estado" role="status"></p>
+  <div class="ativo-grid" id="conteudo" hidden>
+    <section class="card grafico">
+      <h2>Gráfico</h2>
+      <p><a id="link-grafico" target="_blank" rel="noopener noreferrer">Abrir gráfico no TradingView</a></p>
+      <div class="tradingview-widget-container" id="grafico">
+        <div class="tradingview-widget-container__widget"></div>
+      </div>
+    </section>
+    <section class="card"><h2>Informações do ativo</h2><dl id="informacoes"></dl></section>
+    <section class="card"><h2>Indicadores e fundamentos</h2><dl id="indicadores"></dl></section>
+    <section class="card"><h2>Estratégias ativas</h2><div id="resultados"></div></section>
+  </div>
+  <script>
+    injetarBaseUI("");
+    async function iniciarAtivo() {
+      try {
+        const parametros = new URLSearchParams(location.search);
+        const classeId = parametros.get("classe");
+        const ticker = parametros.get("ativo");
+        const { config, ativos } = await carregarDadosRadar();
+        const classe = config.classes[classeId];
+        const ativo = ativos.find(item => item.Classe === classeId && item.Ativo === ticker);
+        if (!classe || !ativo) throw new Error("Ativo não encontrado no painel atual.");
+        document.title = `${ticker} — Radar de Mercado`;
+        document.getElementById("titulo").textContent = ticker;
+        const resultados = lerResultadosEstrategias(ativo);
+        const perfisAtivos = (config.estrategias || []).filter(perfil => perfil.ativa);
+        const atualizados = perfisAtivos.every(perfil => resultados.some(
+          resultado => resultado.id === perfil.id && resultado.revisao === perfil.revisao
+        ));
+        document.getElementById("estado").textContent = ativo.Status === "Dados desatualizados" || !atualizados
+          ? "Dados desatualizados; aguardando nova varredura." : "Dados da última varredura.";
+        const linha = (nome, valor) => `<dt>${escaparEstrategia(nome)}</dt><dd>${escaparEstrategia(valor || "—")}</dd>`;
+        document.getElementById("informacoes").innerHTML =
+          linha("Classe", classe.nome) + linha("Cotação", ativo.Preco) +
+          linha("Tipo de fundo", ativo.Tipo_FII) +
+          linha("Status", !perfisAtivos.length ? "Sem estratégia ativa"
+            : atualizados ? ativo.Status : "Aguardando avaliação atualizada");
+        const perfil = config.perfis_filtros[classe.perfil_filtro];
+        const campos = [
+          ...Object.keys(perfil.indicadores_prontos || {}).filter(id => id !== "Preco"),
+          ...(perfil.indicadores_criados || []).map(indicador => indicador.id)
+        ];
+        document.getElementById("indicadores").innerHTML = campos.map(id => {
+          const criado = (perfil.indicadores_criados || []).find(item => item.id === id);
+          const definicao = criado ? config.indicadores.criados[criado.tipo] : config.indicadores.prontos[id];
+          const tempo = criado ? definicao.timeframes[criado.timeframe].abreviatura : "";
+          const nome = criado ? `${definicao.rotulo} ${criado.periodo} ${tempo}` : (definicao.rotulo || id);
+          return linha(nome, ativo[id]);
+        }).join("");
+        document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);
+        const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
+          : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
+        document.getElementById("link-grafico").href =
+          `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(simbolo)}`;
+        const script = document.createElement("script");
+        script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+        script.async = true;
+        script.onerror = () => {
+          document.getElementById("grafico").textContent =
+            "Não foi possível carregar o gráfico. Use o link acima para abri-lo no TradingView.";
+        };
+        script.textContent = JSON.stringify({
+          autosize: true, symbol: simbolo, interval: "W", timezone: "America/Sao_Paulo",
+          theme: "dark", style: "1", locale: "br", allow_symbol_change: false
+        });
+        document.getElementById("grafico").appendChild(script);
+        document.getElementById("conteudo").hidden = false;
+      } catch (erro) {
+        console.error("Erro ao carregar ativo.", erro);
+        document.getElementById("titulo").textContent = "Não foi possível carregar o ativo.";
+        document.getElementById("estado").textContent = erro.message;
+      }
+    }
+    iniciarAtivo();
+  </script>
+</body>
+</html>

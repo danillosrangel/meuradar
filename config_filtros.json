@@ -8,6 +8,65 @@
     "dias_sem_historico": 30,
     "dias_historico_curto": 7
   },
+  "estrategias": [
+    {
+      "id": "rsi_srsi_mtf",
+      "revisao": "inicial_1",
+      "nome": "RSI e StochRSI multitemporal",
+      "ativa": true,
+      "descricao": "Acompanha estrutura mensal, correção semanal e confirmação diária. Critérios iniciais sem backtest.",
+      "mensagem": "Pré-requisitos aprovados e gatilho diário de compra ativo.",
+      "etapas": [
+        {
+          "nome": "Estrutura mensal",
+          "descricao": "RSI mensal de pelo menos 45 ou divergência de alta confirmada.",
+          "exemplo": "RSI mensal 48 atende a esta etapa mesmo sem divergência.",
+          "regra": {
+            "tipo": "grupo",
+            "modo": "ou",
+            "condicoes": [
+              {"tipo": "RSI", "periodo": 14, "tempo": "1mo", "candle": "fechado", "operador": "gte", "valor": 45},
+              {"tipo": "DIVERGENCIA_RSI", "periodo": 14, "tempo": "1mo", "candle": "fechado", "operador": "alta"}
+            ]
+          }
+        },
+        {
+          "nome": "Oportunidade semanal",
+          "descricao": "RSI semanal entre 32 e 50 e StochRSI K até 25 ou divergência de alta confirmada.",
+          "exemplo": "RSI semanal 40 e K semanal 20 atendem a esta etapa.",
+          "regra": {
+            "tipo": "grupo",
+            "modo": "e",
+            "condicoes": [
+              {"tipo": "RSI", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "between", "min": 32, "max": 50},
+              {
+                "tipo": "grupo",
+                "modo": "ou",
+                "condicoes": [
+                  {"tipo": "SRSI_K", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "lte", "valor": 25},
+                  {"tipo": "DIVERGENCIA_RSI", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "alta"}
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "nome": "Gatilho diário",
+          "descricao": "K diário cruza acima de D, K está até 45 e RSI diário sobe; o candle pode mudar.",
+          "exemplo": "K cruza D em 30 e o RSI sobe de 39 para 41.",
+          "regra": {
+            "tipo": "grupo",
+            "modo": "e",
+            "condicoes": [
+              {"tipo": "SRSI_K", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "cruza_acima"},
+              {"tipo": "SRSI_K", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "lte", "valor": 45},
+              {"tipo": "RSI", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "sobe"}
+            ]
+          }
+        }
+      ]
+    }
+  ],
   "sinais_entrada": {
     "estrutura_mensal": {
       "rsi_minimo": 45,
@@ -243,11 +302,11 @@
   "legendas_status": [
     {
       "selo": "⏳ PREPARADO",
-      "descricao": "Estrutura mensal, desconto semanal e trava diária aprovados; aguarda uma ignição semanal, diária ou confluência de divergências."
+      "descricao": "Todos os pré-requisitos de uma estratégia estão atendidos; o gatilho final ainda não está ativo."
     },
     {
       "selo": "🚀 GATILHO ATIVO",
-      "descricao": "Pré-requisitos aprovados e ignição semanal, cruzamento diário com fundo semanal ou divergências semanal e diária confirmadas."
+      "descricao": "Todos os pré-requisitos e o gatilho final de pelo menos uma estratégia ativa estão atendidos."
     }
   ],
   "indicadores": {

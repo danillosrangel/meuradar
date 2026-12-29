@@ -742,7 +742,7 @@
           }
         },
         "Liquidez": {
-          "exibir": true,
+          "exibir": false,
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
@@ -777,7 +777,7 @@
           }
         },
         "ROE": {
-          "exibir": true,
+          "exibir": false,
           "filtro": {
             "ativo": false,
             "operador": "gte",

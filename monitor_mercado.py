@@ -1418,6 +1418,50 @@ def calcular_metricas_sinal(serie):
     }
 
 
+def formatar_valor_sinal(valor):
+    return f"{valor:.1f}".replace(".", ",") if valor is not None else "n/d"
+
+
+def explicar_sinal_entrada(timeframe, estado, divergencia=None):
+    rotulos_timeframe = {
+        "diario": "diário",
+        "semanal": "semanal",
+        "mensal": "mensal",
+    }
+    limite_sobrevenda = CFG_SINAIS_ENTRADA["limite_sobrevenda_srsi"]
+    explicacao = (
+        f"StochRSI {rotulos_timeframe[timeframe]}: K anterior "
+        f"{formatar_valor_sinal(estado['k_anterior'])} ≤ "
+        f"{formatar_valor_sinal(limite_sobrevenda)} "
+        f"(sobrevenda) e ≤ D anterior "
+        f"{formatar_valor_sinal(estado['d_anterior'])}; K atual "
+        f"{formatar_valor_sinal(estado['k_atual'])} > D atual "
+        f"{formatar_valor_sinal(estado['d_atual'])}, com K subindo de "
+        f"{formatar_valor_sinal(estado['k_anterior'])} para "
+        f"{formatar_valor_sinal(estado['k_atual'])}."
+    )
+    rsi_atual = estado["rsi_atual"]
+    rsi_anterior = estado["rsi_anterior"]
+    if rsi_atual is not None and rsi_anterior is not None:
+        if rsi_atual > rsi_anterior:
+            explicacao += (
+                f" RSI {rotulos_timeframe[timeframe]} subiu de "
+                f"{formatar_valor_sinal(rsi_anterior)} para "
+                f"{formatar_valor_sinal(rsi_atual)}."
+            )
+        else:
+            explicacao += (
+                " O RSI não subiu; essa confirmação está desativada na configuração."
+            )
+    else:
+        explicacao += (
+            " O RSI está indisponível; a confirmação de alta está desativada."
+        )
+    if divergencia:
+        explicacao += f" Divergência mensal de alta: {divergencia}."
+    return explicacao
+
+
 def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
     fonte = CONFIG_CLASSES[classe_id]["fonte"]
     agora = _obter_agora_fonte(fonte, agora)
@@ -1527,7 +1571,22 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
     )
     colunas["Divergencia_Mes"] = divergencia or "—"
     colunas["Status"] = CFG_SINAIS_ENTRADA["rotulos"][sinal]
-    return colunas
+    timeframe_sinal = {
+        "mensal_divergencia": "mensal",
+        "mensal": "mensal",
+        "semanal": "semanal",
+        "diario": "diario",
+    }.get(sinal)
+    explicacao = (
+        explicar_sinal_entrada(
+            timeframe_sinal,
+            metricas[timeframe_sinal],
+            divergencia if sinal == "mensal_divergencia" else None,
+        )
+        if timeframe_sinal
+        else ""
+    )
+    return colunas, explicacao
 
 
 def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
@@ -1635,7 +1694,7 @@ def avaliar_ativo_mtf(
         ):
             return None
 
-    sinais_entrada = avaliar_sinal_entrada(
+    sinais_entrada, explicacao_sinal = avaliar_sinal_entrada(
         df_sem, df_dia, info["classe"]
     )
     status = sinais_entrada["Status"]
@@ -1643,15 +1702,8 @@ def avaliar_ativo_mtf(
     if (
         permitir_alerta
         and status != CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
-        and historico.get(info["chave_hist"]) != hoje_str
     ):
         nome_classe = cfg_classe.get("nome", info["classe"])
-        divergencia = sinais_entrada["Divergencia_Mes"]
-        linha_div = (
-            f"• *Divergência altista mensal (preço × RSI):* {divergencia}\n"
-            if divergencia != "—"
-            else ""
-        )
         linha_dy = (
             f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n"
             if info.get("dy", "—") != "—"
@@ -1670,12 +1722,11 @@ def avaliar_ativo_mtf(
             f"{info['emoji']} *SINAL DE ENTRADA [{nome_classe.upper()}] ({hora_atual})*\n"
             f"📌 *Sinal:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
-            f"{linha_dy}{linhas_fundamentais}{linha_div}"
+            f"*Motivo:* {explicacao_sinal}\n"
+            f"{linha_dy}{linhas_fundamentais}"
             f"*{info['extra_label']}:* {info['extra_valor']} ✅"
         )
         enviar_telegram(msg, historico)
-        historico[info["chave_hist"]] = hoje_str
-        salvar_historico(historico)
 
     registro = {
         "Classe": info["classe"],
@@ -1761,7 +1812,6 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                     "nome": moeda,
                     "titulo": f"CRIPTO ({moeda}/USDT)",
                     "emoji": "🪙",
-                    "chave_hist": f"CRYPTO_{classe_id}_{simbolo}",
                     "fmt_preco": lambda v: f"${v:,.4f}",
                     "extra_label": "Liquidez média 20d",
                     "extra_valor": f"US$ {liquidez_media:,.0f}/dia",
@@ -2000,7 +2050,6 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "nome": simbolo,
                 "titulo": f"S&P 500 [{classe_id}]",
                 "emoji": "🇺🇸",
-                "chave_hist": f"SP500_{classe_id}_{simbolo}",
                 "fmt_preco": lambda valor: f"US$ {valor:,.2f}",
                 "extra_label": "Liquidez média diária",
                 "extra_valor": (
@@ -2143,7 +2192,6 @@ def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto)
                 "nome": nome_limpo,
                 "titulo": f"B3 [{categoria.upper()}]",
                 "emoji": "🇧🇷",
-                "chave_hist": f"B3_{categoria}_{ticker}",
                 "fmt_preco": lambda v: f"R$ {v:,.2f}",
                 "extra_label": "Liquidez Média (20d)",
                 "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
@@ -2227,7 +2275,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "nome": ticker_limpo,
                 "titulo": f"B3 [{categoria.upper()}]",
                 "emoji": "🇧🇷",
-                "chave_hist": f"B3_{categoria}_{ticker}",
                 "fmt_preco": lambda valor: f"R$ {valor:,.2f}",
                 "extra_label": "Liquidez média 20d",
                 "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
@@ -2721,7 +2768,7 @@ def main():
 
     chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS"}
     historico = {
-        k: v for k, v in historico.items() if v == hoje_str or k in chaves_permanentes
+        k: v for k, v in historico.items() if k in chaves_permanentes
     }
     salvar_historico(historico)
     verificar_comando_start(historico)

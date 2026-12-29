@@ -98,6 +98,47 @@ class MarketCacheTests(unittest.TestCase):
 
         fetch.assert_called_once_with("ABCUSDT", "1w", limite=250)
 
+    def test_all_crypto_processing_failures_prevent_empty_panel_success(self):
+        with (
+            patch.object(
+                monitor,
+                "obter_top_criptos_binance",
+                return_value=[("BTCUSDT", 1000.0, 50000.0)],
+            ),
+            patch.object(
+                monitor,
+                "obter_historico_diario_cacheado",
+                side_effect=NameError("classificar_oportunidade"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_criptos({}, "2026-12-29", "00:00")
+
+    def test_all_b3_processing_failures_prevent_empty_panel_success(self):
+        classe_id = next(
+            classe
+            for classe, config in monitor.CONFIG_CLASSES.items()
+            if config.get("fonte") == "acoes_b3"
+        )
+        candidato = (
+            "ABC.SA", classe_id, 1000, "—", "—", "—", "—",
+            "—", "—", "—", "—", 100.0,
+        )
+        with (
+            patch.object(
+                monitor,
+                "obter_universo_b3_dinamico",
+                return_value=[candidato],
+            ),
+            patch.object(
+                monitor,
+                "obter_historico_diario_cacheado",
+                side_effect=NameError("classificar_oportunidade"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
+
     def test_closed_b3_uses_empty_cache_without_scanning(self):
         original_cwd = os.getcwd()
         try:

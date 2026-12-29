@@ -10,20 +10,37 @@
       "ema200_semanal_periodo": 200,
       "desconto_ema200_semanal_pct": 15
     },
-    "oportunidade_semanal": {
-      "srsi_k_maximo": 25,
-      "rsi_minimo": 45,
-      "rsi_maximo": 60,
-      "divergencia_rsi": {
-        "oscilador": "RSI",
-        "tipos_aceitos": [
-          "classica"
-        ],
-        "janela": 52,
-        "ordem_pivo": 2,
-        "recencia_max_periodos": 6,
-        "distancia_min_periodos": 3,
-        "rsi_fundo_max": 50
+    "divergencia_rsi": {
+      "oscilador": "RSI",
+      "tipos_aceitos": [
+        "classica",
+        "oculta"
+      ],
+      "janela_por_tempo": {
+        "1mo": 36,
+        "1wk": 52,
+        "1d": 120
+      },
+      "ordem_pivo": 2,
+      "recencia_max_periodos_por_tempo": {
+        "1mo": 6,
+        "1wk": 6,
+        "1d": 2
+      },
+      "distancia_min_periodos": 3,
+      "rsi_classica_max": 40,
+      "rsi_oculta_max": 55
+    },
+    "classificacao_qualidade": {
+      "desconto_profundo_pct": 10,
+      "rsi_semanal_maximo_desconto": 35,
+      "desconto_aporte_forte_max_pct": 5,
+      "srsi_semanal_maximo_aporte_forte": 20,
+      "rotulos": {
+        "confluencia_maxima": "👑 CONFLUÊNCIA MÁXIMA (Div. Multi-Timeframe)",
+        "aporte_ouro": "💎 APORTE OURO",
+        "desconto_profundo": "🏷️ DESCONTO PROFUNDO",
+        "aporte_forte": "🟢 APORTE FORTE (Desconto)"
       }
     },
     "trava_diaria": {
@@ -68,51 +85,66 @@
       },
       "RSI_Sem": {
         "rotulo": "RSI Semanal",
-        "descricao": "RSI dos candles semanais fechados; entre 45 e 60 é uma das janelas semanais de oportunidade.",
-        "exemplo": "RSI semanal 52 atende à faixa configurada de 45 a 60.",
+        "descricao": "RSI calculado com candles semanais fechados; valor <= 35 classifica oportunidade como desconto profundo.",
+        "exemplo": "RSI semanal 34 atende ao critério de desconto profundo.",
         "numerico": true
       },
       "SRSI_K_Sem": {
         "rotulo": "StochRSI K Semanal",
-        "descricao": "Linha K do StochRSI semanal fechado; valores até o limite configurado indicam sobrevenda.",
-        "exemplo": "K semanal 22 atende ao limite padrão de 25.",
+        "descricao": "Linha K do StochRSI semanal fechado; valor <= 20 pode classificar oportunidade como aporte forte.",
+        "exemplo": "K semanal 20 atende ao limite configurado para aporte forte.",
         "numerico": true
       },
       "SRSI_D_Sem": {
         "rotulo": "StochRSI D Semanal",
         "descricao": "Linha D do StochRSI semanal, média suavizada da linha K.",
-        "exemplo": "Se K semanal = 22 e D semanal = 30, o StochRSI semanal está em sobrevenda.",
+        "exemplo": "Se K semanal = 20 e D semanal = 30, a linha K atende ao limite de aporte forte.",
         "numerico": true
       },
       "RSI_Mes": {
         "rotulo": "RSI Mensal",
-        "descricao": "RSI do último candle mensal fechado; a estrutura é aprovada a partir do limite configurado.",
-        "exemplo": "RSI mensal 53 atende ao requisito padrão de 50.",
+        "descricao": "RSI do último candle mensal fechado; RSI >= 50 aprova a estrutura macro, que também pode ser aprovada por divergência mensal ou desconto profundo.",
+        "exemplo": "RSI mensal 53 atende ao limite padrão de 50.",
         "numerico": true
       },
       "EMA200_Sem": {
         "rotulo": "EMA 200 Semanal",
-        "descricao": "Média exponencial dos 200 fechamentos semanais; usada na exceção de desconto profundo.",
+        "descricao": "Média exponencial configurada dos fechamentos semanais; usada para calcular descontos de estrutura e qualidade.",
         "exemplo": "Com EMA 200 semanal em 100 e preço em 84, o preço está 16% abaixo da média.",
         "numerico": true
       },
       "Desconto_EMA200_Sem": {
         "rotulo": "Desconto vs EMA 200 Semanal",
-        "descricao": "Variação percentual do preço frente à EMA 200 semanal; valor <= -15% libera a exceção quando RSI mensal está abaixo de 50.",
-        "exemplo": "Preço 85 e EMA 200 em 100 resultam em -15%, atendendo ao desconto profundo.",
+        "descricao": "Variação percentual do preço frente à EMA 200 semanal; <= -15% aprova a estrutura macro e <= -10% classifica desconto profundo.",
+        "exemplo": "Preço 85 e EMA 200 em 100 resultam em -15%, aprovando a estrutura macro.",
         "numerico": true
+      },
+      "Divergencia_Mes": {
+        "rotulo": "Divergência RSI Mensal",
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico mensal fechado; clássica exige RSI do primeiro fundo <= 40 e oculta RSI do segundo <= 55.",
+        "exemplo": "Preço faz fundo mais baixo e RSI faz fundo mais alto com RSI do primeiro fundo <= 40: divergência clássica mensal."
       },
       "Divergencia_Sem": {
         "rotulo": "Divergência RSI Semanal",
-        "descricao": "Divergência de alta confirmada entre fundos de preço e RSI em candles semanais fechados.",
-        "exemplo": "O preço marca um fundo mais baixo enquanto o RSI semanal marca um fundo mais alto."
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico semanal fechado; clássica exige RSI do primeiro fundo <= 40 e oculta RSI do segundo <= 55.",
+        "exemplo": "Preço faz fundo mais alto enquanto RSI faz fundo mais baixo com RSI do segundo fundo <= 55: divergência oculta semanal."
+      },
+      "Divergencia_Dia": {
+        "rotulo": "Divergência RSI Diário",
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre candles diários fechados; pode acionar o alerta sem esperar o cruzamento do StochRSI.",
+        "exemplo": "Preço marca fundo mais baixo e RSI marca fundo mais alto com RSI do primeiro fundo <= 40."
+      },
+      "Qualidade_MTF": {
+        "rotulo": "Qualidade da Oportunidade MTF",
+        "descricao": "Classificação da confluência mensal/semanal/diária, ou das condições configuradas de desconto e RSI semanal.",
+        "exemplo": "Divergências RSI semanal e diária juntas classificam como CONFLUÊNCIA MÁXIMA."
       }
     }
   },
   "legendas_status": [
     {
       "selo": "🟢 COMPRA MTF",
-      "descricao": "Exige RSI mensal >= 50 ou preço pelo menos 15% abaixo da EMA 200 semanal; oportunidade semanal por StochRSI K <= 25, divergência altista do RSI semanal ou RSI entre 45 e 60; e gatilho diário de cruzamento K acima de D, K <= 45 e RSI acima da média. Bloqueia K diário >= 80."
+      "descricao": "Exige RSI mensal >= 50, divergência altista mensal ou preço <= -15% da EMA 200 semanal; uma classificação de alta convicção; e, no diário, cruzamento K>D com K <= 45 e RSI acima da média ou divergência altista diária. Bloqueia K diário >= 80."
     }
   ],
   "indicadores": {

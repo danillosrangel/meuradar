@@ -1,6 +1,7 @@
 import os
 import unittest
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 import pandas as pd
@@ -65,7 +66,7 @@ class SignalMtfTests(unittest.TestCase):
                 self, name
             )
 
-    def avaliar(self, preco=100.0, divergencia=None, gatilho_k_maximo=None):
+    def avaliar(self, preco=100.0, divergencias=None):
         series = {
             "1d": self.daily_series,
             "1wk": self.weekly_series,
@@ -91,37 +92,30 @@ class SignalMtfTests(unittest.TestCase):
             def ema_indicator(self):
                 return pd.Series(100.0, index=self.close.index)
 
-        config_gatilho = monitor.CFG_SINAIS_ENTRADA["gatilho_diario"]
-        valor_anterior = config_gatilho["srsi_k_maximo"]
-        if gatilho_k_maximo is not None:
-            config_gatilho["srsi_k_maximo"] = gatilho_k_maximo
-        try:
-            with (
-                patch.object(
-                    monitor,
-                    "obter_fechamentos_sinal",
-                    side_effect=selecionar_fechamentos,
-                ),
-                patch.object(
-                    monitor,
-                    "calcular_metricas_sinal",
-                    side_effect=selecionar_metricas,
-                ),
-                patch.object(
-                    monitor,
-                    "detectar_divergencia_alta",
-                    return_value=divergencia,
-                ),
-                patch.object(monitor, "EMAIndicator", EmaFixa),
-            ):
-                return monitor.avaliar_sinal_entrada(
-                    pd.DataFrame(),
-                    pd.DataFrame({"Close": [preco]}),
-                    self.classe_id,
-                    datetime(2026, 12, 29, tzinfo=timezone.utc),
-                )
-        finally:
-            config_gatilho["srsi_k_maximo"] = valor_anterior
+        with (
+            patch.object(
+                monitor,
+                "obter_fechamentos_sinal",
+                side_effect=selecionar_fechamentos,
+            ),
+            patch.object(
+                monitor,
+                "calcular_metricas_sinal",
+                side_effect=selecionar_metricas,
+            ),
+            patch.object(
+                monitor,
+                "detectar_divergencia_alta",
+                side_effect=divergencias or (None, None, None),
+            ),
+            patch.object(monitor, "EMAIndicator", EmaFixa),
+        ):
+            return monitor.avaliar_sinal_entrada(
+                pd.DataFrame(),
+                pd.DataFrame({"Close": [preco]}),
+                self.classe_id,
+                datetime(2026, 12, 29, tzinfo=timezone.utc),
+            )
 
     def test_monthly_and_weekly_boundaries_allow_exact_daily_cross(self):
         self.mensal["rsi_atual"] = 50.0
@@ -139,11 +133,17 @@ class SignalMtfTests(unittest.TestCase):
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertIn("RSI diário 60,0 > sua média de 50,0", explanation)
+        self.assertIn("RSI 60,0 > média 50,0", explanation)
 
-    def test_monthly_rsi_below_50_needs_full_ema_discount(self):
+    def test_monthly_structure_accepts_divergence_or_full_ema_discount(self):
         self.mensal["rsi_atual"] = 49.0
-        self.semanal["rsi_atual"] = 60.0
+
+        columns, _ = self.avaliar(divergencias=("Clássica", None, None))
+        self.assertEqual(
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+        )
+        self.assertIn("Div. 1M", columns["Qualidade_MTF"])
 
         columns, _ = self.avaliar(preco=85.0)
         self.assertEqual(
@@ -194,24 +194,161 @@ class SignalMtfTests(unittest.TestCase):
         expected = weekly.resample("ME").last()
         pd.testing.assert_series_equal(result, expected)
 
-    def test_weekly_divergence_or_low_stoch_rsi_opens_opportunity_window(self):
-        self.semanal["rsi_atual"] = 40.0
-        self.semanal["k_atual"] = 26.0
+    def test_daily_divergence_only_uses_closed_candles(self):
+        daily = pd.Series(
+            [10.0, 11.0],
+            index=pd.to_datetime(["2026-12-28", "2026-12-29"]),
+        )
 
-        columns, _ = self.avaliar(divergencia="Clássica (Exaustão)")
+        in_session = monitor.obter_fechamentos_diarios_confirmados(
+            daily,
+            "acoes_b3",
+            datetime(
+                2026, 12, 29, 10, 0,
+                tzinfo=ZoneInfo("America/Sao_Paulo"),
+            ),
+        )
+        after_close = monitor.obter_fechamentos_diarios_confirmados(
+            daily,
+            "acoes_b3",
+            datetime(
+                2026, 12, 29, 19, 0,
+                tzinfo=ZoneInfo("America/Sao_Paulo"),
+            ),
+        )
+
+        self.assertEqual(len(in_session), 1)
+        self.assertEqual(len(after_close), 2)
+
+    def test_quality_classification_prioritizes_divergence_confluence(self):
+        rotulos = monitor.CFG_SINAIS_ENTRADA[
+            "classificacao_qualidade"
+        ]["rotulos"]
+
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                "Clássica", "Oculta", None, 20, 60, 40
+            ),
+            rotulos["confluencia_maxima"],
+        )
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                None, "Clássica", "Oculta", 20, 60, 40
+            ),
+            rotulos["confluencia_maxima"],
+        )
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                "Clássica", None, None, 20, 60, 40
+            ),
+            f"{rotulos['aporte_ouro']} (Div. 1M)",
+        )
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                None, None, "Oculta", -10, 60, 40
+            ),
+            f"{rotulos['desconto_profundo']} + Div. 1D",
+        )
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                None, None, "Oculta", 5, 60, 40
+            ),
+            f"{rotulos['aporte_forte']} + Div. 1D",
+        )
+        self.assertEqual(
+            monitor.classificar_oportunidade(
+                None, None, None, 20, 35, 40
+            ),
+            rotulos["desconto_profundo"],
+        )
+
+    def test_divergence_detector_uses_classic_and_hidden_rsi_limits(self):
+        prices = [15, 14, 13, 12, 10, 11, 12, 13, 14, 12, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+
+        def detectar(preco_segundo_fundo, rsi_primeiro, rsi_segundo):
+            prices_for_test = prices.copy()
+            prices_for_test[10] = preco_segundo_fundo
+            if preco_segundo_fundo > prices_for_test[4]:
+                prices_for_test[11] = preco_segundo_fundo + 1
+                prices_for_test[12:] = range(preco_segundo_fundo + 2, preco_segundo_fundo + 10)
+            rsi = [50.0] * len(prices_for_test)
+            rsi[4] = rsi_primeiro
+            rsi[10] = rsi_segundo
+            return monitor.detectar_divergencia_alta(
+                pd.DataFrame({"Close": prices_for_test, "rsi": rsi}),
+                janela=18,
+                ordem=1,
+                recencia_max_periodos=10,
+                distancia_min_periodos=3,
+                coluna_oscilador="rsi",
+                rsi_classica_max=40,
+                rsi_oculta_max=55,
+                tipos_aceitos=["classica", "oculta"],
+            )
+
+        self.assertEqual(detectar(9, 40, 45), "Clássica")
+        self.assertIsNone(detectar(9, 41, 45))
+        self.assertEqual(detectar(11, 60, 55), "Oculta")
+        self.assertIsNone(detectar(11, 60, 56))
+
+    def test_daily_divergence_can_trigger_without_cross_but_never_above_top_limit(self):
+        self.diario.update(
+            k_anterior=26.0,
+            d_anterior=25.0,
+            k_atual=30.0,
+            d_atual=35.0,
+            rsi_atual=45.0,
+            rsi_media_atual=50.0,
+        )
+
+        columns, explanation = self.avaliar(
+            divergencias=(None, "Clássica", "Oculta")
+        )
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
+        self.assertIn("CONFLUÊNCIA MÁXIMA", columns["Qualidade_MTF"])
+        self.assertIn("divergência altista diária confirmada (Oculta)", explanation)
 
-        columns, _ = self.avaliar()
+        self.mensal["rsi_atual"] = 49.0
+        columns, _ = self.avaliar(
+            divergencias=(None, "Clássica", "Oculta")
+        )
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
-        self.semanal["k_atual"] = 25.0
-        columns, _ = self.avaliar()
+        self.mensal["rsi_atual"] = 55.0
+        self.diario["k_atual"] = 80.0
+        columns, _ = self.avaliar(
+            divergencias=(None, "Clássica", "Oculta")
+        )
+        self.assertEqual(
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+        )
+
+    def test_quality_thresholds_and_cross_gates_control_signals(self):
+        self.semanal.update(rsi_atual=40.0, k_atual=21.0)
+        columns, _ = self.avaliar(preco=110.0)
+        self.assertEqual(
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+        )
+
+        columns, _ = self.avaliar(
+            preco=110.0, divergencias=(None, "Clássica", None)
+        )
+        self.assertEqual(
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+        )
+
+        self.semanal["rsi_atual"] = 52.0
+        self.semanal["k_atual"] = 20.0
+        columns, _ = self.avaliar(preco=110.0)
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
@@ -240,7 +377,9 @@ class SignalMtfTests(unittest.TestCase):
         )
 
         self.diario.update(k_atual=80.0, rsi_atual=60.0, rsi_media_atual=50.0)
-        columns, _ = self.avaliar(gatilho_k_maximo=90.0)
+        columns, _ = self.avaliar(
+            divergencias=(None, None, "Clássica")
+        )
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],

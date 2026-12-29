@@ -7,8 +7,17 @@
   "sinais_entrada": {
     "estrutura_mensal": {
       "rsi_minimo": 50,
-      "ema200_semanal_periodo": 200,
-      "desconto_ema200_semanal_pct": 15
+      "usar_divergencia": true
+    },
+    "oportunidade_semanal": {
+      "rsi_maximo": 35,
+      "usar_rsi": true,
+      "srsi_k_maximo": 20,
+      "usar_srsi": true,
+      "divergencias_aceitas": [
+        "1mo",
+        "1wk"
+      ]
     },
     "divergencia_rsi": {
       "oscilador": "RSI",
@@ -31,24 +40,16 @@
       "rsi_classica_max": 40,
       "rsi_oculta_max": 55
     },
-    "classificacao_qualidade": {
-      "desconto_profundo_pct": 10,
-      "rsi_semanal_maximo_desconto": 35,
-      "desconto_aporte_forte_max_pct": 5,
-      "srsi_semanal_maximo_aporte_forte": 20,
-      "rotulos": {
-        "confluencia_maxima": "👑 CONFLUÊNCIA MÁXIMA (Div. Multi-Timeframe)",
-        "aporte_ouro": "💎 APORTE OURO",
-        "desconto_profundo": "🏷️ DESCONTO PROFUNDO",
-        "aporte_forte": "🟢 APORTE FORTE (Desconto)"
-      }
-    },
     "trava_diaria": {
+      "ativa": true,
       "srsi_k_maximo": 80
     },
     "gatilho_diario": {
       "srsi_k_maximo": 45,
-      "rsi_media_periodo": 14
+      "rsi_media_periodo": 14,
+      "usar_cruzamento": true,
+      "exigir_rsi_acima_media": true,
+      "usar_divergencia": true
     },
     "timeframes_fechados": [
       "1mo",
@@ -61,8 +62,8 @@
     "colunas": {
       "RSI_Dia": {
         "rotulo": "RSI Diário",
-        "descricao": "RSI calculado com os fechamentos diários; precisa estar acima da própria média para confirmar força compradora.",
-        "exemplo": "RSI diário 54 acima da média 49 confirma força compradora.",
+        "descricao": "RSI calculado com os fechamentos diários; o gatilho pode exigir que ele esteja acima da própria média.",
+        "exemplo": "RSI diário 54 acima da média 49 confirma força compradora se essa exigência estiver ativa.",
         "numerico": true
       },
       "RSI_D_Media": {
@@ -85,38 +86,38 @@
       },
       "RSI_Sem": {
         "rotulo": "RSI Semanal",
-        "descricao": "RSI calculado com candles semanais fechados; valor <= 35 classifica oportunidade como desconto profundo.",
-        "exemplo": "RSI semanal 34 atende ao critério de desconto profundo.",
+        "descricao": "RSI calculado com candles semanais fechados; valor <= 35 pode abrir a janela semanal de oportunidade.",
+        "exemplo": "RSI semanal 34 atende ao limite configurado se o critério RSI semanal estiver habilitado.",
         "numerico": true
       },
       "SRSI_K_Sem": {
         "rotulo": "StochRSI K Semanal",
-        "descricao": "Linha K do StochRSI semanal fechado; valor <= 20 pode classificar oportunidade como aporte forte.",
-        "exemplo": "K semanal 20 atende ao limite configurado para aporte forte.",
+        "descricao": "Linha K do StochRSI semanal fechado; valor baixo participa da janela semanal de oportunidade.",
+        "exemplo": "K semanal 18 atende ao limite configurado de 20, desde que a janela semanal esteja habilitada.",
         "numerico": true
       },
       "SRSI_D_Sem": {
         "rotulo": "StochRSI D Semanal",
-        "descricao": "Linha D do StochRSI semanal, média suavizada da linha K.",
-        "exemplo": "Se K semanal = 20 e D semanal = 30, a linha K atende ao limite de aporte forte.",
+        "descricao": "Linha D do StochRSI semanal fechado, média suavizada da linha K.",
+        "exemplo": "Se K semanal = 18 e D semanal = 30, K está na faixa baixa do StochRSI.",
         "numerico": true
       },
       "RSI_Mes": {
         "rotulo": "RSI Mensal",
-        "descricao": "RSI do último candle mensal fechado; RSI >= 50 aprova a estrutura macro, que também pode ser aprovada por divergência mensal ou desconto profundo.",
-        "exemplo": "RSI mensal 53 atende ao limite padrão de 50.",
+        "descricao": "RSI do último candle mensal fechado; RSI >= 50 aprova a estrutura macro, que também pode ser aprovada por divergência mensal.",
+        "exemplo": "RSI mensal 53 atende ao limite configurado de 50.",
         "numerico": true
       },
-      "EMA200_Sem": {
-        "rotulo": "EMA 200 Semanal",
-        "descricao": "Média exponencial configurada dos fechamentos semanais; usada para calcular descontos de estrutura e qualidade.",
-        "exemplo": "Com EMA 200 semanal em 100 e preço em 84, o preço está 16% abaixo da média.",
+      "SRSI_K_Mes": {
+        "rotulo": "StochRSI K Mensal",
+        "descricao": "Linha K do StochRSI mensal fechado, em escala de 0 a 100.",
+        "exemplo": "K mensal 18 está na faixa baixa definida para o StochRSI.",
         "numerico": true
       },
-      "Desconto_EMA200_Sem": {
-        "rotulo": "Desconto vs EMA 200 Semanal",
-        "descricao": "Variação percentual do preço frente à EMA 200 semanal; <= -15% aprova a estrutura macro e <= -10% classifica desconto profundo.",
-        "exemplo": "Preço 85 e EMA 200 em 100 resultam em -15%, aprovando a estrutura macro.",
+      "SRSI_D_Mes": {
+        "rotulo": "StochRSI D Mensal",
+        "descricao": "Linha D do StochRSI mensal fechado, média suavizada da linha K.",
+        "exemplo": "Com K mensal 18 e D mensal 30, K está abaixo de D.",
         "numerico": true
       },
       "Divergencia_Mes": {
@@ -133,18 +134,61 @@
         "rotulo": "Divergência RSI Diário",
         "descricao": "Divergência clássica ou oculta de alta confirmada entre candles diários fechados; pode acionar o alerta sem esperar o cruzamento do StochRSI.",
         "exemplo": "Preço marca fundo mais baixo e RSI marca fundo mais alto com RSI do primeiro fundo <= 40."
-      },
-      "Qualidade_MTF": {
-        "rotulo": "Qualidade da Oportunidade MTF",
-        "descricao": "Classificação da confluência mensal/semanal/diária, ou das condições configuradas de desconto e RSI semanal.",
-        "exemplo": "Divergências RSI semanal e diária juntas classificam como CONFLUÊNCIA MÁXIMA."
       }
+    },
+    "visualizacao_indicadores": {
+      "RSI": [
+        {
+          "maximo": 30,
+          "icone": "🔻",
+          "rotulo": "sobrevendido",
+          "explicacao": "Pressão vendedora elevada; pode ser uma região de atenção, mas não confirma reversão."
+        },
+        {
+          "maximo": 50,
+          "icone": "🟠",
+          "rotulo": "força fraca",
+          "explicacao": "Abaixo de 50, o momentum ainda não mostra predominância compradora."
+        },
+        {
+          "maximo": 70,
+          "icone": "🟢",
+          "rotulo": "força compradora",
+          "explicacao": "Acima de 50 e abaixo de 70, há momentum positivo sem leitura extrema."
+        },
+        {
+          "maximo": 100,
+          "icone": "🔥",
+          "rotulo": "sobrecomprado",
+          "explicacao": "Momentum elevado; avalie o risco de esticamento, sem tratar a leitura isolada como venda."
+        }
+      ],
+      "SRSI": [
+        {
+          "maximo": 20,
+          "icone": "🔻",
+          "rotulo": "sobrevendido",
+          "explicacao": "StochRSI em faixa baixa; aguarde confirmação de reação, pois sobrevenda isolada não é compra."
+        },
+        {
+          "maximo": 80,
+          "icone": "🟡",
+          "rotulo": "faixa intermediária",
+          "explicacao": "StochRSI fora dos extremos; observe a direção de K em relação a D."
+        },
+        {
+          "maximo": 100,
+          "icone": "🔥",
+          "rotulo": "esticado",
+          "explicacao": "StochRSI em faixa alta; a trava diária pode impedir uma nova entrada."
+        }
+      ]
     }
   },
   "legendas_status": [
     {
       "selo": "🟢 COMPRA MTF",
-      "descricao": "Exige RSI mensal >= 50, divergência altista mensal ou preço <= -15% da EMA 200 semanal; uma classificação de alta convicção; e, no diário, cruzamento K>D com K <= 45 e RSI acima da média ou divergência altista diária. Bloqueia K diário >= 80."
+      "descricao": "Exige RSI mensal >= 50 ou divergência altista mensal; janela semanal por divergência mensal/semanal, RSI semanal <= 35 ou StochRSI K semanal <= 20; e gatilho diário por cruzamento K>D (K <= 45 e RSI acima da média) ou divergência diária. Bloqueia K diário >= 80."
     }
   ],
   "indicadores": {

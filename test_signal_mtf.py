@@ -29,7 +29,7 @@ class SignalMtfTests(unittest.TestCase):
             "d_anterior": 25.0,
         }
         self.semanal = {
-            "rsi_atual": 52.0,
+            "rsi_atual": 35.0,
             "k_atual": 30.0,
             "k_anterior": 35.0,
             "d_atual": 32.0,
@@ -79,19 +79,6 @@ class SignalMtfTests(unittest.TestCase):
         def selecionar_metricas(serie):
             return self.metricas[len(serie)]
 
-        ema_periodo = monitor.CFG_SINAIS_ENTRADA[
-            "estrutura_mensal"
-        ]["ema200_semanal_periodo"]
-
-        class EmaFixa:
-            def __init__(self, close, window):
-                if window != ema_periodo:
-                    raise AssertionError("Unexpected EMA period")
-                self.close = close
-
-            def ema_indicator(self):
-                return pd.Series(100.0, index=self.close.index)
-
         with (
             patch.object(
                 monitor,
@@ -108,7 +95,6 @@ class SignalMtfTests(unittest.TestCase):
                 "detectar_divergencia_alta",
                 side_effect=divergencias or (None, None, None),
             ),
-            patch.object(monitor, "EMAIndicator", EmaFixa),
         ):
             return monitor.avaliar_sinal_entrada(
                 pd.DataFrame(),
@@ -119,7 +105,7 @@ class SignalMtfTests(unittest.TestCase):
 
     def test_monthly_and_weekly_boundaries_allow_exact_daily_cross(self):
         self.mensal["rsi_atual"] = 50.0
-        self.semanal["rsi_atual"] = 45.0
+        self.semanal["rsi_atual"] = 35.0
         self.diario.update(
             k_anterior=25.0,
             d_anterior=25.0,
@@ -135,7 +121,7 @@ class SignalMtfTests(unittest.TestCase):
         )
         self.assertIn("RSI 60,0 > média 50,0", explanation)
 
-    def test_monthly_structure_accepts_divergence_or_full_ema_discount(self):
+    def test_monthly_structure_accepts_rsi_or_divergence_only(self):
         self.mensal["rsi_atual"] = 49.0
 
         columns, _ = self.avaliar(divergencias=("Clássica", None, None))
@@ -143,15 +129,8 @@ class SignalMtfTests(unittest.TestCase):
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertIn("Div. 1M", columns["Qualidade_MTF"])
 
-        columns, _ = self.avaliar(preco=85.0)
-        self.assertEqual(
-            columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
-        )
-
-        columns, _ = self.avaliar(preco=85.01)
+        columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
@@ -220,47 +199,50 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(len(in_session), 1)
         self.assertEqual(len(after_close), 2)
 
-    def test_quality_classification_prioritizes_divergence_confluence(self):
-        rotulos = monitor.CFG_SINAIS_ENTRADA[
-            "classificacao_qualidade"
-        ]["rotulos"]
+    def test_signal_exposes_monthly_stochrsi_without_ema_quality(self):
+        columns, _ = self.avaliar()
 
+        self.assertIn("SRSI_K_Mes", columns)
+        self.assertIn("SRSI_D_Mes", columns)
+        self.assertNotIn("EMA200_Sem", columns)
+        self.assertNotIn("Desconto_EMA200_Sem", columns)
+        self.assertNotIn("Qualidade_MTF", columns)
+
+    def test_weekly_opportunity_uses_rsi_srsi_or_accepted_divergence(self):
+        self.semanal.update(rsi_atual=36.0, k_atual=21.0)
+        columns, _ = self.avaliar()
         self.assertEqual(
-            monitor.classificar_oportunidade(
-                "Clássica", "Oculta", None, 20, 60, 40
-            ),
-            rotulos["confluencia_maxima"],
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
+
+        columns, _ = self.avaliar(divergencias=(None, "Clássica", None))
         self.assertEqual(
-            monitor.classificar_oportunidade(
-                None, "Clássica", "Oculta", 20, 60, 40
-            ),
-            rotulos["confluencia_maxima"],
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
+
+        self.semanal.update(rsi_atual=52.0, k_atual=20.0)
+        columns, _ = self.avaliar()
         self.assertEqual(
-            monitor.classificar_oportunidade(
-                "Clássica", None, None, 20, 60, 40
-            ),
-            f"{rotulos['aporte_ouro']} (Div. 1M)",
+            columns["Status"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertEqual(
-            monitor.classificar_oportunidade(
-                None, None, "Oculta", -10, 60, 40
-            ),
-            f"{rotulos['desconto_profundo']} + Div. 1D",
+
+    def test_indicator_visual_bands_are_configured(self):
+        faixa_rsi = monitor.obter_faixa_visual_sinal("RSI", 30.0)
+        faixa_srsi = monitor.obter_faixa_visual_sinal("SRSI", 80.0)
+        celula = monitor.formatar_valor_sinal_markdown(
+            "RSI",
+            monitor.CFG_SINAIS_ENTRADA["colunas"]["RSI_Mes"],
+            55.0,
         )
-        self.assertEqual(
-            monitor.classificar_oportunidade(
-                None, None, "Oculta", 5, 60, 40
-            ),
-            f"{rotulos['aporte_forte']} + Div. 1D",
-        )
-        self.assertEqual(
-            monitor.classificar_oportunidade(
-                None, None, None, 20, 35, 40
-            ),
-            rotulos["desconto_profundo"],
-        )
+
+        self.assertEqual(faixa_rsi["rotulo"], "sobrevendido")
+        self.assertEqual(faixa_srsi["rotulo"], "faixa intermediária")
+        self.assertIn("🟢 55.0", celula)
+        self.assertIn("title=", celula)
+        self.assertIn("Exemplo:", celula)
 
     def test_divergence_detector_uses_classic_and_hidden_rsi_limits(self):
         prices = [15, 14, 13, 12, 10, 11, 12, 13, 14, 12, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
@@ -308,7 +290,6 @@ class SignalMtfTests(unittest.TestCase):
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertIn("CONFLUÊNCIA MÁXIMA", columns["Qualidade_MTF"])
         self.assertIn("divergência altista diária confirmada (Oculta)", explanation)
 
         self.mensal["rsi_atual"] = 49.0
@@ -330,7 +311,7 @@ class SignalMtfTests(unittest.TestCase):
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
-    def test_quality_thresholds_and_cross_gates_control_signals(self):
+    def test_weekly_thresholds_and_cross_gates_control_signals(self):
         self.semanal.update(rsi_atual=40.0, k_atual=21.0)
         columns, _ = self.avaliar(preco=110.0)
         self.assertEqual(

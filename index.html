@@ -374,6 +374,30 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
+    const familiaSinal = coluna.startsWith("SRSI_")
+      ? "SRSI"
+      : coluna.startsWith("RSI_")
+        ? "RSI"
+        : null;
+    const metadadosSinal = config?.sinais_entrada?.colunas?.[coluna];
+    if (familiaSinal && metadadosSinal && valor !== "—") {
+      const numero = Number(String(valor).replace(",", "."));
+      const faixas =
+        config?.sinais_entrada?.visualizacao_indicadores?.[familiaSinal] || [];
+      const faixa = faixas.find(item => numero <= Number(item.maximo));
+      if (Number.isFinite(numero) && faixa) {
+        const ajuda = [
+          metadadosSinal.descricao || "",
+          metadadosSinal.exemplo ? `Exemplo: ${metadadosSinal.exemplo}` : "",
+          `${faixa.rotulo}: ${faixa.explicacao}`
+        ].filter(Boolean).join(" ");
+        const numeroFormatado = numero.toLocaleString("pt-BR", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        });
+        return `<td><span title="${escaparHtml(ajuda)}">${escaparHtml(faixa.icone)} ${numeroFormatado}</span></td>`;
+      }
+    }
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;
 
     const fonte = config.classes[classeId].fonte;

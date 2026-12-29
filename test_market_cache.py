@@ -1,0 +1,129 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+import pandas as pd
+
+os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
+os.environ.setdefault("CHAT_ID", "0")
+
+import monitor_mercado as monitor
+
+
+class MarketCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_cache_dir = monitor.DIR_CACHE_MERCADO
+        monitor.DIR_CACHE_MERCADO = self.temp_dir.name
+
+    def tearDown(self):
+        monitor.DIR_CACHE_MERCADO = self.original_cache_dir
+        self.temp_dir.cleanup()
+
+    def test_unchanged_quote_reuses_cached_history(self):
+        dates = pd.date_range("2026-01-01", periods=80, freq="D")
+        history = pd.DataFrame(
+            {"Close": range(1, 81), "Volume": [100] * 80}, index=dates
+        )
+        monitor.salvar_cache_historico(
+            "test", "ABC", "2026-03-21", 12.34, history
+        )
+
+        result = monitor.obter_historico_diario_cacheado(
+            "test",
+            "ABC",
+            "2026-03-21",
+            12.34,
+            lambda: self.fail("The full history should not be downloaded"),
+            lambda: self.fail("The recent history should not be downloaded"),
+        )
+
+        self.assertEqual(len(result), 80)
+        self.assertEqual(result["Close"].iloc[-1], 80)
+
+    def test_changed_quote_fetches_recent_data_and_merges(self):
+        dates = pd.date_range("2026-01-01", periods=80, freq="D")
+        history = pd.DataFrame(
+            {"Close": range(1, 81), "Volume": [100] * 80}, index=dates
+        )
+        monitor.salvar_cache_historico(
+            "test", "ABC", "2026-03-21", 12.34, history
+        )
+        recent = pd.DataFrame(
+            {"Close": [81], "Volume": [200]},
+            index=pd.DatetimeIndex([dates[-1] + pd.Timedelta(days=1)]),
+        )
+
+        result = monitor.obter_historico_diario_cacheado(
+            "test",
+            "ABC",
+            "2026-03-21",
+            12.35,
+            lambda: self.fail("Existing history should use a short refresh"),
+            lambda: recent,
+        )
+
+        self.assertEqual(len(result), 81)
+        self.assertEqual(result["Close"].iloc[-1], 81)
+
+    def test_failed_history_is_backed_off(self):
+        monitor.salvar_cache_historico(
+            "test", "BAD", "2026-03-21", None, None,
+            datetime.now(timezone.utc).timestamp() + 3600,
+        )
+
+        result = monitor.obter_historico_diario_cacheado(
+            "test",
+            "BAD",
+            "2026-03-21",
+            None,
+            lambda: self.fail("Cached failures should be backed off"),
+            lambda: self.fail("Cached failures should be backed off"),
+        )
+
+        self.assertIsNone(result)
+
+    def test_weekly_binance_history_is_reused(self):
+        history = pd.DataFrame(
+            {"Close": [1.0, 2.0]},
+            index=pd.to_datetime(["2026-03-01", "2026-03-08"]),
+        )
+        with patch.object(
+            monitor, "obter_candles_binance", return_value=history
+        ) as fetch:
+            monitor.obter_candles_semanais_cacheados("ABCUSDT")
+            monitor.obter_candles_semanais_cacheados("ABCUSDT")
+
+        fetch.assert_called_once_with("ABCUSDT", "1w", limite=250)
+
+    def test_closed_b3_uses_empty_cache_without_scanning(self):
+        original_cwd = os.getcwd()
+        try:
+            os.chdir(self.temp_dir.name)
+            classes = {
+                key for key, cfg in monitor.CONFIG_CLASSES.items()
+                if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
+            }
+            required = monitor.colunas_obrigatorias_cache(classes)
+            pd.DataFrame(columns=sorted(required)).to_csv(
+                "painel_mercado.csv", index=False
+            )
+            with patch.object(
+                monitor,
+                "obter_universo_b3_dinamico",
+                side_effect=AssertionError("Closed market must not scan"),
+            ):
+                self.assertEqual(
+                    monitor.coletar_e_alertar_b3(
+                        {}, "2026-03-21", "00:00", False
+                    ),
+                    [],
+                )
+        finally:
+            os.chdir(original_cwd)
+
+
+if __name__ == "__main__":
+    unittest.main()

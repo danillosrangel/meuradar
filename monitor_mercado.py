@@ -10,7 +10,7 @@ from io import StringIO
 import requests
 import yfinance as yf
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
@@ -24,6 +24,7 @@ LINK_PAINEL = "https://danillosrangel.github" + ".io/meuradar/"
 
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
+DIR_CACHE_MERCADO = os.environ.get("MEURADAR_CACHE_DIR", ".market_cache")
 HEADERS_FUNDAMENTUS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -789,6 +790,18 @@ def obter_universo_b3_dinamico():
     headers = HEADERS_FUNDAMENTUS
     ativos = []
     acoes_conhecidas = set()
+    cotacoes_brapi = {}
+
+    def aplicar_cotacoes_recentes():
+        return [
+            ativo[:-1] + (
+                cotacoes_brapi.get(
+                    ativo[0].replace(".SA", "")
+                ),
+            )
+            for ativo in ativos
+        ]
+
     mapeamento_acoes = {
         "Preco": "Preco_num",
         "Liquidez": "Liq_num",
@@ -864,6 +877,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['ROE_num']:.1f}%" if pd.notna(linha["ROE_num"]) else "—",
                     f"{linha['Margem_num']:.1f}%" if pd.notna(linha["Margem_num"]) else "—",
                     f"{linha['Div_PL_num']:.2f}" if pd.notna(linha["Div_PL_num"]) else "—",
+                    float(linha["Preco_num"]),
                 ))
             print(f"Fundamentus {classe_id} -> candidatos: {len(filtradas)}")
     except Exception as erro:
@@ -929,6 +943,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['Papel']}.SA", classe_id, 0,
                     f"{linha['DY_num']:.1f}%", "—", f"{linha['PVP_num']:.2f}",
                     f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
+                    float(linha["Preco_num"]),
                 ))
         except Exception as erro:
             print(f"Erro ao buscar FIIs no Fundamentus: {erro}")
@@ -946,6 +961,8 @@ def obter_universo_b3_dinamico():
             preco = float(item.get("close", 0) or 0)
             volume = float(item.get("volume", 0) or 0)
             volume_financeiro = volume * preco
+            if ticker and preco > 0:
+                cotacoes_brapi[ticker] = preco
             if not ticker or tipo != "fund" or ticker in acoes_conhecidas:
                 continue
             if preco <= 0 or volume_financeiro <= 0:
@@ -969,7 +986,7 @@ def obter_universo_b3_dinamico():
             })
 
         if not candidatos:
-            return ativos
+            return aplicar_cotacoes_recentes()
         candidatos_df = pd.DataFrame(candidatos)
         for classe_id, cfg in CONFIG_CLASSES.items():
             if cfg.get("fonte") not in ("fii_b3", "etf_b3"):
@@ -1020,12 +1037,12 @@ def obter_universo_b3_dinamico():
             for _, linha in grupo.iterrows():
                 ativos.append((
                     f"{linha['ticker']}.SA", classe_id, 0, "—", "—", "—",
-                    "—", "—", "—", "—", "—",
+                    "—", "—", "—", "—", "—", float(linha["Preco_num"]),
                 ))
     except Exception as erro:
         print(f"Erro ao buscar ETFs e FIIs na brapi: {erro}")
 
-    return ativos
+    return aplicar_cotacoes_recentes()
 
 
 def carregar_historico():
@@ -1111,7 +1128,8 @@ def obter_top_criptos_binance(top_n=35):
             continue
         simbolo = item.get("symbol")
         quote_volume = item.get("quoteVolume")
-        if not isinstance(simbolo, str) or quote_volume is None:
+        last_price = item.get("lastPrice")
+        if not isinstance(simbolo, str) or quote_volume is None or last_price is None:
             continue
         if simbolo.endswith("USDT") and simbolo not in ignorados:
             if not any(
@@ -1119,18 +1137,29 @@ def obter_top_criptos_binance(top_n=35):
             ):
                 try:
                     volume_usdt = float(quote_volume)
+                    preco = float(last_price)
                 except (TypeError, ValueError):
                     continue
-                pares_validos.append((simbolo, volume_usdt))
+                if (
+                    math.isfinite(preco)
+                    and math.isfinite(volume_usdt)
+                    and preco > 0
+                    and volume_usdt > 0
+                ):
+                    pares_validos.append((simbolo, volume_usdt, preco))
 
     pares_validos.sort(key=lambda x: x[1], reverse=True)
-    return [p[0] for p in pares_validos[:top_n]]
+    return pares_validos[:top_n]
 
 
 def obter_candles_binance(simbolo, intervalo, limite=250):
     url = f"{BINANCE_DATA_API_BASE_URL}/api/v3/klines"
     params = {"symbol": simbolo, "interval": intervalo, "limit": limite}
-    dados = requests.get(url, params=params, timeout=15).json()
+    resposta = requests.get(url, params=params, timeout=15)
+    resposta.raise_for_status()
+    dados = resposta.json()
+    if not isinstance(dados, list):
+        raise ValueError(f"Resposta inválida da Binance para {simbolo} ({intervalo}).")
 
     df = pd.DataFrame(
         dados,
@@ -1191,7 +1220,8 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
                     df["date"] = pd.to_datetime(df["date"], unit="s")
                     df = df.set_index("date").sort_index()
                     df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
-                    if len(df) >= 20:
+                    minimo_barras = 2 if range_brapi == "5d" else 20
+                    if len(df) >= minimo_barras:
                         return df
         except Exception as e:
             print(
@@ -1199,7 +1229,12 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
             )
 
     # 2. Plano B automático: Yahoo Finance com saneamento anti-split
-    periodo_yf = "2y" if range_brapi == "2y" else "max"
+    periodo_yf = {
+        "5d": "5d",
+        "2y": "2y",
+        "5y": "5y",
+        "max": "max",
+    }.get(range_brapi, "max")
     df = yf.download(
         ticker_sa,
         period=periodo_yf,
@@ -1218,6 +1253,179 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
             df = df[df.index >= quebras.index[-1]]
 
     return df
+
+
+def caminho_cache_historico(fonte, ticker):
+    identificador = hashlib.sha256(
+        f"{fonte}:{ticker}".encode("utf-8")
+    ).hexdigest()
+    return os.path.join(DIR_CACHE_MERCADO, "historicos", f"{identificador}.json")
+
+
+def ler_cache_historico(fonte, ticker, data_referencia, preco_referencia):
+    caminho = caminho_cache_historico(fonte, ticker)
+    if not os.path.exists(caminho):
+        return None, "ausente"
+    try:
+        with open(caminho, "r", encoding="utf-8") as arquivo:
+            cache = json.load(arquivo)
+        preco_cache = cache.get("preco_referencia")
+        mesmo_preco = (
+            preco_referencia is None and preco_cache is None
+        ) or (
+            preco_referencia is not None
+            and preco_cache is not None
+            and math.isclose(
+                float(preco_referencia),
+                float(preco_cache),
+                rel_tol=1e-9,
+                abs_tol=1e-8,
+            )
+        )
+        if (
+            cache.get("falha_ate", 0) > datetime.now(timezone.utc).timestamp()
+            and mesmo_preco
+        ):
+            return None, "falha_cacheada"
+        dados = cache.get("historico")
+        historico = (
+            pd.read_json(StringIO(dados), orient="table")
+            if dados
+            else pd.DataFrame()
+        )
+        if not historico.empty:
+            historico.index = pd.to_datetime(historico.index)
+            historico = historico.sort_index()
+        if (
+            not historico.empty
+            and cache.get("data_referencia") == data_referencia
+            and mesmo_preco
+            and preco_referencia is not None
+        ):
+            return historico, "inalterado"
+        return (historico if not historico.empty else None), "atualizar"
+    except (OSError, ValueError, TypeError, KeyError) as erro:
+        print(f"Cache de histórico inválido para {ticker}: {erro}")
+        return None, "ausente"
+
+
+def salvar_cache_historico(
+    fonte, ticker, data_referencia, preco_referencia, historico, falha_ate=None
+):
+    caminho = caminho_cache_historico(fonte, ticker)
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    registro = {
+        "data_referencia": data_referencia,
+        "preco_referencia": preco_referencia,
+        "falha_ate": falha_ate or 0,
+        "historico": (
+            historico.to_json(orient="table", date_format="iso")
+            if historico is not None and not historico.empty
+            else None
+        ),
+    }
+    temporario = f"{caminho}.tmp"
+    with open(temporario, "w", encoding="utf-8") as arquivo:
+        json.dump(registro, arquivo, separators=(",", ":"))
+    os.replace(temporario, caminho)
+
+
+def mesclar_historicos(historico, atualizacao, max_barras):
+    if atualizacao is None or atualizacao.empty:
+        return historico
+    if historico is None or historico.empty:
+        combinado = atualizacao
+    else:
+        combinado = pd.concat([historico, atualizacao])
+    combinado = combinado.sort_index()
+    combinado = combinado.loc[~combinado.index.duplicated(keep="last")]
+    return combinado.tail(max_barras)
+
+
+def obter_historico_diario_cacheado(
+    fonte,
+    ticker,
+    data_referencia,
+    preco_referencia,
+    buscar_completo,
+    buscar_recente,
+    max_barras=1300,
+    minimo_barras=60,
+):
+    historico, estado = ler_cache_historico(
+        fonte, ticker, data_referencia, preco_referencia
+    )
+    if estado == "inalterado":
+        return historico
+    if estado == "falha_cacheada":
+        return None
+    atualizacao = buscar_recente() if historico is not None else buscar_completo()
+    if (
+        atualizacao is None
+        or atualizacao.empty
+        or "Close" not in atualizacao.columns
+    ):
+        if historico is not None:
+            print(f"Histórico recente indisponível para {ticker}; mantendo o cache.")
+            return historico
+        salvar_cache_historico(
+            fonte,
+            ticker,
+            data_referencia,
+            preco_referencia,
+            None,
+            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+        )
+        print(f"Sem histórico útil para {ticker}; nova tentativa após 6 horas.")
+        return None
+    historico = mesclar_historicos(historico, atualizacao, max_barras)
+    historico = historico.dropna(subset=["Close"])
+    if len(historico) < minimo_barras:
+        salvar_cache_historico(
+            fonte,
+            ticker,
+            data_referencia,
+            preco_referencia,
+            None,
+            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+        )
+        print(f"Histórico insuficiente para {ticker}; nova tentativa após 6 horas.")
+        return None
+    salvar_cache_historico(
+        fonte, ticker, data_referencia, preco_referencia, historico
+    )
+    return historico
+
+
+def obter_candles_semanais_cacheados(simbolo, limite=250):
+    caminho = caminho_cache_historico("binance_weekly", simbolo)
+    agora = datetime.now(timezone.utc)
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, "r", encoding="utf-8") as arquivo:
+                cache = json.load(arquivo)
+            if cache.get("valido_ate", 0) > agora.timestamp():
+                return pd.read_json(
+                    StringIO(cache["historico"]), orient="table"
+                )
+        except (OSError, ValueError, TypeError, KeyError) as erro:
+            print(f"Cache semanal inválido para {simbolo}: {erro}")
+
+    historico = obter_candles_binance(simbolo, "1w", limite=limite)
+    fechamento_semanal = agora.replace(
+        hour=23, minute=59, second=59, microsecond=0
+    ) + timedelta(days=(6 - agora.weekday()) % 7)
+    if fechamento_semanal <= agora:
+        fechamento_semanal += timedelta(days=7)
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    temporario = f"{caminho}.tmp"
+    with open(temporario, "w", encoding="utf-8") as arquivo:
+        json.dump({
+            "valido_ate": fechamento_semanal.timestamp(),
+            "historico": historico.to_json(orient="table", date_format="iso"),
+        }, arquivo, separators=(",", ":"))
+    os.replace(temporario, caminho)
+    return historico
 
 
 def detectar_divergencia_alta(
@@ -1790,19 +1998,33 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     if not classes:
         return registros
     maior_top = max(cfg["top_n"] for _, cfg in classes)
-    simbolos = obter_top_criptos_binance(maior_top)
+    ativos = obter_top_criptos_binance(maior_top)
+    simbolos = [ativo[0] for ativo in ativos]
+    precos = {ativo[0]: ativo[2] for ativo in ativos}
+    volumes_24h = {ativo[0]: ativo[1] for ativo in ativos}
+    hoje_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     for simbolo in simbolos:
         try:
-            df_sem = obter_candles_binance(simbolo, "1w", limite=250)
-            df_dia = obter_candles_binance(simbolo, "1d", limite=250)
+            df_dia = obter_historico_diario_cacheado(
+                "binance_daily",
+                simbolo,
+                hoje_utc,
+                precos[simbolo],
+                lambda: obter_candles_binance(simbolo, "1d", limite=250),
+                lambda: obter_candles_binance(simbolo, "1d", limite=5),
+                max_barras=250,
+            )
+            if df_dia is None:
+                continue
+            df_sem = obter_candles_semanais_cacheados(simbolo, limite=250)
             moeda = simbolo.replace("USDT", "")
             volume_diario = (
                 df_dia["quote_volume"].astype(float)
                 if "quote_volume" in df_dia.columns
                 else df_dia["Close"] * df_dia["Volume"]
             )
-            volume = float(volume_diario.iloc[-1])
+            volume = volumes_24h[simbolo]
             liquidez_media = float(volume_diario.tail(20).mean())
             for classe_id, cfg in classes:
                 if simbolo not in simbolos[: cfg["top_n"]]:
@@ -1833,6 +2055,17 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
 
 
 def obter_constituintes_sp500():
+    caminho_cache = caminho_cache_historico("sp500_constituents", "all")
+    agora = datetime.now(timezone.utc).timestamp()
+    if os.path.exists(caminho_cache):
+        try:
+            with open(caminho_cache, "r", encoding="utf-8") as arquivo:
+                cache = json.load(arquivo)
+            if cache.get("valido_ate", 0) > agora and cache.get("tickers"):
+                return cache["tickers"]
+        except (OSError, ValueError, TypeError, KeyError) as erro:
+            print(f"Cache de constituintes do S&P 500 inválido: {erro}")
+
     url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
     resposta = requests.get(
         url, headers={"User-Agent": "Mozilla/5.0 (compatible; MeuRadar/1.0)"},
@@ -1842,18 +2075,54 @@ def obter_constituintes_sp500():
     tabelas = pd.read_html(StringIO(resposta.text), attrs={"id": "constituents"})
     if not tabelas or "Symbol" not in tabelas[0].columns:
         raise ValueError("A lista de constituintes do S&P 500 não tem o formato esperado.")
-    return (
+    tickers = (
         tabelas[0]["Symbol"].astype(str).str.replace(".", "-", regex=False)
         .drop_duplicates().tolist()
     )
+    os.makedirs(os.path.dirname(caminho_cache), exist_ok=True)
+    temporario = f"{caminho_cache}.tmp"
+    with open(temporario, "w", encoding="utf-8") as arquivo:
+        json.dump({
+            "valido_ate": agora + 7 * 24 * 60 * 60,
+            "tickers": tickers,
+        }, arquivo, separators=(",", ":"))
+    os.replace(temporario, caminho_cache)
+    return tickers
 
 
 def obter_info_acao_americana(ticker):
+    _, estado_cache = ler_cache_historico(
+        "sp500_info_negative", ticker, "sem-cotacao", -1
+    )
+    if estado_cache == "falha_cacheada":
+        return ticker, {}
     try:
         dados = yf.Ticker(ticker).info
+        preco = obter_numero_yahoo(dados, "currentPrice", "regularMarketPrice")
+        if preco is None or preco <= 0:
+            salvar_cache_historico(
+                "sp500_info_negative",
+                ticker,
+                "sem-cotacao",
+                -1,
+                None,
+                datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+            )
+            return ticker, {}
+        salvar_cache_historico(
+            "sp500_info_negative", ticker, "sem-cotacao", -1, None
+        )
         return ticker, dados
     except Exception as erro:
         print(f"Erro ao obter fundamentos Yahoo para {ticker}: {erro}")
+        salvar_cache_historico(
+            "sp500_info_negative",
+            ticker,
+            "sem-cotacao",
+            -1,
+            None,
+            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+        )
         return ticker, {}
 
 
@@ -1893,6 +2162,14 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     minuto_ny = agora_ny.hour * 60 + agora_ny.minute
     mercado_aberto = agora_ny.weekday() < 5 and 570 <= minuto_ny < 960
     hoje_ny = agora_ny.strftime("%Y-%m-%d")
+    if not mercado_aberto:
+        cache = carregar_registros_cache_painel(
+            {classe_id for classe_id, _ in classes}
+        )
+        if cache is not None:
+            return cache
+        print("S&P 500 fechado sem cache compatível; varredura externa ignorada.")
+        return []
     simbolos = obter_constituintes_sp500()
     fundamentos = {}
     with ThreadPoolExecutor(max_workers=8) as executor:
@@ -1909,6 +2186,8 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         for simbolo in simbolos:
             dados = fundamentos.get(simbolo, {})
             preco = obter_numero_yahoo(dados, "currentPrice", "regularMarketPrice")
+            if preco is None or preco <= 0:
+                continue
             volume = obter_numero_yahoo(dados, "averageDailyVolume10Day", "averageVolume")
             liquidez = preco * volume if preco is not None and volume is not None else None
             dividend_rate = obter_numero_yahoo(
@@ -1962,6 +2241,9 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "Div_PL_num": divida_pl,
                 "Vacancia_num": None,
             })
+        if not linhas:
+            candidatos_por_classe[classe_id] = []
+            continue
         tabela = pd.DataFrame(linhas)
         filtrada = aplicar_filtros_configuraveis(
             tabela,
@@ -2001,27 +2283,89 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     if not simbolos_candidatos:
         return []
     historicos = {}
+    referencias_preco = {
+        candidato["ticker"]: candidato["Preco_num"]
+        for candidatos in candidatos_por_classe.values()
+        for candidato in candidatos
+    }
+    pendentes = {"completo": [], "recente": []}
+    historicos_anteriores = {}
     simbolos_ordenados = sorted(simbolos_candidatos)
-    for inicio in range(0, len(simbolos_ordenados), 100):
-        lote_simbolos = simbolos_ordenados[inicio:inicio + 100]
-        try:
-            lote = yf.download(
-                tickers=lote_simbolos,
-                period="5y",
-                interval="1d",
-                group_by="ticker",
-                auto_adjust=True,
-                threads=True,
-                progress=False,
-                timeout=30,
-            )
-        except Exception as erro:
-            raise RuntimeError(
-                f"Não foi possível baixar o histórico Yahoo do lote "
-                f"{inicio // 100 + 1}: {erro}"
-            ) from erro
-        for simbolo in lote_simbolos:
-            historicos[simbolo] = extrair_historico_ticker(lote, simbolo)
+    for simbolo in simbolos_ordenados:
+        cache, estado = ler_cache_historico(
+            "sp500", simbolo, hoje_ny, referencias_preco[simbolo]
+        )
+        if estado == "inalterado":
+            historicos[simbolo] = cache
+        elif estado == "falha_cacheada":
+            historicos[simbolo] = pd.DataFrame()
+        else:
+            tipo = "recente" if cache is not None else "completo"
+            pendentes[tipo].append(simbolo)
+            historicos_anteriores[simbolo] = cache
+
+    for tipo, simbolos_pendentes in pendentes.items():
+        periodo = "5d" if tipo == "recente" else "5y"
+        for inicio in range(0, len(simbolos_pendentes), 100):
+            lote_simbolos = simbolos_pendentes[inicio:inicio + 100]
+            try:
+                lote = yf.download(
+                    tickers=lote_simbolos,
+                    period=periodo,
+                    interval="1d",
+                    group_by="ticker",
+                    auto_adjust=True,
+                    threads=True,
+                    progress=False,
+                    timeout=30,
+                )
+            except Exception as erro:
+                raise RuntimeError(
+                    f"Não foi possível baixar o histórico Yahoo do lote "
+                    f"{inicio // 100 + 1}: {erro}"
+                ) from erro
+            for simbolo in lote_simbolos:
+                atualizacao = extrair_historico_ticker(lote, simbolo)
+                anterior = historicos_anteriores.get(simbolo)
+                if atualizacao.empty or "Close" not in atualizacao.columns:
+                    if anterior is not None:
+                        historicos[simbolo] = anterior
+                        continue
+                    historicos[simbolo] = pd.DataFrame()
+                    salvar_cache_historico(
+                        "sp500",
+                        simbolo,
+                        hoje_ny,
+                        referencias_preco[simbolo],
+                        None,
+                        datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+                    )
+                    continue
+                if tipo == "recente" and not atualizacao.empty:
+                    atualizacao = mesclar_historicos(anterior, atualizacao, 1300)
+                atualizacao = atualizacao.dropna(subset=["Close"])
+                if len(atualizacao) < 60:
+                    if anterior is None:
+                        historicos[simbolo] = pd.DataFrame()
+                        salvar_cache_historico(
+                            "sp500",
+                            simbolo,
+                            hoje_ny,
+                            referencias_preco[simbolo],
+                            None,
+                            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+                        )
+                    else:
+                        historicos[simbolo] = anterior
+                    continue
+                salvar_cache_historico(
+                    "sp500",
+                    simbolo,
+                    hoje_ny,
+                    referencias_preco[simbolo],
+                    atualizacao.tail(1300),
+                )
+                historicos[simbolo] = atualizacao
     for classe_id, cfg in classes:
         for candidato in candidatos_por_classe[classe_id]:
             simbolo = candidato["ticker"]
@@ -2095,9 +2439,14 @@ def colunas_obrigatorias_cache_b3():
         for classe_id, cfg in CONFIG_CLASSES.items()
         if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
     }
+    return colunas_obrigatorias_cache(classes_b3)
+
+
+def colunas_obrigatorias_cache(classes):
     colunas_indicadores = {
         identificador
-        for classe_id in classes_b3
+        for classe_id in classes
+        if classe_id in CONFIG_CLASSES
         for identificador in (
             list(CONFIG_CLASSES[classe_id].get("indicadores_prontos", {}))
             + [
@@ -2115,6 +2464,29 @@ def colunas_obrigatorias_cache_b3():
         "Status",
         "Hash_Config_Geracao",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
+
+
+def carregar_registros_cache_painel(classes):
+    if not os.path.exists("painel_mercado.csv"):
+        return None
+    try:
+        dados_cache = pd.read_csv("painel_mercado.csv")
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as erro:
+        print(f"Não foi possível ler o cache do painel: {erro}")
+        return None
+    obrigatorias = colunas_obrigatorias_cache(classes)
+    if (
+        not obrigatorias.issubset(dados_cache.columns)
+        or not dados_cache["Hash_Config_Geracao"].eq(
+            HASH_CONFIG_GERACAO
+        ).all()
+    ):
+        return None
+    dados_classe = dados_cache[dados_cache["Classe"].isin(classes)]
+    print("Mercado fechado: reutilizando o painel compatível.")
+    return dados_classe.drop(
+        columns=["Hash_Config_Geracao"]
+    ).to_dict("records")
 
 
 def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto):
@@ -2170,6 +2542,7 @@ def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto)
         roe_str,
         margem_str,
         div_pl_str,
+        _preco_referencia,
     ) in lista_completa:
         try:
             df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
@@ -2222,35 +2595,22 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         for classe_id, cfg in CONFIG_CLASSES.items()
         if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
     }
-    if not pregao_aberto and os.path.exists("painel_mercado.csv"):
-        try:
-            dados_cache = pd.read_csv("painel_mercado.csv")
-            obrigatorias = colunas_obrigatorias_cache_b3()
-            if (
-                not dados_cache.empty
-                and obrigatorias.issubset(dados_cache.columns)
-                and dados_cache["Hash_Config_Geracao"].eq(
-                    HASH_CONFIG_GERACAO
-                ).all()
-            ):
-                dados_b3 = dados_cache[dados_cache["Classe"].isin(classes_b3)]
-                if not dados_b3.empty:
-                    print(
-                        "B3 fechada: reutilizando dados compatíveis com a configuração."
-                    )
-                    return dados_b3.drop(
-                        columns=["Hash_Config_Geracao"]
-                    ).to_dict("records")
-                print("Cache da B3 sem registros; regenerando os ativos.")
-            else:
-                print(
-                    "Cache da B3 ausente ou incompatível; regenerando os ativos."
-                )
-        except Exception as erro:
-            print(f"Não foi possível reutilizar o cache da B3: {erro}")
+    if not pregao_aberto:
+        cache = carregar_registros_cache_painel(classes_b3)
+        if cache is not None:
+            return cache
+        print("B3 fechada sem cache compatível; varredura externa ignorada.")
+        return []
 
     registros = []
-    candidatos = obter_universo_b3_dinamico()
+    candidatos_universo = obter_universo_b3_dinamico()
+    candidatos = []
+    candidatos_vistos = set()
+    for candidato in candidatos_universo:
+        chave = (candidato[0], candidato[1])
+        if chave not in candidatos_vistos:
+            candidatos.append(candidato)
+            candidatos_vistos.add(chave)
     print(f"Total de candidatos brasileiros: {len(candidatos)}")
 
     def numero(texto):
@@ -2262,13 +2622,24 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     for (
         ticker, categoria, _volume_minimo, dy_str, pl_str, pvp_str,
         vacancia_str, crescimento_str, roe_str, margem_str, divida_pl_str,
+        preco_referencia,
     ) in candidatos:
         try:
-            df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
-            if len(df_dia) < 60:
+            buscar_historico = lambda periodo: obter_dados_b3(
+                ticker, range_brapi=periodo, intervalo="1d"
+            )
+            df_dia = obter_historico_diario_cacheado(
+                "b3",
+                ticker,
+                hoje_str,
+                preco_referencia,
+                lambda: buscar_historico("5y"),
+                lambda: buscar_historico("5d"),
+            )
+            if df_dia is None or len(df_dia) < 60:
                 continue
             vol_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
-            df_sem = obter_dados_b3(ticker, range_brapi="5y", intervalo="1wk")
+            df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
             ticker_limpo = ticker.replace(".SA", "")
             info = {
                 "classe": categoria,
@@ -2773,7 +3144,7 @@ def main():
     salvar_historico(historico)
     verificar_comando_start(historico)
 
-    pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour <= 18)
+    pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour < 18)
 
     dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
     dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)

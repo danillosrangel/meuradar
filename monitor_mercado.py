@@ -1666,9 +1666,23 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
             preco = obter_numero_yahoo(dados, "currentPrice", "regularMarketPrice")
             volume = obter_numero_yahoo(dados, "averageDailyVolume10Day", "averageVolume")
             liquidez = preco * volume if preco is not None and volume is not None else None
-            dividend_yield = obter_numero_yahoo(
-                dados, "dividendYield", "trailingAnnualDividendYield"
+            dividend_rate = obter_numero_yahoo(
+                dados, "dividendRate", "trailingAnnualDividendRate"
             )
+            if dividend_rate is not None and preco and preco > 0:
+                dy_num = (dividend_rate / preco) * 100
+            else:
+                raw_yield = obter_numero_yahoo(
+                    dados, "dividendYield", "trailingAnnualDividendYield"
+                )
+                if raw_yield is None:
+                    dy_num = None
+                elif raw_yield > 0.15:
+                    dy_num = raw_yield
+                elif raw_yield > 0:
+                    dy_num = raw_yield * 100
+                else:
+                    dy_num = 0.0
             equity = obter_numero_yahoo(dados, "totalStockholderEquity")
             debt = obter_numero_yahoo(dados, "totalDebt")
             if equity is None:
@@ -1685,7 +1699,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "ticker": simbolo,
                 "Preco_num": preco,
                 "Liq_num": liquidez,
-                "DY_num": dividend_yield * 100 if dividend_yield is not None else None,
+                "DY_num": dy_num,
                 "PL_num": obter_numero_yahoo(dados, "trailingPE"),
                 "PVP_num": obter_numero_yahoo(dados, "priceToBook"),
                 "Cresc_num": (

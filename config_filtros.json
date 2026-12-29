@@ -1128,7 +1128,7 @@
             "ativo": true,
             "operador": "between",
             "min": 2,
-            "max": 8
+            "max": 14
           }
         },
         "PL": {

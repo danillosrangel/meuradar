@@ -154,8 +154,10 @@
 ## Ações Americanas de Dividendos
 **Perfil de filtro:** Ações americanas — Dividendos
 **Top 15** · DY ↓ · ROE ↓
-**Filtros:** Dividend Yield (%): Entre 2 e 8 · SRSI (0–100): Menor ou igual a 35
+**Filtros:** Dividend Yield (%): Entre 2 e 14 · SRSI (0–100): Menor ou igual a 35
 **Contexto de juros:** Ações do S&P 500 em dólares; avalie dividendos e tributação aplicável ao investidor brasileiro.
 **Impostos:** Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.
 
-_Nenhum ativo aprovado pelos filtros no momento._
+| Ativo   | Preço (US$)   | Liquidez média 20d (US$/dia)   | Dividend Yield (%)   |   P/L (x) |   P/VP (x) | ROE (%)   |   Dívida/PL (x) |   RSI 14 S (0–100) |   SRSI 14 S (0–100) |   RSI 14 D (0–100) |   SRSI 14 D (0–100) | Status              |
+|:--------|:--------------|:-------------------------------|:---------------------|----------:|-----------:|:----------|----------------:|-------------------:|--------------------:|-------------------:|--------------------:|:--------------------|
+| HAS     | US$ 108.33    | US$ 302.0M/dia                 | 2.60%                |     16.14 |      16.62 | 139.8%    |            4.22 |               55.9 |                26.3 |               41.9 |                19.2 | 🟡 ACUMULAÇÃO / DCA  |

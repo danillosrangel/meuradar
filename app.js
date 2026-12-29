@@ -89,10 +89,30 @@ function parseCsvNativo(texto) {
 
 async function carregarDadosRadar() {
   const ts = Date.now();
-  const [respCfg, respCsv] = await Promise.all([
-    fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/config_filtros.json?t=${ts}`),
-    fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/painel_mercado.csv?t=${ts}`)
-  ]);
+  const isLocal = typeof window !== "undefined" && (
+    window.location.protocol === "file:" ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1"
+  );
+
+  let respCfg, respCsv;
+  if (isLocal) {
+    try {
+      [respCfg, respCsv] = await Promise.all([
+        fetch(`./config_filtros.json?t=${ts}`),
+        fetch(`./painel_mercado.csv?t=${ts}`)
+      ]);
+    } catch (_) {
+      respCfg = respCsv = null;
+    }
+  }
+
+  if (!respCfg || !respCfg.ok || !respCsv || !respCsv.ok) {
+    [respCfg, respCsv] = await Promise.all([
+      fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/config_filtros.json?t=${ts}`),
+      fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/painel_mercado.csv?t=${ts}`)
+    ]);
+  }
 
   if (!respCfg.ok || !respCsv.ok) {
     throw new Error("Falha ao buscar arquivos do repositório.");

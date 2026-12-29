@@ -471,23 +471,10 @@
     "ETF": 25,
     "Cripto": 25
   },
-  "classes": {
-    "Crescimento": {
-      "nome": "Ações de Crescimento",
+  "perfis_filtros": {
+    "perfil_crescimento": {
+      "nome": "Crescimento — Receita e correção",
       "fonte": "acoes_b3",
-      "estrategia": "crescimento",
-      "moeda": "R$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "ROE",
-          "direcao": "desc"
-        },
-        {
-          "indicador": "Cresc_Receita",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -525,7 +512,7 @@
         "Cresc_Receita": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 3
           }
@@ -626,25 +613,11 @@
             "operador": "price_above"
           }
         }
-      ],
-      "impostos": "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte."
+      ]
     },
-    "Dividendos": {
-      "nome": "Ações de Dividendos",
+    "perfil_dividendos": {
+      "nome": "Dividendos — Renda e correção",
       "fonte": "acoes_b3",
-      "estrategia": "dividendos",
-      "moeda": "R$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "DY",
-          "direcao": "desc"
-        },
-        {
-          "indicador": "ROE",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -665,7 +638,7 @@
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "between",
             "min": 6,
             "max": 18
@@ -755,25 +728,11 @@
             "valor": 20
           }
         }
-      ],
-      "impostos": "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte."
+      ]
     },
-    "FII": {
-      "nome": "Fundos Imobiliários",
+    "perfil_fii": {
+      "nome": "FIIs — Desconto e correção",
       "fonte": "fii_b3",
-      "estrategia": "liquidez",
-      "moeda": "R$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "DY",
-          "direcao": "desc"
-        },
-        {
-          "indicador": "Liquidez",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -803,7 +762,7 @@
         "PVP": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "between",
             "min": 0.7,
             "max": 1.05
@@ -867,22 +826,11 @@
             "valor": 20
           }
         }
-      ],
-      "observacao": "No fallback da brapi, filtros fundamentalistas podem não ser verificados.",
-      "impostos": "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil)."
+      ]
     },
-    "ETF": {
-      "nome": "ETFs",
+    "perfil_etf": {
+      "nome": "ETFs — Liquidez e correção",
       "fonte": "etf_b3",
-      "estrategia": "liquidez",
-      "moeda": "R$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "Liquidez",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -895,7 +843,7 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 2000000
           }
@@ -950,21 +898,11 @@
             "valor": 20
           }
         }
-      ],
-      "impostos": "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa."
+      ]
     },
-    "Cripto": {
-      "nome": "Criptomoedas",
+    "perfil_cripto": {
+      "nome": "Cripto — Liquidez e correção",
       "fonte": "cripto_binance",
-      "estrategia": "volume",
-      "moeda": "USDT",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "Liquidez",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -977,9 +915,9 @@
         "Liquidez": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
-            "operador": "gt",
-            "valor": 0
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10000000
           }
         },
         "Volume": {
@@ -1040,26 +978,11 @@
             "valor": 20
           }
         }
-      ],
-      "observacao": "Binance; exclui stablecoins e tokens alavancados.",
-      "impostos": "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual."
+      ]
     },
-    "AcoesAmericanas_Crescimento": {
-      "nome": "Ações Americanas de Crescimento",
+    "perfil_acoesamericanas_crescimento": {
+      "nome": "Ações americanas — Crescimento",
       "fonte": "acoes_sp500",
-      "estrategia": "crescimento",
-      "moeda": "US$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "ROE",
-          "direcao": "desc"
-        },
-        {
-          "indicador": "Cresc_Receita",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -1098,9 +1021,9 @@
           "rotulo": "Crescimento da receita 1a",
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
-            "valor": 3
+            "valor": 10
           }
         },
         "ROE": {
@@ -1177,25 +1100,11 @@
             "valor": 20
           }
         }
-      ],
-      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro."
+      ]
     },
-    "AcoesAmericanas_Dividendos": {
-      "nome": "Ações Americanas de Dividendos",
+    "perfil_acoesamericanas_dividendos": {
+      "nome": "Ações americanas — Dividendos",
       "fonte": "acoes_sp500",
-      "estrategia": "dividendos",
-      "moeda": "US$",
-      "top_n": 15,
-      "ranking": [
-        {
-          "indicador": "DY",
-          "direcao": "desc"
-        },
-        {
-          "indicador": "ROE",
-          "direcao": "desc"
-        }
-      ],
       "indicadores_prontos": {
         "Preco": {
           "exibir": true,
@@ -1216,10 +1125,10 @@
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "between",
-            "min": 6,
-            "max": 18
+            "min": 2,
+            "max": 8
           }
         },
         "PL": {
@@ -1306,8 +1215,136 @@
             "valor": 20
           }
         }
+      ]
+    }
+  },
+  "classes": {
+    "Crescimento": {
+      "nome": "Ações de Crescimento",
+      "fonte": "acoes_b3",
+      "estrategia": "crescimento",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
       ],
-      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro."
+      "impostos": "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte.",
+      "perfil_filtro": "perfil_crescimento"
+    },
+    "Dividendos": {
+      "nome": "Ações de Dividendos",
+      "fonte": "acoes_b3",
+      "estrategia": "dividendos",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte.",
+      "perfil_filtro": "perfil_dividendos"
+    },
+    "FII": {
+      "nome": "Fundos Imobiliários",
+      "fonte": "fii_b3",
+      "estrategia": "liquidez",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "observacao": "No fallback da brapi, filtros fundamentalistas podem não ser verificados.",
+      "impostos": "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil).",
+      "perfil_filtro": "perfil_fii"
+    },
+    "ETF": {
+      "nome": "ETFs",
+      "fonte": "etf_b3",
+      "estrategia": "liquidez",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa.",
+      "perfil_filtro": "perfil_etf"
+    },
+    "Cripto": {
+      "nome": "Criptomoedas",
+      "fonte": "cripto_binance",
+      "estrategia": "volume",
+      "moeda": "USDT",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "observacao": "Binance; exclui stablecoins e tokens alavancados.",
+      "impostos": "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual.",
+      "perfil_filtro": "perfil_cripto"
+    },
+    "AcoesAmericanas_Crescimento": {
+      "nome": "Ações Americanas de Crescimento",
+      "fonte": "acoes_sp500",
+      "estrategia": "crescimento",
+      "moeda": "US$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.",
+      "perfil_filtro": "perfil_acoesamericanas_crescimento"
+    },
+    "AcoesAmericanas_Dividendos": {
+      "nome": "Ações Americanas de Dividendos",
+      "fonte": "acoes_sp500",
+      "estrategia": "dividendos",
+      "moeda": "US$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.",
+      "perfil_filtro": "perfil_acoesamericanas_dividendos"
     }
   }
 }

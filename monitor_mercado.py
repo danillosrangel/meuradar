@@ -233,7 +233,7 @@ def carregar_config():
     with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as arquivo:
         dados = json.load(arquivo)
     obrigatorios = ("geral", "legendas_status", "macro", "alocacao_pilares",
-                    "indicadores", "fontes_dados", "classes")
+                    "indicadores", "fontes_dados", "perfis_filtros", "classes")
     ausentes = [chave for chave in obrigatorios if chave not in dados]
     if ausentes:
         raise ValueError(
@@ -249,6 +249,11 @@ def validar_configuracao(configuracao):
     prontos = indicadores["prontos"]
     criados = indicadores["criados"]
     fontes = configuracao["fontes_dados"]
+    perfis = configuracao["perfis_filtros"]
+    if not isinstance(perfis, dict) or not perfis:
+        raise ValueError("A configuração deve conter ao menos um perfil de filtro.")
+    if any(not isinstance(perfil, dict) for perfil in perfis.values()):
+        raise ValueError("A configuração contém um perfil de filtro inválido.")
 
     def validar_regra(regra, permitidos, contexto):
         if not isinstance(regra.get("ativo"), bool):
@@ -267,22 +272,38 @@ def validar_configuracao(configuracao):
         if quantidade == 2 and regra["min"] > regra["max"]:
             raise ValueError(f"Limite mínimo maior que máximo em {contexto}.")
 
-    for classe_id, classe in configuracao["classes"].items():
-        fonte_id = classe.get("fonte")
-        fonte = fontes.get(fonte_id)
-        if not fonte or classe.get("estrategia") not in fonte.get("estrategias", []):
-            raise ValueError(f"Fonte ou estratégia inválida para a classe {classe_id}.")
+    identificadores_prontos = set()
+    for perfil in perfis.values():
+        indicadores_prontos_perfil = perfil.get("indicadores_prontos")
+        if isinstance(indicadores_prontos_perfil, dict):
+            identificadores_prontos.update(indicadores_prontos_perfil)
+    identificadores_compartilhados = {}
+    for perfil_id, perfil in perfis.items():
+        nome = perfil.get("nome")
+        fonte_id = perfil.get("fonte")
+        fonte = fontes.get(fonte_id) if isinstance(fonte_id, str) else None
         if (
-            isinstance(classe.get("top_n"), bool)
-            or not isinstance(classe.get("top_n"), int)
-            or classe["top_n"] < 1
+            not isinstance(nome, str)
+            or not nome.strip()
+            or not isinstance(fonte_id, str)
+            or not fonte
         ):
-            raise ValueError(f"Top N inválido para a classe {classe_id}.")
+            raise ValueError(f"Nome ou fonte inválida para o perfil {perfil_id}.")
+        indicadores_prontos = perfil.get("indicadores_prontos")
+        indicadores_criados = perfil.get("indicadores_criados")
+        if not isinstance(indicadores_prontos, dict) or not isinstance(
+            indicadores_criados, list
+        ):
+            raise ValueError(f"Indicadores inválidos para o perfil {perfil_id}.")
         disponiveis = set(fonte.get("indicadores", []))
-        for indicador_id, estado in classe.get("indicadores_prontos", {}).items():
-            if indicador_id not in prontos or indicador_id not in disponiveis:
+        for indicador_id, estado in indicadores_prontos.items():
+            if (
+                indicador_id not in prontos
+                or indicador_id not in disponiveis
+                or not isinstance(estado, dict)
+            ):
                 raise ValueError(
-                    f"Indicador {indicador_id} indisponível na classe {classe_id}."
+                    f"Indicador {indicador_id} indisponível no perfil {perfil_id}."
                 )
             if not isinstance(estado.get("exibir"), bool):
                 raise ValueError(f"Opção de exibição inválida para {indicador_id}.")
@@ -291,10 +312,12 @@ def validar_configuracao(configuracao):
                 validar_regra(
                     regra,
                     prontos[indicador_id].get("operadores", []),
-                    f"{classe_id}.{indicador_id}",
+                    f"{perfil_id}.{indicador_id}",
                 )
         identificadores = set()
-        for indicador in classe.get("indicadores_criados", []):
+        for indicador in indicadores_criados:
+            if not isinstance(indicador, dict):
+                raise ValueError(f"Indicador criado inválido no perfil {perfil_id}.")
             indicador_id = indicador.get("id")
             tipo = indicador.get("tipo")
             definicao = criados.get(tipo)
@@ -302,12 +325,12 @@ def validar_configuracao(configuracao):
                 not isinstance(indicador_id, str)
                 or not re.fullmatch(r"[a-z][a-z0-9_]*_\d+", indicador_id)
                 or indicador_id in identificadores
-                or indicador_id in classe.get("indicadores_prontos", {})
+                or indicador_id in identificadores_prontos
             ):
-                raise ValueError(f"Identificador inválido/duplicado em {classe_id}.")
+                raise ValueError(f"Identificador inválido/duplicado em {perfil_id}.")
             identificadores.add(indicador_id)
             if not definicao:
-                raise ValueError(f"Tipo de indicador inválido em {classe_id}: {tipo}.")
+                raise ValueError(f"Tipo de indicador inválido em {perfil_id}: {tipo}.")
             periodo = indicador.get("periodo")
             parametros = definicao["periodo"]
             if (
@@ -318,13 +341,49 @@ def validar_configuracao(configuracao):
                 raise ValueError(f"Período inválido para {indicador_id}.")
             if indicador.get("timeframe") not in definicao["timeframes"]:
                 raise ValueError(f"Tempo gráfico inválido para {indicador_id}.")
+            configuracao_indicador = (
+                tipo,
+                periodo,
+                indicador["timeframe"],
+            )
+            configuracao_anterior = identificadores_compartilhados.get(indicador_id)
+            if (
+                configuracao_anterior is not None
+                and configuracao_anterior != configuracao_indicador
+            ):
+                raise ValueError(
+                    f"O indicador {indicador_id} possui parâmetros diferentes entre perfis."
+                )
+            identificadores_compartilhados[indicador_id] = configuracao_indicador
             if not isinstance(indicador.get("exibir"), bool):
                 raise ValueError(f"Opção de exibição inválida para {indicador_id}.")
             validar_regra(
                 indicador.get("filtro", {}),
                 definicao.get("operadores", []),
-                f"{classe_id}.{indicador_id}",
+                f"{perfil_id}.{indicador_id}",
             )
+
+    for classe_id, classe in configuracao["classes"].items():
+        fonte_id = classe.get("fonte")
+        fonte = fontes.get(fonte_id)
+        if not fonte or classe.get("estrategia") not in fonte.get("estrategias", []):
+            raise ValueError(f"Fonte ou estratégia inválida para a classe {classe_id}.")
+        perfil_id = classe.get("perfil_filtro")
+        perfil = perfis.get(perfil_id)
+        if not perfil:
+            raise ValueError(
+                f"Perfil de filtro inválido para a classe {classe_id}: {perfil_id}."
+            )
+        if perfil.get("fonte") != fonte_id:
+            raise ValueError(
+                f"O perfil {perfil_id} não é compatível com a fonte da classe {classe_id}."
+            )
+        if (
+            isinstance(classe.get("top_n"), bool)
+            or not isinstance(classe.get("top_n"), int)
+            or classe["top_n"] < 1
+        ):
+            raise ValueError(f"Top N inválido para a classe {classe_id}.")
 
 
 CFG_CONFIG = carregar_config()
@@ -332,7 +391,20 @@ CFG_GERAL = CFG_CONFIG["geral"]
 CFG_LEGENDAS = CFG_CONFIG["legendas_status"]
 CFG_MACRO = CFG_CONFIG["macro"]
 CFG_ALOCACAO = CFG_CONFIG["alocacao_pilares"]
-CONFIG_CLASSES = CFG_CONFIG["classes"]
+CFG_PERFIS_FILTROS = CFG_CONFIG["perfis_filtros"]
+CONFIG_CLASSES = {
+    classe_id: {
+        **classe,
+        "indicadores_prontos": CFG_PERFIS_FILTROS[classe["perfil_filtro"]][
+            "indicadores_prontos"
+        ],
+        "indicadores_criados": CFG_PERFIS_FILTROS[classe["perfil_filtro"]][
+            "indicadores_criados"
+        ],
+        "perfil_nome": CFG_PERFIS_FILTROS[classe["perfil_filtro"]]["nome"],
+    }
+    for classe_id, classe in CFG_CONFIG["classes"].items()
+}
 CFG_INDICADORES = CFG_CONFIG["indicadores"]
 
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
@@ -345,7 +417,8 @@ HASH_CONFIG_GERACAO = hashlib.sha256(
         {
             "geral": CFG_GERAL,
             "indicadores": CFG_INDICADORES,
-            "classes": CONFIG_CLASSES,
+            "perfis_filtros": CFG_PERFIS_FILTROS,
+            "classes": CFG_CONFIG["classes"],
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -2307,6 +2380,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
     )
     for classe_id, classe in CONFIG_CLASSES.items():
         linhas.append(f"\n---\n## {classe.get('nome', classe_id)}")
+        linhas.append(f"**Perfil de filtro:** {classe['perfil_nome']}")
         ranking = " · ".join(
             f"{item['indicador']} {'↑' if item['direcao'] == 'asc' else '↓'}"
             for item in classe.get("ranking", [])

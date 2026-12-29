@@ -3,33 +3,9 @@
   "INSCRITOS": [
     "6269306667"
   ],
-  "SINAIS_ATIVOS": {
-    "Cripto:NEAR": [
-      "igni\u00e7\u00e3o semanal com RSI em alta"
-    ],
-    "Crescimento:PTBL3": [
-      "diverg\u00eancias semanal e di\u00e1ria"
-    ],
-    "Crescimento:TOTS3": [
-      "cruzamento di\u00e1rio com K semanal \u2264 20"
-    ],
-    "Crescimento:ALPA4": [
-      "cruzamento di\u00e1rio com K semanal \u2264 20"
-    ],
-    "FII:VHFA11": [
-      "cruzamento di\u00e1rio com K semanal \u2264 20"
-    ],
-    "ETF:HIGH11": [
-      "igni\u00e7\u00e3o semanal com RSI em alta"
-    ],
-    "AcoesAmericanas_Crescimento:AMAT": [
-      "cruzamento di\u00e1rio com K semanal \u2264 20"
-    ],
-    "FII:VGRI11": [
-      "igni\u00e7\u00e3o semanal com RSI em alta"
-    ],
-    "Crescimento:SEER3": [
-      "igni\u00e7\u00e3o semanal com RSI em alta"
-    ]
+  "ALERTAS_ESTRATEGIAS": {
+    "rsi_srsi_mtf": {
+      "_revisao": "inicial_1"
+    }
   }
 }

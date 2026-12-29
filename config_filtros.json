@@ -25,8 +25,21 @@
             "tipo": "grupo",
             "modo": "ou",
             "condicoes": [
-              {"tipo": "RSI", "periodo": 14, "tempo": "1mo", "candle": "fechado", "operador": "gte", "valor": 45},
-              {"tipo": "DIVERGENCIA_RSI", "periodo": 14, "tempo": "1mo", "candle": "fechado", "operador": "alta"}
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "gte",
+                "valor": 45
+              },
+              {
+                "tipo": "DIVERGENCIA_RSI",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "alta"
+              }
             ]
           }
         },
@@ -38,13 +51,34 @@
             "tipo": "grupo",
             "modo": "e",
             "condicoes": [
-              {"tipo": "RSI", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "between", "min": 32, "max": 50},
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1wk",
+                "candle": "fechado",
+                "operador": "between",
+                "min": 32,
+                "max": 50
+              },
               {
                 "tipo": "grupo",
                 "modo": "ou",
                 "condicoes": [
-                  {"tipo": "SRSI_K", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "lte", "valor": 25},
-                  {"tipo": "DIVERGENCIA_RSI", "periodo": 14, "tempo": "1wk", "candle": "fechado", "operador": "alta"}
+                  {
+                    "tipo": "SRSI_K",
+                    "periodo": 14,
+                    "tempo": "1wk",
+                    "candle": "fechado",
+                    "operador": "lte",
+                    "valor": 25
+                  },
+                  {
+                    "tipo": "DIVERGENCIA_RSI",
+                    "periodo": 14,
+                    "tempo": "1wk",
+                    "candle": "fechado",
+                    "operador": "alta"
+                  }
                 ]
               }
             ]
@@ -58,9 +92,28 @@
             "tipo": "grupo",
             "modo": "e",
             "condicoes": [
-              {"tipo": "SRSI_K", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "cruza_acima"},
-              {"tipo": "SRSI_K", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "lte", "valor": 45},
-              {"tipo": "RSI", "periodo": 14, "tempo": "1d", "candle": "atual", "operador": "sobe"}
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "cruza_acima"
+              },
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "lte",
+                "valor": 45
+              },
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "sobe"
+              }
             ]
           }
         }

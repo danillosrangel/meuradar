@@ -827,6 +827,30 @@
           }
         },
         {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
           "id": "rsi_2",
           "tipo": "RSI",
           "periodo": 14,
@@ -966,6 +990,30 @@
           }
         },
         {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
           "id": "rsi_2",
           "tipo": "RSI",
           "periodo": 14,
@@ -1066,6 +1114,30 @@
           }
         },
         {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
           "id": "rsi_2",
           "tipo": "RSI",
           "periodo": 14,
@@ -1137,6 +1209,30 @@
             "ativo": true,
             "operador": "lte",
             "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
           }
         },
         {
@@ -1219,6 +1315,30 @@
             "ativo": true,
             "operador": "lte",
             "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
           }
         },
         {
@@ -1346,6 +1466,30 @@
           }
         },
         {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
           "id": "rsi_2",
           "tipo": "RSI",
           "periodo": 14,
@@ -1460,6 +1604,30 @@
             "ativo": true,
             "operador": "lte",
             "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
           }
         },
         {

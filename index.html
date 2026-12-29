@@ -178,10 +178,10 @@
   <details class="filter-settings" id="algoritmo-alertas">
     <summary>📖 Como funciona o algoritmo de alertas</summary>
     <div id="algoritmo-regras">Carregando regras configuradas...</div>
-    <p>Não há critério baseado em EMA. Cruzamentos usam o candle atual, que pode mudar; divergências usam candles fechados e pivôs conforme as janelas e a recência em <code>config_filtros.json</code>. A cada hora o painel existente é reutilizado se os filtros não mudaram: não há novas consultas nem alertas nesse caso. Alterar filtros dispara uma nova varredura, sujeita a atrasos. A seleção inicial pode limitar os ativos avaliados.</p>
+    <p>Não há critério baseado em EMA. Cruzamentos usam o candle atual, que pode mudar; divergências usam candles fechados e pivôs conforme as janelas e a recência em <code>config_filtros.json</code>. A cada hora o painel existente é reutilizado se os filtros não mudaram: não há novas consultas nem alertas nesse caso. Alterar filtros dispara uma nova varredura; se os mercados estiverem fechados e não houver cache compatível, ela aguardará a abertura para preservar o painel. A seleção inicial pode limitar os ativos avaliados.</p>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
-  <p>No status: F = filtros; M = mensal (RSI/K); S = semanal (RSI/K); D = trava diária (K); G = gatilho. Passe o mouse sobre cada item para ver os motivos.</p>
+  <p>No status: F = filtros; M = mensal (RSI/K); S = semanal (RSI/K); D = trava diária (K); G = gatilho. Passe o mouse sobre cada item para ver os motivos. As colunas mensais usam o mês em formação; o status usa o último mês fechado.</p>
   <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Último cruzamento de K sobre / sob D no StochRSI; o candle atual pode estar em formação.</p>
   <div id="tabelas-container"></div>
 

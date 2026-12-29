@@ -394,6 +394,56 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(valores, {"srsi_1": 30.0, "srsi_2": 20.0})
         self.assertEqual(cruzamentos, {"srsi_1": "alta@0", "srsi_2": "baixa@0"})
 
+    def test_all_profiles_show_monthly_indicators_without_filtering(self):
+        for classe_id, classe in monitor.CONFIG_CLASSES.items():
+            with self.subTest(classe=classe_id):
+                indicadores = {
+                    item["tipo"]: item
+                    for item in classe["indicadores_criados"]
+                    if item["timeframe"] == "1mo"
+                    and item["tipo"] in ("RSI", "SRSI")
+                }
+                self.assertEqual(set(indicadores), {"RSI", "SRSI"})
+                for indicador in indicadores.values():
+                    self.assertEqual(indicador["periodo"], 14)
+                    self.assertTrue(indicador["exibir"])
+                    self.assertFalse(indicador["filtro"]["ativo"])
+
+    def test_monthly_indicators_use_daily_month_end_closes_and_do_not_filter(self):
+        datas = pd.date_range("2022-01-01", periods=1000, freq="D")
+        diario = pd.DataFrame(
+            {"Close": [100 + i * 0.02 + 8 * math.sin(i / 30) for i in range(len(datas))]},
+            index=datas,
+        )
+        semanal = diario.resample("W-FRI").last()
+        mensal = diario["Close"].resample("ME").last()
+        cfg = {"indicadores_criados": [
+            {"id": "rsi_3", "tipo": "RSI", "periodo": 14, "timeframe": "1mo",
+             "filtro": {"ativo": False, "operador": "lte", "valor": 0}},
+            {"id": "srsi_3", "tipo": "SRSI", "periodo": 14, "timeframe": "1mo",
+             "filtro": {"ativo": False, "operador": "lte", "valor": 0}},
+        ]}
+
+        valores, aprovados, _ = monitor.calcular_indicadores_criados(semanal, diario, cfg, 100)
+
+        self.assertTrue(aprovados)
+        self.assertAlmostEqual(
+            valores["rsi_3"], monitor.RSIIndicator(close=mensal, window=14).rsi().iloc[-1]
+        )
+        self.assertAlmostEqual(
+            valores["srsi_3"],
+            monitor.StochRSIIndicator(close=mensal, window=14, smooth1=3, smooth2=3)
+            .stochrsi_k().iloc[-1] * 100,
+        )
+        self.assertNotEqual(
+            mensal.iloc[-2], semanal["Close"].resample("ME").last().iloc[-2]
+        )
+        curtos, aprovados, _ = monitor.calcular_indicadores_criados(
+            semanal.tail(20), diario.tail(250), cfg, 100
+        )
+        self.assertEqual(curtos, {"rsi_3": None, "srsi_3": None})
+        self.assertTrue(aprovados)
+
     def test_latest_cross_is_shown_after_the_crossing_candle(self):
         k = pd.Series([20.0, 30.0, 35.0, 38.0])
         d = pd.Series([25.0, 25.0, 26.0, 27.0])
@@ -605,11 +655,14 @@ class SignalMtfTests(unittest.TestCase):
                 {"id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": True},
                 {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": True},
                 {"id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": False},
+                {"id": "rsi_3", "tipo": "RSI", "periodo": 14, "timeframe": "1mo", "exibir": True},
+                {"id": "srsi_3", "tipo": "SRSI", "periodo": 14, "timeframe": "1mo", "exibir": True},
             ],
         }
         registro = {
             "Classe": self.classe_id, "Ativo": "TESTE",
             "rsi_1": 40.0, "srsi_2": 20.0, "rsi_2": 70.0,
+            "rsi_3": 55.0, "srsi_3": 30.0,
             "Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta",
             "Condicoes_Indicadores": "div_1wk:Oculta;srsi_2:baixa",
             "Status": "Sem entrada",
@@ -632,8 +685,12 @@ class SignalMtfTests(unittest.TestCase):
         self.assertIn('title="Divergência Clássica de alta', tabela)
         self.assertNotIn("RSI Diário", tabela)
         self.assertNotIn("| RSI 14 D", tabela)
+        self.assertIn("RSI 14 M", tabela)
+        self.assertIn("SRSI 14 M", tabela)
         self.assertEqual(csv.loc[0, "rsi_1"], 40.0)
         self.assertEqual(csv.loc[0, "srsi_2"], 20.0)
+        self.assertEqual(csv.loc[0, "rsi_3"], 55.0)
+        self.assertEqual(csv.loc[0, "srsi_3"], 30.0)
 
     def test_fii_markdown_always_shows_fund_type(self):
         classe_id = next(

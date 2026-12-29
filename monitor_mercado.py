@@ -1378,7 +1378,7 @@ def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
     if timeframe == "1wk":
         return df_sem["Close"]
     if timeframe == "1mo":
-        return df_sem["Close"].resample("ME").last().dropna()
+        return df_dia["Close"].resample("ME").last().dropna()
     raise ValueError(f"Tempo gráfico não suportado: {timeframe}.")
 
 
@@ -2313,7 +2313,12 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
         ]
         for _, cfg in classes
     )
-    limite_diario = 1000 if maior_historico > 250 else 250
+    tem_indicador_mensal = any(
+        indicador["timeframe"] == "1mo"
+        for _, cfg in classes
+        for indicador in cfg.get("indicadores_criados", [])
+    )
+    limite_diario = 1000 if maior_historico > 250 or tem_indicador_mensal else 250
     fonte_cache = "binance_daily_1000" if limite_diario == 1000 else "binance_daily"
 
     for simbolo in simbolos:
@@ -3232,14 +3237,48 @@ def verificar_comando_start(historico):
         return False
 
 
+def mercados_fechados_sem_cache(agora_br):
+    agora_ny = agora_br.astimezone(ZoneInfo("America/New_York"))
+    minuto_ny = agora_ny.hour * 60 + agora_ny.minute
+    mercados = (
+        (
+            "B3",
+            {"acoes_b3", "fii_b3", "etf_b3"},
+            agora_br.weekday() < 5 and 10 <= agora_br.hour < 18,
+        ),
+        (
+            "S&P 500",
+            {"acoes_sp500"},
+            agora_ny.weekday() < 5 and 570 <= minuto_ny < 960,
+        ),
+    )
+    pendentes = []
+    for nome, fontes, aberto in mercados:
+        classes = {
+            classe_id for classe_id, cfg in CONFIG_CLASSES.items()
+            if cfg.get("fonte") in fontes
+        }
+        if classes and not aberto and carregar_registros_cache_painel(classes) is None:
+            pendentes.append(nome)
+    return pendentes
+
+
 def main():
     # Sem alteração nos filtros, mantém os dados e não consulta mercado ou Telegram.
     if painel_compativel(CFG_CONFIG):
         print("Filtros sem alterações: reutilizando o painel existente, sem novas consultas.")
         return
 
-    atualizar_indicadores_juros()
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    pendentes = mercados_fechados_sem_cache(agora_br)
+    if pendentes:
+        print(
+            "Varredura adiada para preservar o painel: mercado fechado sem cache "
+            f"compatível ({', '.join(pendentes)})."
+        )
+        return
+
+    atualizar_indicadores_juros()
     hoje_str = agora_br.strftime("%Y-%m-%d")
     hora_atual = agora_br.strftime("%H:%M")
 

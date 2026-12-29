@@ -101,6 +101,7 @@ class MarketCacheTests(unittest.TestCase):
         etapas = []
         with (
             patch.object(monitor, "painel_compativel", return_value=False),
+            patch.object(monitor, "mercados_fechados_sem_cache", return_value=[]),
             patch.object(monitor, "atualizar_indicadores_juros"),
             patch.object(monitor, "carregar_historico", return_value={}),
             patch.object(monitor.os.path, "exists", return_value=True),
@@ -114,6 +115,24 @@ class MarketCacheTests(unittest.TestCase):
         ):
             monitor.main()
         self.assertEqual(etapas, ["painel", "estado"])
+
+    def test_scan_waits_for_closed_markets_without_compatible_cache(self):
+        agora = datetime(2026, 12, 29, 22, 0, tzinfo=timezone.utc)
+        with patch.object(monitor, "carregar_registros_cache_painel", return_value=None):
+            self.assertEqual(monitor.mercados_fechados_sem_cache(agora), ["B3", "S&P 500"])
+        with patch.object(monitor, "carregar_registros_cache_painel", return_value=[]):
+            self.assertEqual(monitor.mercados_fechados_sem_cache(agora), [])
+        with (
+            patch.object(monitor, "painel_compativel", return_value=False),
+            patch.object(monitor, "mercados_fechados_sem_cache", return_value=["B3"]),
+            patch.object(monitor, "coletar_e_alertar_criptos") as coletar,
+            patch.object(monitor, "salvar_painel_e_resumo") as salvar,
+            patch.object(monitor, "registrar_painel") as registrar,
+        ):
+            monitor.main()
+        coletar.assert_not_called()
+        salvar.assert_not_called()
+        registrar.assert_not_called()
 
     def test_liquidity_uses_configured_period_and_timeframe(self):
         dias = pd.bdate_range("2026-01-05", periods=10)
@@ -280,30 +299,34 @@ class MarketCacheTests(unittest.TestCase):
         )
         self.assertEqual([item["Ativo"] for item in resultado], ["B"])
 
-    def test_monthly_crypto_liquidity_requests_enough_daily_history(self):
+    def test_monthly_crypto_indicators_request_enough_daily_history(self):
         classe_id = next(
             chave for chave, cfg in monitor.CONFIG_CLASSES.items()
             if cfg.get("fonte") == "cripto_binance"
         )
-        classe = copy.deepcopy(monitor.CONFIG_CLASSES[classe_id])
-        classe["indicadores_prontos"]["Liquidez"].update(periodo=20, timeframe="1mo")
-        requisicoes = []
+        for caso in ("liquidez", "osciladores"):
+            with self.subTest(caso=caso):
+                classe = copy.deepcopy(monitor.CONFIG_CLASSES[classe_id])
+                if caso == "liquidez":
+                    classe["indicadores_criados"] = []
+                    classe["indicadores_prontos"]["Liquidez"].update(periodo=20, timeframe="1mo")
+                requisicoes = []
 
-        def buscar_cache(fonte, ticker, data, preco, completo, recente, **opcoes):
-            requisicoes.append((fonte, opcoes["max_barras"], opcoes["atualizar_volume"]))
-            completo()
-            return None
+                def buscar_cache(fonte, ticker, data, preco, completo, recente, **opcoes):
+                    requisicoes.append((fonte, opcoes["max_barras"], opcoes["atualizar_volume"]))
+                    completo()
+                    return None
 
-        with (
-            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
-            patch.object(monitor, "obter_top_criptos_binance", return_value=[("BTCUSDT", 100, 10)]),
-            patch.object(monitor, "obter_historico_diario_cacheado", side_effect=buscar_cache),
-            patch.object(monitor, "obter_candles_binance") as candles,
-        ):
-            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
-                monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
-        self.assertEqual(requisicoes, [("binance_daily_1000", 1000, True)])
-        candles.assert_called_once_with("BTCUSDT", "1d", limite=1000)
+                with (
+                    patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+                    patch.object(monitor, "obter_top_criptos_binance", return_value=[("BTCUSDT", 100, 10)]),
+                    patch.object(monitor, "obter_historico_diario_cacheado", side_effect=buscar_cache),
+                    patch.object(monitor, "obter_candles_binance") as candles,
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                        monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
+                self.assertEqual(requisicoes, [("binance_daily_1000", 1000, True)])
+                candles.assert_called_once_with("BTCUSDT", "1d", limite=1000)
 
     def test_unchanged_quote_reuses_cached_history(self):
         dates = pd.date_range("2026-01-01", periods=80, freq="D")

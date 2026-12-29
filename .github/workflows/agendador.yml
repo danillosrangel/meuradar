@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [config_filtros.json]
+    paths: [config_filtros.json, backtest.py, monitor_mercado.py]
 
 permissions:
   contents: write
@@ -62,9 +62,9 @@ jobs:
       - name: Validar monitor e cache
         if: steps.painel.outputs.reutilizar != 'true'
         run: |
-          python -m py_compile monitor_mercado.py painel_cache.py estrategias.py
+          python -m py_compile monitor_mercado.py painel_cache.py estrategias.py backtest.py
           python -m unittest discover -s . -p 'test_*.py'
-          node --test test_csv_parser.js test_config_save.js
+          node --test test_csv_parser.js test_config_save.js test_backtest_ui.js
 
       - name: Rodar varredura de mercado
         if: steps.painel.outputs.reutilizar != 'true'

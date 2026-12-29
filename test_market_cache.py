@@ -97,6 +97,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[]) as cripto,
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]) as b3,
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]) as americanas,
+            patch.object(monitor, "adicionar_backtests"),
         ):
             monitor.main()
         for chamada in (juros, telegram, cripto, b3, americanas):
@@ -114,6 +115,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[{"Ativo": "BTC"}]),
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]),
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]),
+            patch.object(monitor, "adicionar_backtests"),
             patch.object(monitor, "salvar_painel_e_resumo", side_effect=lambda *args: etapas.append("painel")),
             patch.object(monitor, "registrar_painel", side_effect=lambda *args: etapas.append("estado")),
         ):

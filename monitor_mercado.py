@@ -19,6 +19,7 @@ from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
 from painel_cache import hash_config_geracao, hash_busca, painel_compativel, registrar_painel
 from estrategias import validar_estrategias, avaliar_estrategias
+from backtest import executar_backtest
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -2120,7 +2121,7 @@ def calcular_liquidez_media(df_dia, periodo, timeframe, fonte):
     return resultado if math.isfinite(resultado) else None
 
 
-def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None):
+def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None, perfis=None):
     agora = _obter_agora_fonte(fonte, agora)
 
     def obter_serie(tempo, candle):
@@ -2148,9 +2149,127 @@ def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None):
         return bool(resultado), resultado
 
     return avaliar_estrategias(
-        CFG_CONFIG["estrategias"], obter_serie, divergencia,
+        CFG_CONFIG["estrategias"] if perfis is None else perfis, obter_serie, divergencia,
         (K_SUAVIZACAO, D_SUAVIZACAO),
     )
+
+
+def perfil_saida_backtest(perfil):
+    if perfil["id"] != "rsi_srsi_mtf":
+        return None
+    gatilho = perfil["etapas"][-1]["regra"]
+    if gatilho.get("tipo") != "grupo" or gatilho.get("modo") != "e":
+        return None
+    condicoes = gatilho["condicoes"]
+    k = [item for item in condicoes if item.get("tipo") == "SRSI_K"
+         and item.get("operador") == "cruza_acima" and item.get("tempo") == "1d"]
+    rsi = [item for item in condicoes if item.get("tipo") == "RSI"
+           and item.get("operador") == "sobe" and item.get("tempo") == "1d"]
+    if len(k) != 1 or len(rsi) != 1:
+        return None
+    return {
+        "id": f"__saida_{perfil['id']}", "revisao": perfil["revisao"],
+        "nome": "Saída do backtest", "ativa": True,
+        "etapas": [{
+            "nome": "Inversão diária", "descricao": "K cruza abaixo de D e RSI cai.",
+            "exemplo": "K cruza abaixo de D enquanto o RSI diário diminui.",
+            "regra": {"tipo": "grupo", "modo": "e", "condicoes": [
+                {**k[0], "operador": "cruza_abaixo"},
+                {**rsi[0], "operador": "cai"},
+            ]},
+        }],
+    }
+
+
+def calcular_backtest_ativo(historico, fonte, identificador, agora=None):
+    agora = _obter_agora_fonte(fonte, agora)
+    fechamentos = obter_fechamentos_diarios_confirmados(historico["Close"], fonte, agora)
+    dados = historico.loc[fechamentos.index, ["Open", "Close"]].copy()
+    perfis = [perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]]
+    perfis_saida = {
+        perfil["id"]: saida for perfil in perfis
+        if (saida := perfil_saida_backtest(perfil)) is not None
+    }
+    assinatura = hashlib.sha256()
+    assinatura.update(pd.util.hash_pandas_object(dados, index=True).values.tobytes())
+    for arquivo_codigo in ("backtest.py", "estrategias.py", "monitor_mercado.py"):
+        with open(os.path.join(os.path.dirname(__file__), arquivo_codigo), "rb") as arquivo:
+            assinatura.update(arquivo.read())
+    assinatura.update(json.dumps({
+        "versao": 1, "fonte": fonte, "perfis": perfis,
+        "sinais_entrada": CFG_SINAIS_ENTRADA,
+        "suavizacao": [K_SUAVIZACAO, D_SUAVIZACAO],
+    }, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    chave = assinatura.hexdigest()
+    caminho = caminho_cache_historico("backtest_v1", f"{fonte}:{identificador}")
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, encoding="utf-8") as arquivo:
+                anterior = json.load(arquivo)
+            if anterior["chave"] == chave:
+                return anterior["resultado"]
+        except (OSError, ValueError, KeyError, TypeError) as erro:
+            print(f"Cache de backtest inválido para {identificador}: {erro}")
+
+    def avaliar_dia(diario):
+        semanal = diario.resample("W-SUN" if fonte == "cripto_binance" else "W-FRI").last()
+        data = diario.index[-1]
+        hora = 23 if fonte == "cripto_binance" else 16 if fonte == "acoes_sp500" else 18
+        momento = data.to_pydatetime().replace(
+            hour=hora, minute=59 if fonte == "cripto_binance" else 0,
+            second=59 if fonte == "cripto_binance" else 0,
+            microsecond=999999 if fonte == "cripto_binance" else 0,
+        )
+        return avaliar_perfis_estrategia(
+            semanal, diario, fonte, momento, perfis + list(perfis_saida.values())
+        )
+
+    resultado = executar_backtest(
+        dados, perfis, avaliar_dia,
+        {identificador: perfil["id"] for identificador, perfil in perfis_saida.items()},
+    )
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    temporario = f"{caminho}.tmp"
+    with open(temporario, "w", encoding="utf-8") as arquivo:
+        json.dump({"chave": chave, "resultado": resultado}, arquivo, ensure_ascii=False, allow_nan=False)
+    os.replace(temporario, caminho)
+    return resultado
+
+
+def adicionar_backtests(registros):
+    perfis = [perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]]
+    if not perfis:
+        return
+    print(f"Calculando backtests de {len(registros)} registros com estratégias ativas...")
+    for registro in registros:
+        registro.pop("Resultados_Backtest", None)
+        registro.pop("Backtest_Erro", None)
+        classe = CONFIG_CLASSES[registro["Classe"]]
+        fonte = classe["fonte"]
+        ativo = registro["Ativo"]
+        if fonte == "cripto_binance":
+            caches = [("binance_daily_1000", f"{ativo}USDT"), ("binance_daily", f"{ativo}USDT")]
+        elif fonte == "acoes_sp500":
+            caches = [("sp500", ativo)]
+        else:
+            caches = [("b3", f"{ativo}.SA")]
+        historico = None
+        for origem, ticker in caches:
+            historico, _ = ler_cache_historico(origem, ticker, "", None)
+            if historico is not None:
+                break
+        if historico is None:
+            registro["Backtest_Erro"] = "Histórico diário indisponível para o backtest."
+            print(f"Backtest de {ativo}: histórico diário indisponível.")
+            continue
+        try:
+            resultado = calcular_backtest_ativo(historico, fonte, ativo)
+            registro["Resultados_Backtest"] = json.dumps(
+                resultado, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            )
+        except (ValueError, KeyError, TypeError, OSError) as erro:
+            registro["Backtest_Erro"] = f"Não foi possível calcular o backtest: {erro}"
+            print(f"Backtest de {ativo} indisponível: {erro}")
 
 
 def configuracao_atual_para_alerta():
@@ -3148,6 +3267,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Condicoes_Indicadores",
         "Detalhes_Status",
         "Resultados_Estrategias",
+        "Resultados_Backtest",
+        "Backtest_Erro",
         "Parametros_Liquidez",
         "Status",
     ]
@@ -3323,8 +3444,10 @@ def main():
     )
     salvar_historico(historico)
 
+    registros = dados_cripto + dados_b3 + dados_americanas
+    adicionar_backtests(registros)
     salvar_painel_e_resumo(
-        dados_cripto + dados_b3 + dados_americanas,
+        registros,
         historico,
         hoje_str,
         hora_atual,

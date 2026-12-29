@@ -6,6 +6,7 @@
   <title>Detalhes do ativo — Radar de Mercado</title>
   <script src="app.js?v=2"></script>
   <script src="estrategias_ui.js"></script>
+  <script src="backtest_ui.js"></script>
   <style>
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
@@ -19,6 +20,9 @@
     .etapa-estrategia p { margin: 6px 0; }
     .etapa-estrategia ul { padding-left: 20px; }
     .resultado-estrategia summary { cursor: pointer; margin-top: 12px; }
+    .backtest { grid-column: 1 / -1; }
+    .backtest-tabela { overflow-x: auto; }
+    .backtest-tabela table { width: 100%; }
     @media (max-width: 800px) { .ativo-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -37,6 +41,7 @@
     <section class="card"><h2>Informações do ativo</h2><dl id="informacoes"></dl></section>
     <section class="card"><h2>Indicadores e fundamentos</h2><dl id="indicadores"></dl></section>
     <section class="card"><h2>Estratégias ativas</h2><div id="resultados"></div></section>
+    <section class="card backtest"><h2>Backtest das estratégias</h2><div id="backtest"></div></section>
   </div>
   <script>
     injetarBaseUI("");
@@ -77,6 +82,7 @@
           return linha(nome, ativo[id]);
         }).join("");
         document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);
+        document.getElementById("backtest").innerHTML = renderizarBacktest(ativo, config);
         const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
           : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
         document.getElementById("link-grafico").href =

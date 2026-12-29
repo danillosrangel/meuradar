@@ -650,6 +650,7 @@ class SignalMtfTests(unittest.TestCase):
             "rsi_3": 55.0, "srsi_3": 30.0,
             "Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta",
             "Condicoes_Indicadores": "div_1wk:Oculta;srsi_2:baixa",
+            "Resultados_Backtest": '{"versao":1,"resultados":[]}',
             "Status": "Sem entrada",
         }
         anterior = os.getcwd()
@@ -664,6 +665,7 @@ class SignalMtfTests(unittest.TestCase):
             finally:
                 os.chdir(anterior)
         tabela = markdown.split("| Ativo", 1)[1]
+        self.assertEqual(json.loads(csv.loc[0, "Resultados_Backtest"])["versao"], 1)
         self.assertIn("🔀⬆️ Clássica", tabela)
         self.assertIn("🔀⬇️ Oculta", tabela)
         self.assertIn("🔴⬇️ atual", tabela)

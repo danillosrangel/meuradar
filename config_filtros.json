@@ -777,7 +777,7 @@
           }
         },
         "ROE": {
-          "exibir": true,
+          "exibir": false,
           "filtro": {
             "ativo": false,
             "operador": "gte",

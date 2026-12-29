@@ -832,6 +832,9 @@ def obter_universo_b3_dinamico():
             if coluna_divida
             else float("nan")
         )
+        acoes = acoes.loc[
+            (acoes["Preco_num"] > 0) & (acoes["Liq_num"] > 0)
+        ].copy()
 
         for classe_id, cfg in CONFIG_CLASSES.items():
             if cfg.get("fonte") != "acoes_b3":
@@ -893,6 +896,9 @@ def obter_universo_b3_dinamico():
                 limpar_numero_br(fiis[col_preco])
                 if col_preco else float("nan")
             )
+            fiis = fiis.loc[
+                (fiis["Preco_num"] > 0) & (fiis["Liq_num"] > 0)
+            ].copy()
             fiis = aplicar_filtros_configuraveis(
                 fiis,
                 cfg,
@@ -940,10 +946,12 @@ def obter_universo_b3_dinamico():
             ticker = str(item.get("stock", "")).strip()
             nome = str(item.get("name", "")).upper()
             tipo = str(item.get("type", "")).lower()
-            volume_financeiro = float(item.get("volume", 0) or 0) * float(
-                item.get("close", 0) or 0
-            )
+            preco = float(item.get("close", 0) or 0)
+            volume = float(item.get("volume", 0) or 0)
+            volume_financeiro = volume * preco
             if not ticker or tipo != "fund" or ticker in acoes_conhecidas:
+                continue
+            if preco <= 0 or volume_financeiro <= 0:
                 continue
             fonte_candidata = "fii_b3" if "FII" in nome else "etf_b3"
             classe = next(
@@ -958,9 +966,9 @@ def obter_universo_b3_dinamico():
             candidatos.append({
                 "ticker": ticker,
                 "Classe": classe,
-                "Preco_num": float(item.get("close", 0) or 0),
+                "Preco_num": preco,
                 "Liq_num": volume_financeiro,
-                "Volume_num": float(item.get("volume", 0) or 0),
+                "Volume_num": volume,
             })
 
         if not candidatos:
@@ -1845,6 +1853,34 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     ]
 
 
+def colunas_obrigatorias_cache_b3():
+    classes_b3 = {
+        classe_id
+        for classe_id, cfg in CONFIG_CLASSES.items()
+        if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
+    }
+    colunas_indicadores = {
+        identificador
+        for classe_id in classes_b3
+        for identificador in (
+            list(CONFIG_CLASSES[classe_id].get("indicadores_prontos", {}))
+            + [
+                indicador["id"]
+                for indicador in CONFIG_CLASSES[classe_id].get(
+                    "indicadores_criados", []
+                )
+            ]
+        )
+    }
+    return {
+        "Classe",
+        "Ativo",
+        "Preco",
+        "Status",
+        "Hash_Config_Geracao",
+    } | colunas_indicadores
+
+
 def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
@@ -1864,28 +1900,7 @@ def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto)
                         )
                 df_antigo = df_antigo.drop(columns=["Valuation"])
 
-            colunas_necessarias = {
-                "Liquidez",
-                "Cresc_Receita",
-                "ROE",
-                "Margem",
-                "Div_PL",
-                "PL",
-                "PVP",
-                "Vacancia",
-                "DY",
-                "Div_Semanal",
-                "RSI_Sem",
-                "Stoch_Sem",
-                "RSI_Dia",
-                "Stoch_Dia",
-                "Hash_Config_Geracao",
-            }
-            colunas_necessarias.update(
-                ema["id"]
-                for cfg_classe in CONFIG_CLASSES.values()
-                for ema in cfg_classe["emas"]
-            )
+            colunas_necessarias = colunas_obrigatorias_cache_b3()
             if colunas_necessarias.issubset(df_antigo.columns):
                 df_b3 = df_antigo[
                     df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])
@@ -1975,31 +1990,27 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     if not pregao_aberto and os.path.exists("painel_mercado.csv"):
         try:
             dados_cache = pd.read_csv("painel_mercado.csv")
-            colunas_indicadores = {
-                identificador
-                for classe_id in classes_b3
-                for identificador in (
-                    list(CONFIG_CLASSES[classe_id].get("indicadores_prontos", {}))
-                    + [
-                        indicador["id"]
-                        for indicador in CONFIG_CLASSES[classe_id].get(
-                            "indicadores_criados", []
-                        )
-                    ]
-                )
-            }
-            obrigatorias = {"Classe", "Ativo", "Preco", "Status",
-                            "Hash_Config_Geracao"} | colunas_indicadores
+            obrigatorias = colunas_obrigatorias_cache_b3()
             if (
-                obrigatorias.issubset(dados_cache.columns)
+                not dados_cache.empty
+                and obrigatorias.issubset(dados_cache.columns)
                 and dados_cache["Hash_Config_Geracao"].eq(
                     HASH_CONFIG_GERACAO
                 ).all()
             ):
-                print("B3 fechada: reutilizando dados compatíveis com a configuração.")
-                return dados_cache[dados_cache["Classe"].isin(classes_b3)] \
-                    .drop(columns=["Hash_Config_Geracao"]).to_dict("records")
-            print("Cache da B3 ausente ou incompatível; regenerando os ativos.")
+                dados_b3 = dados_cache[dados_cache["Classe"].isin(classes_b3)]
+                if not dados_b3.empty:
+                    print(
+                        "B3 fechada: reutilizando dados compatíveis com a configuração."
+                    )
+                    return dados_b3.drop(
+                        columns=["Hash_Config_Geracao"]
+                    ).to_dict("records")
+                print("Cache da B3 sem registros; regenerando os ativos.")
+            else:
+                print(
+                    "Cache da B3 ausente ou incompatível; regenerando os ativos."
+                )
         except Exception as erro:
             print(f"Não foi possível reutilizar o cache da B3: {erro}")
 

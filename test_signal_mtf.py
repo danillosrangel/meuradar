@@ -1,4 +1,5 @@
 import os
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -95,6 +96,7 @@ class SignalMtfTests(unittest.TestCase):
                 "detectar_divergencia_alta",
                 side_effect=divergencias or (None, None, None),
             ),
+            patch.object(monitor, "detectar_divergencia_baixa", return_value=None),
         ):
             return monitor.avaliar_sinal_entrada(
                 pd.DataFrame(),
@@ -243,6 +245,145 @@ class SignalMtfTests(unittest.TestCase):
         self.assertIn("🟢 55.0", celula)
         self.assertIn("title=", celula)
         self.assertIn("Exemplo:", celula)
+
+    def test_crosses_use_the_current_and_previous_k_and_d(self):
+        self.assertEqual(monitor.detectar_cruzamento_srsi(20, 20, 30, 25), "alta")
+        self.assertEqual(monitor.detectar_cruzamento_srsi(30, 30, 20, 25), "baixa")
+        self.assertIsNone(monitor.detectar_cruzamento_srsi(30, 20, 35, 25))
+        self.assertIsNone(monitor.detectar_cruzamento_srsi(float("nan"), 20, 30, 25))
+
+    def test_created_srsi_records_both_cross_directions_without_changing_values(self):
+        cfg = {"indicadores_criados": [
+            {"id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk"},
+            {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d"},
+        ]}
+        semanal = pd.DataFrame({"Close": range(40)})
+        diario = pd.DataFrame({"Close": range(40)})
+        with patch.object(monitor, "StochRSIIndicator") as stoch:
+            stoch.return_value.stochrsi_k.side_effect = [
+                pd.Series([0.2, 0.3]), pd.Series([0.3, 0.2]),
+            ]
+            stoch.return_value.stochrsi_d.side_effect = [
+                pd.Series([0.2, 0.25]), pd.Series([0.3, 0.25]),
+            ]
+            valores, aprovados, cruzamentos = monitor.calcular_indicadores_criados(
+                semanal, diario, cfg, 100
+            )
+        self.assertTrue(aprovados)
+        self.assertEqual(valores, {"srsi_1": 30.0, "srsi_2": 20.0})
+        self.assertEqual(cruzamentos, {"srsi_1": "alta", "srsi_2": "baixa"})
+
+    def test_indicator_annotations_match_period_timeframe_and_direction(self):
+        sinais = {"Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta"}
+        internos = monitor.ler_condicoes_indicadores(
+            "div_1wk:Oculta;srsi_2:baixa"
+        )
+        semanal = {"id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk"}
+        diario = {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d"}
+        self.assertEqual(monitor.obter_condicoes_indicador(semanal, sinais, internos), [
+            "🔀⬆️ divergência Clássica de alta", "🔀⬇️ divergência Oculta de baixa"
+        ])
+        self.assertEqual(monitor.obter_condicoes_indicador(diario, sinais, internos), [
+            "🔴⬇️ cruzamento de baixa"
+        ])
+        self.assertEqual(
+            monitor.obter_condicoes_indicador({**semanal, "periodo": 21}, sinais, internos),
+            [],
+        )
+
+    def test_bearish_divergence_mirrors_bullish_detection(self):
+        precos = [15, 16, 17, 18, 20, 19, 18, 17, 16, 18, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12]
+        rsi = [50.0] * len(precos)
+        rsi[4], rsi[10] = 60.0, 55.0
+        opcoes = dict(
+            janela=18, ordem=1, recencia_max_periodos=10,
+            distancia_min_periodos=3, coluna_oscilador="rsi",
+            rsi_classica_max=40, rsi_oculta_max=55,
+            tipos_aceitos=["classica", "oculta"],
+        )
+        dados = pd.DataFrame({"Close": precos, "rsi": rsi})
+        self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Clássica")
+        dados.loc[4, "rsi"] = 59.0
+        self.assertIsNone(monitor.detectar_divergencia_baixa(dados, **opcoes))
+        dados.loc[10, "Close"] = 19
+        dados.loc[11, "Close"] = 18
+        dados.loc[12:, "Close"] = list(range(17, 9, -1))
+        dados.loc[4, "rsi"], dados.loc[10, "rsi"] = 40.0, 45.0
+        self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Oculta")
+        dados.loc[10, "rsi"] = 44.0
+        self.assertIsNone(monitor.detectar_divergencia_baixa(dados, **opcoes))
+
+    def test_bearish_annotations_do_not_send_a_buy_alert(self):
+        classe = {
+            **monitor.CONFIG_CLASSES[self.classe_id],
+            "indicadores_prontos": {},
+            "indicadores_criados": [
+                {"id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk", "exibir": True},
+            ],
+        }
+        sinais = {
+            "Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+            "Divergencias_Baixa": {"1wk": "Oculta"},
+            "Divergencia_Sem": "—",
+        }
+        info = {
+            "classe": self.classe_id, "nome": "TESTE",
+            "fmt_preco": lambda valor: str(valor),
+        }
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=(
+                {"srsi_1": 30.0}, True, {"srsi_1": "baixa"}
+            )),
+            patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
+            patch.object(monitor, "enviar_telegram") as enviar,
+        ):
+            registro = monitor.avaliar_ativo_mtf(
+                pd.DataFrame({"Close": [10]}),
+                pd.DataFrame({"Close": [10, 11]}),
+                info, {}, "2026-12-29", "12:00",
+            )
+        self.assertEqual(
+            registro["Condicoes_Indicadores"], "srsi_1:baixa;div_1wk:Oculta"
+        )
+        enviar.assert_not_called()
+
+    def test_markdown_only_shows_configured_columns_and_keeps_csv_numeric(self):
+        classe = {
+            **monitor.CONFIG_CLASSES[self.classe_id],
+            "indicadores_prontos": {},
+            "indicadores_criados": [
+                {"id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk", "exibir": True},
+                {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d", "exibir": True},
+                {"id": "rsi_2", "tipo": "RSI", "periodo": 14, "timeframe": "1d", "exibir": False},
+            ],
+        }
+        registro = {
+            "Classe": self.classe_id, "Ativo": "TESTE",
+            "rsi_1": 40.0, "srsi_2": 20.0, "rsi_2": 70.0,
+            "Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta",
+            "Condicoes_Indicadores": "div_1wk:Oculta;srsi_2:baixa",
+            "Status": "Sem entrada",
+        }
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                with patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}):
+                    monitor.salvar_painel_e_resumo([registro], {}, "2026-12-29", "12:00")
+                with open("painel_mercado.md", encoding="utf-8") as arquivo:
+                    markdown = arquivo.read()
+                csv = pd.read_csv("painel_mercado.csv")
+            finally:
+                os.chdir(anterior)
+        tabela = markdown.split("| Ativo", 1)[1]
+        self.assertIn("🔀⬆️ divergência Clássica de alta", tabela)
+        self.assertIn("🔀⬇️ divergência Oculta de baixa", tabela)
+        self.assertIn("🔴⬇️ cruzamento de baixa", tabela)
+        self.assertNotIn("RSI Diário", tabela)
+        self.assertNotIn("| RSI 14 D", tabela)
+        self.assertEqual(csv.loc[0, "rsi_1"], 40.0)
+        self.assertEqual(csv.loc[0, "srsi_2"], 20.0)
 
     def test_divergence_detector_uses_classic_and_hidden_rsi_limits(self):
         prices = [15, 14, 13, 12, 10, 11, 12, 13, 14, 12, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]

@@ -526,6 +526,7 @@ HASH_CONFIG_GERACAO = hashlib.sha256(
             "perfis_filtros": CFG_PERFIS_FILTROS,
             "classes": CFG_CONFIG["classes"],
             "sinais_entrada": CFG_SINAIS_ENTRADA,
+            "formato_condicoes_indicadores": 1,
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -1607,6 +1608,14 @@ def detectar_divergencia_alta(
     return None
 
 
+def detectar_divergencia_baixa(df, **opcoes):
+    invertido = df.copy()
+    invertido["Close"] = -invertido["Close"]
+    coluna = opcoes["coluna_oscilador"]
+    invertido[coluna] = 100 - invertido[coluna]
+    return detectar_divergencia_alta(invertido, **opcoes)
+
+
 def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
     if timeframe == "1d":
         return df_dia["Close"]
@@ -1786,6 +1795,17 @@ def formatar_valor_sinal(valor):
     return f"{valor:.1f}".replace(".", ",") if valor is not None else "n/d"
 
 
+def detectar_cruzamento_srsi(k_anterior, d_anterior, k_atual, d_atual):
+    valores = (k_anterior, d_anterior, k_atual, d_atual)
+    if any(valor is None or pd.isna(valor) for valor in valores):
+        return None
+    if k_anterior <= d_anterior and k_atual > d_atual:
+        return "alta"
+    if k_anterior >= d_anterior and k_atual < d_atual:
+        return "baixa"
+    return None
+
+
 def explicar_sinal_entrada(
     mensal,
     diario,
@@ -1945,6 +1965,7 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
     gatilho = CFG_SINAIS_ENTRADA["gatilho_diario"]
 
     divergencias = {}
+    divergencias_baixa = {}
     for nome, timeframe in (
         ("mensal", "1mo"),
         ("semanal", "1wk"),
@@ -1962,21 +1983,27 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
             continue
         dados = pd.DataFrame({"Close": serie_divergencia})
         dados["rsi"] = estado_divergencia["rsi_serie"]
-        divergencias[timeframe] = detectar_divergencia_alta(
-            dados,
-            janela=config_divergencia["janela_por_tempo"][timeframe],
-            ordem=config_divergencia["ordem_pivo"],
-            recencia_max_periodos=config_divergencia[
+        opcoes_divergencia = {
+            "janela": config_divergencia["janela_por_tempo"][timeframe],
+            "ordem": config_divergencia["ordem_pivo"],
+            "recencia_max_periodos": config_divergencia[
                 "recencia_max_periodos_por_tempo"
             ][timeframe],
-            distancia_min_periodos=config_divergencia[
+            "distancia_min_periodos": config_divergencia[
                 "distancia_min_periodos"
             ],
-            coluna_oscilador="rsi",
-            rsi_classica_max=config_divergencia["rsi_classica_max"],
-            rsi_oculta_max=config_divergencia["rsi_oculta_max"],
-            tipos_aceitos=config_divergencia["tipos_aceitos"],
+            "coluna_oscilador": "rsi",
+            "rsi_classica_max": config_divergencia["rsi_classica_max"],
+            "rsi_oculta_max": config_divergencia["rsi_oculta_max"],
+            "tipos_aceitos": config_divergencia["tipos_aceitos"],
+        }
+        divergencias[timeframe] = detectar_divergencia_alta(
+            dados, **opcoes_divergencia
         )
+        if timeframe in ("1wk", "1d"):
+            divergencias_baixa[timeframe] = detectar_divergencia_baixa(
+                dados, **opcoes_divergencia
+            )
 
     div_1m = divergencias["1mo"]
     div_1w = divergencias["1wk"]
@@ -2030,12 +2057,10 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
     )
     cruzamento_diario = bool(
         diario
-        and diario["k_atual"] is not None
-        and diario["d_atual"] is not None
-        and diario["k_anterior"] is not None
-        and diario["d_anterior"] is not None
-        and diario["k_atual"] > diario["d_atual"]
-        and diario["k_anterior"] <= diario["d_anterior"]
+        and detectar_cruzamento_srsi(
+            diario["k_anterior"], diario["d_anterior"],
+            diario["k_atual"], diario["d_atual"],
+        ) == "alta"
     )
     rsi_acima_media = bool(
         diario
@@ -2075,6 +2100,7 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         "Divergencia_Mes": div_1m or "—",
         "Divergencia_Sem": div_1w or "—",
         "Divergencia_Dia": div_1d or "—",
+        "Divergencias_Baixa": divergencias_baixa,
         "Status": CFG_SINAIS_ENTRADA["rotulos"][
             "compra_mtf" if compra else "sem_sinal"
         ],
@@ -2095,6 +2121,7 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
 
 def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
     valores = {}
+    cruzamentos = {}
     aprovados = True
     for indicador in cfg_classe.get("indicadores_criados", []):
         periodo = indicador["periodo"]
@@ -2115,6 +2142,14 @@ def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
                     smooth2=D_SUAVIZACAO,
                 )
                 serie = stoch.stochrsi_k() * 100
+                linha_d = stoch.stochrsi_d() * 100
+                if len(serie) >= 2:
+                    cruzamento = detectar_cruzamento_srsi(
+                        serie.iloc[-2], linha_d.iloc[-2],
+                        serie.iloc[-1], linha_d.iloc[-1],
+                    )
+                    if cruzamento:
+                        cruzamentos[indicador["id"]] = cruzamento
             else:
                 raise ValueError(f"Indicador calculado não suportado: {tipo}.")
             calculado = serie.iloc[-1]
@@ -2123,7 +2158,43 @@ def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
         valores[indicador["id"]] = valor
         if not avaliar_regra(valor, indicador.get("filtro"), preco):
             aprovados = False
-    return valores, aprovados
+    return valores, aprovados, cruzamentos
+
+
+def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
+    condicoes = []
+    timeframe = indicador["timeframe"]
+    if (
+        indicador["tipo"] == "RSI"
+        and indicador["periodo"] == RSI_PERIODO
+        and timeframe in ("1wk", "1d")
+    ):
+        divergencia = sinais.get(
+            "Divergencia_Sem" if timeframe == "1wk" else "Divergencia_Dia"
+        )
+        if divergencia and divergencia != "—" and not pd.isna(divergencia):
+            condicoes.append(f"🔀⬆️ divergência {divergencia} de alta")
+        divergencia_baixa = condicoes_internas.get(f"div_{timeframe}")
+        if divergencia_baixa in ("Clássica", "Oculta"):
+            condicoes.append(f"🔀⬇️ divergência {divergencia_baixa} de baixa")
+    if indicador["tipo"] == "SRSI":
+        cruzamento = condicoes_internas.get(indicador["id"])
+        if cruzamento == "alta":
+            condicoes.append("🟢⬆️ cruzamento de alta")
+        elif cruzamento == "baixa":
+            condicoes.append("🔴⬇️ cruzamento de baixa")
+    return condicoes
+
+
+def ler_condicoes_indicadores(valor):
+    if not isinstance(valor, str):
+        return {}
+    condicoes = {}
+    for entrada in valor.split(";"):
+        identificador, separador, direcao = entrada.partition(":")
+        if separador and direcao in ("alta", "baixa", "Clássica", "Oculta"):
+            condicoes[identificador] = direcao
+    return condicoes
 
 
 def rotulo_ema(ema):
@@ -2173,8 +2244,8 @@ def avaliar_ativo_mtf(
     cfg_classe = CONFIG_CLASSES[info["classe"]]
     preco = float(df_dia["Close"].iloc[-1])
     preco_fmt = info["fmt_preco"](preco)
-    valores_criados, indicadores_criados_aprovados = calcular_indicadores_criados(
-        df_sem, df_dia, cfg_classe, preco
+    valores_criados, indicadores_criados_aprovados, cruzamentos = (
+        calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco)
     )
     if not indicadores_criados_aprovados:
         return None
@@ -2201,6 +2272,7 @@ def avaliar_ativo_mtf(
     sinais_entrada, explicacao_sinal = avaliar_sinal_entrada(
         df_sem, df_dia, info["classe"]
     )
+    divergencias_baixa = sinais_entrada.pop("Divergencias_Baixa")
     status = sinais_entrada["Status"]
 
     if (
@@ -2246,6 +2318,17 @@ def avaliar_ativo_mtf(
         "Margem": info.get("margem", "—"),
         "Div_PL": info.get("div_pl", "—"),
         **sinais_entrada,
+        "Condicoes_Indicadores": ";".join(
+            [
+                f"{identificador}:{direcao}"
+                for identificador, direcao in cruzamentos.items()
+            ]
+            + [
+                f"div_{timeframe}:{divergencia}"
+                for timeframe, divergencia in divergencias_baixa.items()
+                if divergencia
+            ]
+        ),
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
         valor = valores_criados[indicador["id"]]
@@ -2766,6 +2849,7 @@ def colunas_obrigatorias_cache(classes):
         "Preco",
         "Status",
         "Hash_Config_Geracao",
+        "Condicoes_Indicadores",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
 
@@ -3275,6 +3359,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Ativo",
         *identificadores,
         *CFG_SINAIS_ENTRADA["colunas"],
+        "Condicoes_Indicadores",
         "Status",
     ]
     df_painel = pd.DataFrame(registros).reindex(columns=colunas)
@@ -3290,6 +3375,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "# 📡 Monitor de Mercado",
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)",
         f"\n> **Termômetro macro:** {macro.get('cenario_juros', '')} — {macro.get('foco_alocacao', '')}",
+        "\n> 🔀⬆️ / 🔀⬇️ divergência de alta / baixa confirmada no RSI (candles fechados); "
+        "🟢⬆️ / 🔴⬇️ cruzamento de K sobre / sob D no StochRSI "
+        "(último candle, possivelmente em formação).",
         "",
     ]
     linhas.extend(
@@ -3343,12 +3431,31 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             for coluna in [
                 "Ativo",
                 *indicadores_visiveis,
-                *CFG_SINAIS_ENTRADA["colunas"],
                 "Status",
             ]
             if coluna in df_export.columns
         ]
-        tabela = df_export[df_export["Classe"] == classe_id][colunas_classe]
+        dados_classe = df_export[df_export["Classe"] == classe_id]
+        tabela = dados_classe[colunas_classe].copy()
+        for indicador in classe.get("indicadores_criados", []):
+            identificador = indicador["id"]
+            if (
+                identificador not in tabela.columns
+                or indicador["tipo"] not in ("RSI", "SRSI")
+            ):
+                continue
+            tabela[identificador] = tabela[identificador].astype(object)
+            for indice, registro in dados_classe.iterrows():
+                condicoes = obter_condicoes_indicador(
+                    indicador, registro, ler_condicoes_indicadores(
+                        registro.get("Condicoes_Indicadores")
+                    ),
+                )
+                valor = tabela.at[indice, identificador]
+                if condicoes and pd.notna(valor) and valor != "—":
+                    tabela.at[indice, identificador] = (
+                        f"{tabela.at[indice, identificador]} ({'; '.join(condicoes)})"
+                    )
         rotulos_colunas_classe = {
             coluna: metadados_indicador(
                 classe_id, coluna, incluir_parametros=True
@@ -3362,22 +3469,6 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             }
         )
         tabela = tabela.rename(columns=rotulos_colunas_classe)
-        for coluna in CFG_SINAIS_ENTRADA["colunas"]:
-            familia = (
-                "SRSI"
-                if coluna.startswith("SRSI_")
-                else "RSI"
-                if coluna.startswith("RSI_")
-                else None
-            )
-            if familia is None or coluna not in tabela.columns:
-                continue
-            meta = CFG_SINAIS_ENTRADA["colunas"][coluna]
-            tabela[coluna] = tabela[coluna].map(
-                lambda valor: formatar_valor_sinal_markdown(
-                    familia, meta, valor
-                )
-            )
         linhas.append(
             tabela.to_markdown(index=False)
             if not tabela.empty

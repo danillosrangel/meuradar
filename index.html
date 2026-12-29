@@ -166,6 +166,7 @@
     </form>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
+  <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Cruzamento de K sobre / sob D no StochRSI (último candle, possivelmente em formação).</p>
   <div id="tabelas-container"></div>
 
 <script>
@@ -273,7 +274,6 @@
       ...(configuracao.indicadores_criados || [])
         .filter(indicador => indicador.exibir)
         .map(indicador => indicador.id),
-      ...Object.keys(config.sinais_entrada?.colunas || {}),
       "Status"
     ];
   }
@@ -374,6 +374,49 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
+    const indicador = config && classeId
+      ? obterConfiguracaoClasse(config, classeId).indicadores_criados
+        .find(item => item.id === coluna)
+      : null;
+    if (indicador && ["RSI", "SRSI"].includes(indicador.tipo) && valor !== "—") {
+      const condicoes = [];
+      const condicoesInternas = String(linha.Condicoes_Indicadores || "")
+        .split(";").map(item => item.split(":"));
+      if (indicador.tipo === "RSI" &&
+          indicador.periodo === config.geral.rsi_periodo &&
+          ["1wk", "1d"].includes(indicador.timeframe)) {
+        const divergencia = linha[indicador.timeframe === "1wk"
+          ? "Divergencia_Sem" : "Divergencia_Dia"];
+        if (divergencia && divergencia !== "—") {
+          condicoes.push(`🔀⬆️ divergência ${divergencia} de alta`);
+        }
+        const divergenciaBaixa = condicoesInternas.find(
+          ([id]) => id === `div_${indicador.timeframe}`
+        )?.[1];
+        if (["Clássica", "Oculta"].includes(divergenciaBaixa)) {
+          condicoes.push(`🔀⬇️ divergência ${divergenciaBaixa} de baixa`);
+        }
+      }
+      if (indicador.tipo === "SRSI") {
+        const cruzamento = condicoesInternas.find(([id]) => id === indicador.id)?.[1];
+        if (cruzamento === "alta") condicoes.push("🟢⬆️ cruzamento de alta");
+        if (cruzamento === "baixa") condicoes.push("🔴⬇️ cruzamento de baixa");
+      }
+      const metadados = obterMetadadosIndicador(config, classeId, coluna);
+      const numero = Number(String(valor).replace(",", "."));
+      const faixas = config.sinais_entrada?.visualizacao_indicadores?.[indicador.tipo] || [];
+      const faixa = Number.isFinite(numero)
+        ? faixas.find(item => numero <= Number(item.maximo))
+        : null;
+      const ajuda = [
+        obterAjudaIndicador(metadados),
+        faixa ? `${faixa.rotulo}: ${faixa.explicacao}` : "",
+        condicoes.join("; ")
+      ].filter(Boolean).join(" ");
+      const prefixo = faixa ? `${escaparHtml(faixa.icone)} ` : "";
+      const sufixo = condicoes.length ? ` (${escaparHtml(condicoes.join("; "))})` : "";
+      return `<td><span title="${escaparHtml(ajuda)}">${prefixo}${valorHtml}${sufixo}</span></td>`;
+    }
     const familiaSinal = coluna.startsWith("SRSI_")
       ? "SRSI"
       : coluna.startsWith("RSI_")

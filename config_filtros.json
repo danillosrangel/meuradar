@@ -603,6 +603,28 @@
             "operador": "lte",
             "valor": 20
           }
+        },
+        {
+          "id": "ema_1",
+          "tipo": "EMA",
+          "periodo": 200,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "price_above"
+          }
+        },
+        {
+          "id": "ema_2",
+          "tipo": "EMA",
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "price_above"
+          }
         }
       ],
       "impostos": "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte."

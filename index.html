@@ -38,6 +38,8 @@
     .filter-note { margin-top: 8px; }
     .status-resumo { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; }
     .status-resumo span, .condicao-indicador { cursor: help; white-space: nowrap; }
+    .indicador-tooltip { cursor: help; }
+    .indicador-tooltip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .filter-settings {
       margin-bottom: 20px; padding: 14px 16px;
       border: 1px solid var(--border); border-radius: 8px; background: var(--card);
@@ -526,10 +528,10 @@
       const prefixo = faixa ? `${escaparHtml(faixa.icone)} ` : "";
       const ajudaFaixa = faixa ? formatarModeloMensagem(mensagens.faixa_indicador, { ...faixa, valor }) : "";
       const valorComFaixa = ajudaFaixa
-        ? `<span title="${escaparHtml(ajudaFaixa)}">${prefixo}${valorHtml}</span>`
+        ? `<span class="indicador-tooltip" tabindex="0" title="${escaparHtml(ajudaFaixa)}" aria-label="${escaparHtml(ajudaFaixa)}">${prefixo}${valorHtml}</span>`
         : valorHtml;
       const sufixo = condicoes.map(item =>
-        `<span class="condicao-indicador" tabindex="0" title="${escaparHtml(item.ajuda)}">${escaparHtml(item.texto)}</span>`
+        `<span class="condicao-indicador indicador-tooltip" tabindex="0" title="${escaparHtml(item.ajuda)}" aria-label="${escaparHtml(item.ajuda)}">${escaparHtml(item.texto)}</span>`
       ).join(" ");
       return `<td>${valorComFaixa}${sufixo ? ` (${sufixo})` : ""}</td>`;
     }
@@ -550,7 +552,8 @@
           minimumFractionDigits: 1,
           maximumFractionDigits: 1
         });
-        return `<td><span title="${escaparHtml(ajuda)}">${escaparHtml(faixa.icone)} ${numeroFormatado}</span></td>`;
+        const ajudaHtml = escaparHtml(ajuda);
+        return `<td><span class="indicador-tooltip" tabindex="0" title="${ajudaHtml}" aria-label="${ajudaHtml}">${escaparHtml(faixa.icone)} ${numeroFormatado}</span></td>`;
       }
     }
     if (coluna !== "Ativo" || valor === "—") return `<td>${valorHtml}</td>`;

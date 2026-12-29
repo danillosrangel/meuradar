@@ -139,6 +139,45 @@ class MarketCacheTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
                 monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
 
+    def test_b3_keeps_alerted_and_waiting_assets_outside_top_n(self):
+        classe_id = next(
+            classe for classe, config in monitor.CONFIG_CLASSES.items()
+            if config.get("fonte") == "acoes_b3"
+        )
+        classe = {**monitor.CONFIG_CLASSES[classe_id], "top_n": 1}
+        rotulos = monitor.CFG_SINAIS_ENTRADA["rotulos"]
+        statuses = {
+            "PRIMEIRO": rotulos["sem_sinal"],
+            "TOTS3": rotulos["compra_mtf"],
+            "ESPERA": rotulos["aguardando_gatilho"],
+            "OUTRO": rotulos["sem_sinal"],
+        }
+        candidatos = [
+            (f"{ticker}.SA", classe_id, 0, "—", "—", "—", "—",
+             "—", "—", "—", "—", 10.0)
+            for ticker in statuses
+        ]
+        historico = pd.DataFrame(
+            {"Close": [10.0] * 80, "Volume": [100.0] * 80},
+            index=pd.date_range(end="2026-12-29", periods=80),
+        )
+
+        def avaliar(_sem, _dia, info, *_args):
+            return {
+                "Classe": classe_id,
+                "Ativo": info["nome"],
+                "Status": statuses[info["nome"]],
+            }
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=candidatos),
+            patch.object(monitor, "obter_historico_diario_cacheado", return_value=historico),
+            patch.object(monitor, "avaliar_ativo_mtf", side_effect=avaliar),
+        ):
+            resultado = monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
+        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA"])
+
     def test_closed_b3_uses_empty_cache_without_scanning(self):
         original_cwd = os.getcwd()
         try:

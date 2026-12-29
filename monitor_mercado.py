@@ -304,7 +304,7 @@ def validar_configuracao(configuracao):
     if not isinstance(rotulos_sinais, dict) or any(
         not isinstance(rotulos_sinais.get(chave), str)
         or not rotulos_sinais[chave].strip()
-        for chave in ("sem_sinal", "compra_mtf")
+        for chave in ("sem_sinal", "aguardando_gatilho", "compra_mtf")
     ):
         raise ValueError("Os rótulos dos sinais de entrada são inválidos.")
     colunas_sinais = sinais.get("colunas")
@@ -526,7 +526,7 @@ HASH_CONFIG_GERACAO = hashlib.sha256(
             "perfis_filtros": CFG_PERFIS_FILTROS,
             "classes": CFG_CONFIG["classes"],
             "sinais_entrada": CFG_SINAIS_ENTRADA,
-            "formato_condicoes_indicadores": 1,
+            "formato_condicoes_indicadores": 2,
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -1806,6 +1806,17 @@ def detectar_cruzamento_srsi(k_anterior, d_anterior, k_atual, d_atual):
     return None
 
 
+def ultimo_cruzamento_srsi(k, d):
+    for indice in range(len(k) - 1, 0, -1):
+        direcao = detectar_cruzamento_srsi(
+            k.iloc[indice - 1], d.iloc[indice - 1],
+            k.iloc[indice], d.iloc[indice],
+        )
+        if direcao:
+            return f"{direcao}@{len(k) - 1 - indice}"
+    return "sem_cruzamento"
+
+
 def explicar_sinal_entrada(
     mensal,
     diario,
@@ -2081,6 +2092,31 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         and diario_nao_esticar
         and (gatilho_cruzamento or gatilho_divergencia)
     )
+    dados_diarios_disponiveis = bool(
+        diario
+        and diario["rsi_atual"] is not None
+        and (
+            not gatilho["usar_cruzamento"]
+            or (
+                all(
+                    diario[chave] is not None
+                    for chave in ("k_atual", "d_atual", "k_anterior", "d_anterior")
+                )
+                and (
+                    not gatilho["exigir_rsi_acima_media"]
+                    or diario["rsi_media_atual"] is not None
+                )
+            )
+        )
+    )
+    aguardando_gatilho = (
+        estrutura_aprovada
+        and janela_semanal_aprovada
+        and diario_nao_esticar
+        and dados_diarios_disponiveis
+        and bool(gatilho["usar_cruzamento"] or gatilho["usar_divergencia"])
+        and not compra
+    )
 
     def valor_coluna(estado, chave):
         valor = estado.get(chave) if estado else None
@@ -2102,7 +2138,9 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         "Divergencia_Dia": div_1d or "—",
         "Divergencias_Baixa": divergencias_baixa,
         "Status": CFG_SINAIS_ENTRADA["rotulos"][
-            "compra_mtf" if compra else "sem_sinal"
+            "compra_mtf" if compra
+            else "aguardando_gatilho" if aguardando_gatilho
+            else "sem_sinal"
         ],
     }
     explicacao = (
@@ -2143,13 +2181,14 @@ def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
                 )
                 serie = stoch.stochrsi_k() * 100
                 linha_d = stoch.stochrsi_d() * 100
-                if len(serie) >= 2:
-                    cruzamento = detectar_cruzamento_srsi(
-                        serie.iloc[-2], linha_d.iloc[-2],
-                        serie.iloc[-1], linha_d.iloc[-1],
+                if (
+                    len(serie) >= 2
+                    and pd.notna(serie.iloc[-1])
+                    and pd.notna(linha_d.iloc[-1])
+                ):
+                    cruzamentos[indicador["id"]] = ultimo_cruzamento_srsi(
+                        serie, linha_d
                     )
-                    if cruzamento:
-                        cruzamentos[indicador["id"]] = cruzamento
             else:
                 raise ValueError(f"Indicador calculado não suportado: {tipo}.")
             calculado = serie.iloc[-1]
@@ -2179,10 +2218,20 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
             condicoes.append(f"🔀⬇️ divergência {divergencia_baixa} de baixa")
     if indicador["tipo"] == "SRSI":
         cruzamento = condicoes_internas.get(indicador["id"])
-        if cruzamento == "alta":
-            condicoes.append("🟢⬆️ cruzamento de alta")
-        elif cruzamento == "baixa":
-            condicoes.append("🔴⬇️ cruzamento de baixa")
+        correspondencia = re.fullmatch(
+            r"(alta|baixa)(?:@(\d+))?", cruzamento or ""
+        )
+        if correspondencia:
+            direcao, distancia = correspondencia.groups()
+            distancia = int(distancia or 0)
+            quando = (
+                "neste candle" if distancia == 0
+                else f"há {distancia} {'candle' if distancia == 1 else 'candles'}"
+            )
+            icone = "🟢⬆️" if direcao == "alta" else "🔴⬇️"
+            condicoes.append(f"{icone} cruzamento de {direcao} {quando}")
+        elif cruzamento == "sem_cruzamento":
+            condicoes.append("sem cruzamento no histórico disponível")
     return condicoes
 
 
@@ -2192,7 +2241,10 @@ def ler_condicoes_indicadores(valor):
     condicoes = {}
     for entrada in valor.split(";"):
         identificador, separador, direcao = entrada.partition(":")
-        if separador and direcao in ("alta", "baixa", "Clássica", "Oculta"):
+        if separador and (
+            re.fullmatch(r"(alta|baixa)(?:@\d+)?", direcao)
+            or direcao in ("sem_cruzamento", "Clássica", "Oculta")
+        ):
             condicoes[identificador] = direcao
     return condicoes
 
@@ -2277,7 +2329,7 @@ def avaliar_ativo_mtf(
 
     if (
         permitir_alerta
-        and status != CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
+        and status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
     ):
         nome_classe = cfg_classe.get("nome", info["classe"])
         linha_dy = (
@@ -2364,6 +2416,16 @@ def avaliar_ativo_mtf(
         else:
             registro[identificador] = f"{valor:.2f}" if valor is not None else "—"
     return registro
+
+
+def selecionar_registros_painel(registros, limite):
+    rotulos = CFG_SINAIS_ENTRADA["rotulos"]
+    destaques = {rotulos["compra_mtf"], rotulos["aguardando_gatilho"]}
+    return [
+        registro
+        for indice, registro in enumerate(registros)
+        if indice < limite or registro["Status"] in destaques
+    ]
 
 
 def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
@@ -2809,9 +2871,9 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
             )
             if item:
                 registros_por_classe[classe_id].append(item)
-        registros_por_classe[classe_id] = registros_por_classe[classe_id][
-            : cfg["top_n"]
-        ]
+        registros_por_classe[classe_id] = selecionar_registros_painel(
+            registros_por_classe[classe_id], cfg["top_n"]
+        )
     return [
         item
         for classe_id, _ in classes
@@ -3077,9 +3139,10 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         registro
         for classe_id, cfg in CONFIG_CLASSES.items()
         if classe_id in classes_b3
-        for registro in [
-            item for item in registros if item["Classe"] == classe_id
-        ][: cfg["top_n"]]
+        for registro in selecionar_registros_painel(
+            [item for item in registros if item["Classe"] == classe_id],
+            cfg["top_n"],
+        )
     ]
 
 
@@ -3376,8 +3439,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)",
         f"\n> **Termômetro macro:** {macro.get('cenario_juros', '')} — {macro.get('foco_alocacao', '')}",
         "\n> 🔀⬆️ / 🔀⬇️ divergência de alta / baixa confirmada no RSI (candles fechados); "
-        "🟢⬆️ / 🔴⬇️ cruzamento de K sobre / sob D no StochRSI "
-        "(último candle, possivelmente em formação).",
+        "🟢⬆️ / 🔴⬇️ último cruzamento de K sobre / sob D no StochRSI "
+        "(o candle atual pode estar em formação).",
         "",
     ]
     linhas.extend(
@@ -3391,7 +3454,10 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             f"{item['indicador']} {'↑' if item['direcao'] == 'asc' else '↓'}"
             for item in classe.get("ranking", [])
         )
-        linhas.append(f"**Top {classe['top_n']}**" + (f" · {ranking}" if ranking else ""))
+        linhas.append(
+            f"**Top {classe['top_n']} + ativos com sinal ou aguardando gatilho**"
+            + (f" · {ranking}" if ranking else "")
+        )
         regras = []
         for identificador, estado in classe.get("indicadores_prontos", {}).items():
             filtro = estado.get("filtro", {})

@@ -271,7 +271,28 @@ class SignalMtfTests(unittest.TestCase):
             )
         self.assertTrue(aprovados)
         self.assertEqual(valores, {"srsi_1": 30.0, "srsi_2": 20.0})
-        self.assertEqual(cruzamentos, {"srsi_1": "alta", "srsi_2": "baixa"})
+        self.assertEqual(cruzamentos, {"srsi_1": "alta@0", "srsi_2": "baixa@0"})
+
+    def test_latest_cross_is_shown_after_the_crossing_candle(self):
+        k = pd.Series([20.0, 30.0, 35.0, 38.0])
+        d = pd.Series([25.0, 25.0, 26.0, 27.0])
+        cruzamento = monitor.ultimo_cruzamento_srsi(k, d)
+        indicador = {"id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk"}
+        self.assertEqual(cruzamento, "alta@2")
+        self.assertEqual(
+            monitor.obter_condicoes_indicador(indicador, {}, {"srsi_1": cruzamento}),
+            ["🟢⬆️ cruzamento de alta há 2 candles"],
+        )
+        self.assertEqual(
+            monitor.ultimo_cruzamento_srsi(pd.Series([30.0, 35.0]), pd.Series([20.0, 25.0])),
+            "sem_cruzamento",
+        )
+        self.assertEqual(
+            monitor.obter_condicoes_indicador(
+                indicador, {}, monitor.ler_condicoes_indicadores("srsi_1:baixa@1")
+            ),
+            ["🔴⬇️ cruzamento de baixa há 1 candle"],
+        )
 
     def test_indicator_annotations_match_period_timeframe_and_direction(self):
         sinais = {"Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta"}
@@ -284,7 +305,7 @@ class SignalMtfTests(unittest.TestCase):
             "🔀⬆️ divergência Clássica de alta", "🔀⬇️ divergência Oculta de baixa"
         ])
         self.assertEqual(monitor.obter_condicoes_indicador(diario, sinais, internos), [
-            "🔴⬇️ cruzamento de baixa"
+            "🔴⬇️ cruzamento de baixa neste candle"
         ])
         self.assertEqual(
             monitor.obter_condicoes_indicador({**semanal, "periodo": 21}, sinais, internos),
@@ -347,6 +368,42 @@ class SignalMtfTests(unittest.TestCase):
             registro["Condicoes_Indicadores"], "srsi_1:baixa;div_1wk:Oculta"
         )
         enviar.assert_not_called()
+
+    def test_waiting_status_never_sends_buy_alert(self):
+        classe = {
+            **monitor.CONFIG_CLASSES[self.classe_id],
+            "indicadores_prontos": {},
+            "indicadores_criados": [],
+        }
+        sinais = {
+            "Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
+            "Divergencias_Baixa": {},
+        }
+        info = {"classe": self.classe_id, "nome": "TESTE", "fmt_preco": str}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
+            patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
+            patch.object(monitor, "enviar_telegram") as enviar,
+        ):
+            registro = monitor.avaliar_ativo_mtf(
+                pd.DataFrame({"Close": [10]}),
+                pd.DataFrame({"Close": [10, 11]}),
+                info, {}, "2026-12-29", "12:00",
+            )
+        self.assertEqual(registro["Status"], sinais["Status"])
+        enviar.assert_not_called()
+
+    def test_signals_and_waiting_assets_remain_after_the_rank_limit(self):
+        rotulos = monitor.CFG_SINAIS_ENTRADA["rotulos"]
+        registros = [
+            {"Ativo": "PRIMEIRO", "Status": rotulos["sem_sinal"]},
+            {"Ativo": "TOTS3", "Status": rotulos["compra_mtf"]},
+            {"Ativo": "ESPERA", "Status": rotulos["aguardando_gatilho"]},
+            {"Ativo": "OUTRO", "Status": rotulos["sem_sinal"]},
+        ]
+        resultado = monitor.selecionar_registros_painel(registros, 1)
+        self.assertEqual([item["Ativo"] for item in resultado], ["PRIMEIRO", "TOTS3", "ESPERA"])
 
     def test_markdown_only_shows_configured_columns_and_keeps_csv_numeric(self):
         classe = {
@@ -481,21 +538,21 @@ class SignalMtfTests(unittest.TestCase):
         columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
         )
 
         self.diario.update(k_anterior=25.0, k_atual=46.0)
         columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
         )
 
         self.diario.update(k_atual=30.0, rsi_atual=50.0, rsi_media_atual=50.0)
         columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
         )
 
         self.diario.update(k_atual=80.0, rsi_atual=60.0, rsi_media_atual=50.0)
@@ -505,6 +562,24 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+        )
+
+    def test_waiting_requires_at_least_one_enabled_trigger(self):
+        self.diario["k_anterior"] = 26.0
+        with patch.dict(
+            monitor.CFG_SINAIS_ENTRADA["gatilho_diario"],
+            {"usar_cruzamento": False, "usar_divergencia": False},
+        ):
+            columns, _ = self.avaliar()
+        self.assertEqual(
+            columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
+        )
+
+    def test_waiting_requires_data_to_evaluate_the_cross(self):
+        self.diario.update(k_anterior=26.0, d_anterior=None)
+        columns, _ = self.avaliar()
+        self.assertEqual(
+            columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
         )
 
 

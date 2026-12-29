@@ -57,6 +57,7 @@
     ],
     "rotulos": {
       "sem_sinal": "Sem entrada",
+      "aguardando_gatilho": "🟡 AGUARDANDO GATILHO",
       "compra_mtf": "🟢 COMPRA MTF"
     },
     "colunas": {
@@ -186,6 +187,10 @@
     }
   },
   "legendas_status": [
+    {
+      "selo": "🟡 AGUARDANDO GATILHO",
+      "descricao": "Estrutura mensal, oportunidade semanal e trava diária aprovadas; aguarda cruzamento diário válido ou divergência diária habilitada."
+    },
     {
       "selo": "🟢 COMPRA MTF",
       "descricao": "Exige RSI mensal >= 50 ou divergência altista mensal; janela semanal por divergência mensal/semanal, RSI semanal <= 35 ou StochRSI K semanal <= 20; e gatilho diário por cruzamento K>D (K <= 45 e RSI acima da média) ou divergência diária. Bloqueia K diário >= 80."

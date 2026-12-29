@@ -166,7 +166,7 @@
     </form>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
-  <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Cruzamento de K sobre / sob D no StochRSI (último candle, possivelmente em formação).</p>
+  <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Último cruzamento de K sobre / sob D no StochRSI; o candle atual pode estar em formação.</p>
   <div id="tabelas-container"></div>
 
 <script>
@@ -399,8 +399,17 @@
       }
       if (indicador.tipo === "SRSI") {
         const cruzamento = condicoesInternas.find(([id]) => id === indicador.id)?.[1];
-        if (cruzamento === "alta") condicoes.push("🟢⬆️ cruzamento de alta");
-        if (cruzamento === "baixa") condicoes.push("🔴⬇️ cruzamento de baixa");
+        const evento = /^(alta|baixa)(?:@(\d+))?$/.exec(cruzamento || "");
+        if (evento) {
+          const distancia = Number(evento[2] || 0);
+          const quando = distancia === 0
+            ? "neste candle"
+            : `há ${distancia} ${distancia === 1 ? "candle" : "candles"}`;
+          const icone = evento[1] === "alta" ? "🟢⬆️" : "🔴⬇️";
+          condicoes.push(`${icone} cruzamento de ${evento[1]} ${quando}`);
+        } else if (cruzamento === "sem_cruzamento") {
+          condicoes.push("sem cruzamento no histórico disponível");
+        }
       }
       const metadados = obterMetadadosIndicador(config, classeId, coluna);
       const numero = Number(String(valor).replace(",", "."));
@@ -1646,7 +1655,7 @@
       return `<div class="section" data-table-class="${escaparHtml(classeId)}">
         <div class="section-header"><h2>${escaparHtml(classe.nome || classeId)}</h2>
           <div class="filter-highlight"><strong>🔎 Regras vigentes</strong>
-            <div class="filter-rank">Perfil: ${escaparHtml(perfil?.nome || classe.perfil_filtro || "—")} · Top ${classe.top_n}${ranking ? ` · ${escaparHtml(ranking)}` : ""}</div>
+            <div class="filter-rank">Perfil: ${escaparHtml(perfil?.nome || classe.perfil_filtro || "—")} · Top ${classe.top_n} + ativos com sinal ou aguardando gatilho${ranking ? ` · ${escaparHtml(ranking)}` : ""}</div>
             <div class="filter-rule-list">${regras.join("") || '<span class="filter-no-rules">Nenhum indicador selecionado.</span>'}</div>
             ${classe.observacao ? `<div class="filter-note">${escaparHtml(classe.observacao)}</div>` : ""}
           </div>

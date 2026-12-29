@@ -4,6 +4,7 @@ import hashlib
 import re
 import csv
 import math
+import string
 from html import escape
 from numbers import Real
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -167,6 +168,74 @@ def validar_configuracao(configuracao):
     sinais = configuracao["sinais_entrada"]
     if not isinstance(sinais, dict):
         raise ValueError("A configuração de sinais de entrada é inválida.")
+    mensagens = sinais.get("mensagens")
+    modelos_status = {
+        "filtros", "filtros_sem_dados", "filtros_vazios", "filtro", "filtro_com_preco", "estado_preparado", "estado_compra", "mensal", "semanal", "trava", "trava_desativada",
+        "gatilho_ativo", "gatilho_aguardando", "mensal_rsi", "mensal_srsi",
+        "mensal_divergencia", "semanal_div_mensal", "semanal_div_semanal",
+        "semanal_rsi", "semanal_fundo", "gatilho_semanal", "gatilho_diario",
+        "gatilho_divergencia",
+    }
+    if (
+        not isinstance(mensagens, dict)
+        or not isinstance(mensagens.get("status"), dict)
+        or not modelos_status.issubset(mensagens["status"])
+        or any(not isinstance(valor, str) or not valor.strip()
+               for valor in mensagens["status"].values())
+        or any(not isinstance(mensagens.get(chave), str) or not mensagens[chave].strip()
+               for chave in ("faixa_indicador", "divergencia", "cruzamento",
+                             "cruzamento_agora", "cruzamento_passado"))
+        or not isinstance(mensagens.get("divergencias"), dict)
+        or not {"alta_classica", "alta_oculta", "baixa_classica", "baixa_oculta"}.issubset(mensagens["divergencias"])
+        or not isinstance(mensagens.get("cruzamentos"), dict)
+        or not {"alta", "baixa", "sem_cruzamento"}.issubset(mensagens["cruzamentos"])
+        or any(not isinstance(valor, str) or not valor.strip()
+               for grupo in ("divergencias", "cruzamentos") for valor in mensagens[grupo].values())
+    ):
+        raise ValueError("Os modelos de mensagens dos indicadores são inválidos.")
+    campos_status = {
+        "rsi_mensal", "k_mensal", "rsi_semanal", "rsi_semanal_anterior",
+        "k_semanal", "d_semanal", "k_semanal_anterior", "d_semanal_anterior",
+        "k_diario", "d_diario", "k_diario_anterior", "d_diario_anterior",
+        "div_mensal", "div_semanal", "div_diaria", "limite_rsi_mensal",
+        "limite_k_mensal", "limite_rsi_semanal", "limite_k_semanal",
+        "rsi_fundo_minimo", "rsi_fundo_maximo", "limite_trava",
+        "limite_k_diario", "limite_k_anterior",
+    }
+    campos_extras = {
+        "filtros": {"filtros"},
+        "filtro": {"indicador", "valor", "regra"},
+        "filtro_com_preco": {"indicador", "valor", "regra", "preco"},
+        "mensal": {"motivos"},
+        "semanal": {"motivos"},
+        "gatilho_ativo": {"motivos"},
+    }
+    modelos = [
+        (nome, modelo, campos_status | campos_extras.get(nome, set()))
+        for nome, modelo in mensagens["status"].items()
+    ]
+    campos_gerais = {
+        "faixa_indicador": {"maximo", "rotulo", "icone", "explicacao", "valor"},
+        "divergencia": {"tipo", "direcao", "explicacao"},
+        "cruzamento": {"direcao", "quando", "explicacao"},
+        "cruzamento_agora": set(),
+        "cruzamento_passado": {"quantidade", "unidade"},
+    }
+    modelos.extend((nome, mensagens[nome], campos) for nome, campos in campos_gerais.items())
+    modelos.extend(
+        (f"{grupo}.{nome}", texto, set())
+        for grupo in ("divergencias", "cruzamentos")
+        for nome, texto in mensagens[grupo].items()
+    )
+    for nome, modelo, campos in modelos:
+        try:
+            for literal, campo, formato, conversao in string.Formatter().parse(modelo):
+                if "{" in literal or "}" in literal or (
+                    campo is not None and (campo not in campos or formato or conversao)
+                ):
+                    raise ValueError("Campo ou formatação não suportada.")
+        except ValueError as erro:
+            raise ValueError(f"Modelo de mensagem inválido ({nome}): {erro}") from erro
 
     def validar_percentual(bloco, chave, nome):
         valor = bloco.get(chave) if isinstance(bloco, dict) else None
@@ -1806,6 +1875,49 @@ def formatar_valor_sinal(valor):
     return f"{valor:.1f}".replace(".", ",") if valor is not None else "n/d"
 
 
+def mensagens_contexto_status(contexto, classe_id=None):
+    modelos = CFG_SINAIS_ENTRADA["mensagens"]["status"]
+    valores = contexto["valores"]
+
+    def formatar(chave, **extras):
+        return modelos[chave].format_map({**valores, **extras})
+
+    mensal = " ou ".join(formatar(chave) for chave in contexto["mensal"])
+    semanal = " ou ".join(formatar(chave) for chave in contexto["semanal"])
+    gatilho = " ou ".join(formatar(chave) for chave in contexto["gatilho"])
+    filtros = contexto.get("filtros")
+    if filtros is None or classe_id is None:
+        texto_filtros = formatar("filtros_sem_dados")
+    elif not filtros:
+        texto_filtros = formatar("filtros_vazios")
+    else:
+        detalhes = [
+            formatar(
+                "filtro_com_preco" if "preco" in item else "filtro",
+                indicador=item.get("rotulo") or metadados_indicador(classe_id, item["indicador"], True)["rotulo"],
+                valor=str(item["valor"]),
+                regra=formatar_regra_configurada(item["regra"]),
+                preco=str(item.get("preco", "")),
+            )
+            for item in filtros
+        ]
+        texto_filtros = formatar("filtros", filtros="; ".join(detalhes))
+    return {
+        "filtros": texto_filtros,
+        "mensal": formatar("mensal", motivos=mensal),
+        "semanal": formatar("semanal", motivos=semanal),
+        "trava": formatar("trava" if contexto["trava_ativa"] else "trava_desativada"),
+        "gatilho": (
+            formatar("gatilho_ativo", motivos=gatilho)
+            if gatilho else formatar("gatilho_aguardando")
+        ),
+    }
+
+
+def explicar_contexto_status(contexto, classe_id=None):
+    return " ".join(mensagens_contexto_status(contexto, classe_id).values())
+
+
 def detectar_cruzamento_srsi(k_anterior, d_anterior, k_atual, d_atual):
     valores = (k_anterior, d_anterior, k_atual, d_atual)
     if any(valor is None or pd.isna(valor) for valor in valores):
@@ -1854,17 +1966,7 @@ def formatar_valor_sinal_markdown(familia, metadados, valor):
     faixa = obter_faixa_visual_sinal(familia, numero)
     if faixa is None:
         return valor
-    ajuda = " ".join(
-        parte
-        for parte in (
-            metadados.get("descricao", ""),
-            f"Exemplo: {metadados['exemplo']}"
-            if metadados.get("exemplo")
-            else "",
-            f"{faixa['rotulo']}: {faixa['explicacao']}",
-        )
-        if parte
-    )
+    ajuda = CFG_SINAIS_ENTRADA["mensagens"]["faixa_indicador"].format_map({**faixa, "valor": valor})
     return (
         f'<span title="{escape(ajuda, quote=True)}">'
         f"{escape(faixa['icone'])} {escape(str(valor))}</span>"
@@ -1964,21 +2066,19 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         div_1m
         and "1mo" in oportunidade["divergencias_aceitas"]
     ):
-        motivos_janela_semanal.append(f"divergência 1M ({div_1m})")
+        motivos_janela_semanal.append("semanal_div_mensal")
     if (
         div_1w
         and "1wk" in oportunidade["divergencias_aceitas"]
     ):
-        motivos_janela_semanal.append(f"divergência 1W ({div_1w})")
+        motivos_janela_semanal.append("semanal_div_semanal")
     if (
         oportunidade["usar_rsi"]
         and semanal
         and semanal["rsi_atual"] is not None
         and semanal["rsi_atual"] <= oportunidade["rsi_maximo"]
     ):
-        motivos_janela_semanal.append(
-            f"RSI semanal {formatar_valor_sinal(semanal['rsi_atual'])}"
-        )
+        motivos_janela_semanal.append("semanal_rsi")
     fundo_semanal = bool(
         oportunidade["usar_srsi"] and semanal
         and semanal["k_atual"] is not None
@@ -1988,10 +2088,7 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         <= oportunidade["rsi_fundo_maximo"]
     )
     if fundo_semanal:
-        motivos_janela_semanal.append(
-            f"fundo semanal K {formatar_valor_sinal(semanal['k_atual'])}"
-            f" e RSI {formatar_valor_sinal(semanal['rsi_atual'])}"
-        )
+        motivos_janela_semanal.append("semanal_fundo")
     janela_semanal_aprovada = bool(motivos_janela_semanal)
 
     diario_nao_esticar = bool(
@@ -2051,39 +2148,60 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
     )
     motivos_mensais = []
     if mensal_rsi:
-        motivos_mensais.append(f"RSI {formatar_valor_sinal(mensal['rsi_atual'])} ≥ {estrutura['rsi_minimo']}")
+        motivos_mensais.append("mensal_rsi")
     if mensal_srsi:
-        motivos_mensais.append(f"K {formatar_valor_sinal(mensal['k_atual'])} ≤ {estrutura['srsi_k_maximo']}")
+        motivos_mensais.append("mensal_srsi")
     if div_1m and estrutura["usar_divergencia"]:
-        motivos_mensais.append(f"divergência {div_1m}")
+        motivos_mensais.append("mensal_divergencia")
     motivos_gatilho = []
+    modelos_gatilho = []
     if gatilho_semanal:
         motivos_gatilho.append("ignição semanal com RSI em alta")
+        modelos_gatilho.append("gatilho_semanal")
     if gatilho_cruzamento:
         motivos_gatilho.append("cruzamento diário com K semanal ≤ 20")
+        modelos_gatilho.append("gatilho_diario")
     if gatilho_divergencia:
         motivos_gatilho.append("divergências semanal e diária")
-    detalhe = (
-        "✅ Filtros da classe; "
-        f"✅ Mensal: {' ou '.join(motivos_mensais)}; "
-        f"✅ Semanal: {' ou '.join(motivos_janela_semanal)}; "
-        + (
-            f"✅ Trava diária: K {formatar_valor_sinal(diario['k_atual'])} < {trava['srsi_k_maximo']}; "
-            if trava["ativa"] else "ℹ️ Trava diária desativada; "
-        )
-    ) if estrutura_aprovada and janela_semanal_aprovada and diario_nao_esticar else ""
-    if compra:
-        detalhe += f"🚀 Gatilho: {'; '.join(motivos_gatilho)}"
-    elif aguardando_gatilho:
-        detalhe += (
-            f"⏳ Aguardando cruzamento semanal (K {formatar_valor_sinal((semanal or {}).get('k_atual'))} / "
-            f"D {formatar_valor_sinal((semanal or {}).get('d_atual'))}; "
-            f"RSI {formatar_valor_sinal((semanal or {}).get('rsi_atual'))} / anterior "
-            f"{formatar_valor_sinal((semanal or {}).get('rsi_anterior'))}), "
-            f"cruzamento diário (K {formatar_valor_sinal((diario or {}).get('k_atual'))} / "
-            f"D {formatar_valor_sinal((diario or {}).get('d_atual'))}, K semanal ≤ 20) "
-            f"ou divergências 1S + 1D (1S: {div_1w or 'não'}; 1D: {div_1d or 'não'})."
-        )
+        modelos_gatilho.append("gatilho_divergencia")
+
+    def numero(estado, chave):
+        valor = (estado or {}).get(chave)
+        return str(float(valor)).replace(".", ",") if valor is not None else "n/d"
+
+    contexto = {
+        "versao": 1,
+        "mensal": motivos_mensais,
+        "semanal": motivos_janela_semanal,
+        "gatilho": modelos_gatilho,
+        "trava_ativa": trava["ativa"],
+        "valores": {
+            "rsi_mensal": numero(mensal, "rsi_atual"),
+            "k_mensal": numero(mensal, "k_atual"),
+            "rsi_semanal": numero(semanal, "rsi_atual"),
+            "rsi_semanal_anterior": numero(semanal, "rsi_anterior"),
+            "k_semanal": numero(semanal, "k_atual"),
+            "d_semanal": numero(semanal, "d_atual"),
+            "k_semanal_anterior": numero(semanal, "k_anterior"),
+            "d_semanal_anterior": numero(semanal, "d_anterior"),
+            "k_diario": numero(diario, "k_atual"),
+            "d_diario": numero(diario, "d_atual"),
+            "k_diario_anterior": numero(diario, "k_anterior"),
+            "d_diario_anterior": numero(diario, "d_anterior"),
+            "div_mensal": div_1m or "não",
+            "div_semanal": div_1w or "não",
+            "div_diaria": div_1d or "não",
+            "limite_rsi_mensal": str(estrutura["rsi_minimo"]),
+            "limite_k_mensal": str(estrutura["srsi_k_maximo"]),
+            "limite_rsi_semanal": str(oportunidade["rsi_maximo"]),
+            "limite_k_semanal": str(oportunidade["srsi_k_maximo"]),
+            "rsi_fundo_minimo": str(oportunidade["rsi_fundo_minimo"]),
+            "rsi_fundo_maximo": str(oportunidade["rsi_fundo_maximo"]),
+            "limite_trava": str(trava["srsi_k_maximo"]),
+            "limite_k_diario": str(gatilho["srsi_k_maximo"]),
+            "limite_k_anterior": str(CFG_SINAIS_ENTRADA["gatilho_semanal"]["srsi_k_anterior_maximo"]),
+        },
+    }
 
     def valor_coluna(estado, chave):
         valor = estado.get(chave) if estado else None
@@ -2104,7 +2222,8 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         "Divergencia_Sem": div_1w or "—",
         "Divergencia_Dia": div_1d or "—",
         "Divergencias_Baixa": divergencias_baixa,
-        "Detalhes_Status": detalhe,
+        "Detalhes_Status": json.dumps(contexto, ensure_ascii=False, separators=(",", ":"))
+        if compra or aguardando_gatilho else "",
         "Gatilhos_Ativos": motivos_gatilho if compra else [],
         "Status": CFG_SINAIS_ENTRADA["rotulos"][
             "compra_mtf" if compra
@@ -2112,7 +2231,7 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
             else "sem_sinal"
         ],
     }
-    explicacao = detalhe if compra else ""
+    explicacao = explicar_contexto_status(contexto) if compra else ""
     return colunas, explicacao
 
 
@@ -2161,6 +2280,16 @@ def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
 
 def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
     condicoes = []
+    mensagens = CFG_SINAIS_ENTRADA["mensagens"]
+
+    def adicionar_divergencia(tipo, direcao, icone):
+        identificador = "classica" if tipo == "Clássica" else "oculta"
+        ajuda = mensagens["divergencia"].format(
+            tipo=tipo, direcao=direcao,
+            explicacao=mensagens["divergencias"][f"{direcao}_{identificador}"],
+        )
+        condicoes.append((f"{icone} {tipo}", ajuda))
+
     timeframe = indicador["timeframe"]
     if (
         indicador["tipo"] == "RSI"
@@ -2170,11 +2299,11 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
         divergencia = sinais.get(
             "Divergencia_Sem" if timeframe == "1wk" else "Divergencia_Dia"
         )
-        if divergencia and divergencia != "—" and not pd.isna(divergencia):
-            condicoes.append(f"🔀⬆️ divergência {divergencia} de alta")
+        if isinstance(divergencia, str) and divergencia in ("Clássica", "Oculta"):
+            adicionar_divergencia(divergencia, "alta", "🔀⬆️")
         divergencia_baixa = condicoes_internas.get(f"div_{timeframe}")
         if divergencia_baixa in ("Clássica", "Oculta"):
-            condicoes.append(f"🔀⬇️ divergência {divergencia_baixa} de baixa")
+            adicionar_divergencia(divergencia_baixa, "baixa", "🔀⬇️")
     if indicador["tipo"] == "SRSI":
         cruzamento = condicoes_internas.get(indicador["id"])
         correspondencia = re.fullmatch(
@@ -2184,13 +2313,19 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
             direcao, distancia = correspondencia.groups()
             distancia = int(distancia or 0)
             quando = (
-                "neste candle" if distancia == 0
-                else f"há {distancia} {'candle' if distancia == 1 else 'candles'}"
+                mensagens["cruzamento_agora"] if distancia == 0
+                else mensagens["cruzamento_passado"].format(
+                    quantidade=distancia, unidade="candle" if distancia == 1 else "candles"
+                )
             )
             icone = "🟢⬆️" if direcao == "alta" else "🔴⬇️"
-            condicoes.append(f"{icone} cruzamento de {direcao} {quando}")
+            ajuda = mensagens["cruzamento"].format(
+                direcao=direcao, quando=quando,
+                explicacao=mensagens["cruzamentos"][direcao],
+            )
+            condicoes.append((f"{icone} {'atual' if distancia == 0 else str(distancia) + 'c'}", ajuda))
         elif cruzamento == "sem_cruzamento":
-            condicoes.append("sem cruzamento no histórico disponível")
+            condicoes.append(("◌", mensagens["cruzamentos"]["sem_cruzamento"]))
     return condicoes
 
 
@@ -2362,6 +2497,35 @@ def avaliar_ativo_mtf(
         return None
     if status != CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]:
         alertas_ativos.pop(chave_alerta, None)
+    detalhes = sinais_entrada.get("Detalhes_Status", "")
+    if detalhes.startswith("{"):
+        contexto = json.loads(detalhes)
+
+        def registrar_filtro(identificador, valor, regra):
+            item = {
+                "indicador": identificador,
+                "rotulo": metadados_indicador(info["classe"], identificador, True)["rotulo"],
+                "valor": float(valor),
+                "regra": regra,
+            }
+            if regra["operador"] in ("price_above", "price_below"):
+                item["preco"] = float(preco)
+            return item
+
+        contexto["filtros"] = [
+            registrar_filtro(identificador, valores_prontos[identificador], estado["filtro"])
+            for identificador, estado in cfg_classe.get("indicadores_prontos", {}).items()
+            if estado.get("filtro", {}).get("ativo")
+        ] + [
+            registrar_filtro(indicador["id"], valores_criados[indicador["id"]], indicador["filtro"])
+            for indicador in cfg_classe.get("indicadores_criados", [])
+            if indicador.get("filtro", {}).get("ativo")
+        ]
+        sinais_entrada["Detalhes_Status"] = json.dumps(
+            contexto, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        if status == CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]:
+            explicacao_sinal = explicar_contexto_status(contexto, info["classe"])
 
     if (
         permitir_alerta
@@ -3481,6 +3645,39 @@ def formatar_regra_configurada(regra):
     return f"{operador['rotulo']} {regra['valor']}"
 
 
+def formatar_status_markdown(status, detalhes, classe_id):
+    status_html = escape(str(status))
+    if not isinstance(detalhes, str) or not detalhes:
+        return status_html
+    if not detalhes.startswith("{"):
+        return f'<span title="{escape(detalhes, quote=True).replace("|", "&#124;")}">{status_html}</span>'
+    contexto = json.loads(detalhes)
+    if contexto.get("versao") != 1:
+        raise ValueError("Versão dos detalhes de status não suportada.")
+    mensagens = mensagens_contexto_status(contexto, classe_id)
+    valores = contexto["valores"]
+
+    def resumir(chave):
+        valor = valores[chave]
+        if valor == "n/d":
+            return valor
+        numero = float(valor.replace(",", "."))
+        resumo = formatar_valor_sinal(numero)
+        return ("≈" if float(resumo.replace(",", ".")) != numero else "") + resumo
+
+    itens = [
+        ("✓ F", mensagens["filtros"]),
+        (f"✓ M {resumir('rsi_mensal')}/{resumir('k_mensal')}", mensagens["mensal"]),
+        (f"✓ S {resumir('rsi_semanal')}/{resumir('k_semanal')}", mensagens["semanal"]),
+        (f"{'✓' if contexto['trava_ativa'] else '—'} D {resumir('k_diario')}", mensagens["trava"]),
+        ("🚀 G" if contexto["gatilho"] else "⏳ G", mensagens["gatilho"]),
+    ]
+    return status_html + " " + " ".join(
+        f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto)}</span>'
+        for texto, ajuda in itens
+    )
+
+
 def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
     identificadores = []
     for classe in CONFIG_CLASSES.values():
@@ -3588,10 +3785,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         tabela = dados_classe[colunas_classe].copy()
         if not dados_classe.empty and "Detalhes_Status" in dados_classe.columns and "Status" in tabela.columns:
             tabela["Status"] = dados_classe.apply(
-                lambda linha: (
-                    f"{linha['Status']} — {linha['Detalhes_Status']}"
-                    if pd.notna(linha["Detalhes_Status"]) and linha["Detalhes_Status"]
-                    else linha["Status"]
+                lambda linha: formatar_status_markdown(
+                    linha["Status"], linha["Detalhes_Status"], classe_id
                 ), axis=1
             )
         for indicador in classe.get("indicadores_criados", []):
@@ -3611,7 +3806,12 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
                 valor = tabela.at[indice, identificador]
                 if condicoes and pd.notna(valor) and valor != "—":
                     tabela.at[indice, identificador] = (
-                        f"{tabela.at[indice, identificador]} ({'; '.join(condicoes)})"
+                        f"{tabela.at[indice, identificador]} ("
+                        + " ".join(
+                            f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto)}</span>'
+                            for texto, ajuda in condicoes
+                        )
+                        + ")"
                     )
         rotulos_colunas_classe = {
             coluna: metadados_indicador(

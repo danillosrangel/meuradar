@@ -36,6 +36,8 @@
     }
     .filter-no-rules, .filter-note { color: var(--muted); font-size: 0.82rem; }
     .filter-note { margin-top: 8px; }
+    .status-resumo { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; }
+    .status-resumo span, .condicao-indicador { cursor: help; white-space: nowrap; }
     .filter-settings {
       margin-bottom: 20px; padding: 14px 16px;
       border: 1px solid var(--border); border-radius: 8px; background: var(--card);
@@ -183,6 +185,7 @@
     <p>Não há critério baseado em EMA. Cruzamentos usam o candle atual, que pode mudar; divergências usam candles fechados e pivôs conforme as janelas e a recência em <code>config_filtros.json</code>. A varredura é agendada para o minuto zero de cada hora e pode sofrer atrasos; não há garantia de alerta instantâneo. A seleção inicial pode limitar os ativos avaliados.</p>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
+  <p>No status: F = filtros; M = mensal (RSI/K); S = semanal (RSI/K); D = trava diária (K); G = gatilho. Passe o mouse sobre cada item para ver os motivos.</p>
   <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Último cruzamento de K sobre / sob D no StochRSI; o candle atual pode estar em formação.</p>
   <div id="tabelas-container"></div>
 
@@ -360,6 +363,60 @@
     })[caractere]);
   }
 
+  function formatarModeloMensagem(modelo, valores) {
+    return modelo.replace(/\{([a-z_]+)\}/g, (_, chave) => {
+      if (!Object.prototype.hasOwnProperty.call(valores, chave)) {
+        throw new Error(`Campo ${chave} ausente no modelo de mensagem.`);
+      }
+      return String(valores[chave]);
+    });
+  }
+
+  function renderizarStatus(linha, config, classeId) {
+    const status = escaparHtml(linha.Status || "—");
+    const detalhes = String(linha.Detalhes_Status || "");
+    if (!detalhes.startsWith("{")) {
+      return `<td><strong${detalhes ? ` title="${escaparHtml(detalhes)}"` : ""}>${status}</strong></td>`;
+    }
+    const contexto = JSON.parse(detalhes);
+    if (contexto.versao !== 1) throw new Error("Versão dos detalhes de status não suportada.");
+    const modelos = config.sinais_entrada.mensagens.status;
+    const valores = contexto.valores;
+    const formatar = (id, extras = {}) =>
+      formatarModeloMensagem(modelos[id], { ...valores, ...extras });
+    const motivos = grupo => contexto[grupo].map(id => formatar(id)).join(" ou ");
+    const resumir = chave => {
+      const numero = Number(String(valores[chave]).replace(",", "."));
+      if (!Number.isFinite(numero)) return valores[chave];
+      const resumo = numero.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      return `${Number(resumo.replace(",", ".")) !== numero ? "≈" : ""}${resumo}`;
+    };
+    const ativo = contexto.gatilho.length > 0;
+    const estado = formatar(ativo ? "estado_compra" : "estado_preparado");
+    const filtros = contexto.filtros;
+    const ajudaFiltros = !Array.isArray(filtros)
+      ? formatar("filtros_sem_dados")
+      : filtros.length === 0 ? formatar("filtros_vazios")
+      : formatar("filtros", { filtros: filtros.map(item => formatar("preco" in item ? "filtro_com_preco" : "filtro", {
+        indicador: item.rotulo || obterMetadadosIndicador(config, classeId, item.indicador, true).rotulo,
+        valor: String(item.valor).replace(".", ","),
+        regra: formatarRegra(config, item.regra),
+        preco: String(item.preco ?? "").replace(".", ",")
+      })).join("; ") });
+    const itens = [
+      ["✓ F", ajudaFiltros],
+      [`✓ M ${resumir("rsi_mensal")}/${resumir("k_mensal")}`, formatar("mensal", { motivos: motivos("mensal") })],
+      [`✓ S ${resumir("rsi_semanal")}/${resumir("k_semanal")}`, formatar("semanal", { motivos: motivos("semanal") })],
+      [`${contexto.trava_ativa ? "✓" : "—"} D ${resumir("k_diario")}`, formatar(contexto.trava_ativa ? "trava" : "trava_desativada")],
+      [ativo ? "🚀 G" : "⏳ G", ativo
+        ? formatar("gatilho_ativo", { motivos: motivos("gatilho") })
+        : formatar("gatilho_aguardando")]
+    ];
+    return `<td><strong title="${escaparHtml(estado)}">${status}</strong><div class="status-resumo">${itens.map(([texto, ajuda]) =>
+      `<span tabindex="0" title="${escaparHtml(ajuda)}">${escaparHtml(texto)}</span>`
+    ).join("")}</div></td>`;
+  }
+
   function obterNumeroDaCelula(coluna, valor, config) {
     const operadoresProntos =
       obterDefinicaoIndicador(config, "prontos", coluna).operadores || [];
@@ -405,8 +462,8 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
-    if (coluna === "Status" && linha.Detalhes_Status) {
-      return `<td><strong>${valorHtml}</strong><div class="filter-note">${escaparHtml(linha.Detalhes_Status)}</div></td>`;
+    if (coluna === "Status" && config && linha.Detalhes_Status) {
+      return renderizarStatus(linha, config, classeId);
     }
     if (coluna === "Liquidez" && config && classeId) {
       const estado = obterConfiguracaoClasse(config, classeId).indicadores_prontos.Liquidez;
@@ -420,6 +477,7 @@
       : null;
     if (indicador && ["RSI", "SRSI"].includes(indicador.tipo) && valor !== "—") {
       const condicoes = [];
+      const mensagens = config.sinais_entrada.mensagens;
       const condicoesInternas = String(linha.Condicoes_Indicadores || "")
         .split(";").map(item => item.split(":"));
       if (indicador.tipo === "RSI" &&
@@ -427,14 +485,22 @@
           ["1wk", "1d"].includes(indicador.timeframe)) {
         const divergencia = linha[indicador.timeframe === "1wk"
           ? "Divergencia_Sem" : "Divergencia_Dia"];
-        if (divergencia && divergencia !== "—") {
-          condicoes.push(`🔀⬆️ divergência ${divergencia} de alta`);
+        if (["Clássica", "Oculta"].includes(divergencia)) {
+          const tipo = divergencia.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const ajuda = formatarModeloMensagem(mensagens.divergencia, {
+            tipo: divergencia, direcao: "alta", explicacao: mensagens.divergencias[`alta_${tipo}`]
+          });
+          condicoes.push({ texto: `🔀⬆️ ${divergencia}`, ajuda });
         }
         const divergenciaBaixa = condicoesInternas.find(
           ([id]) => id === `div_${indicador.timeframe}`
         )?.[1];
         if (["Clássica", "Oculta"].includes(divergenciaBaixa)) {
-          condicoes.push(`🔀⬇️ divergência ${divergenciaBaixa} de baixa`);
+          const tipo = divergenciaBaixa.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const ajuda = formatarModeloMensagem(mensagens.divergencia, {
+            tipo: divergenciaBaixa, direcao: "baixa", explicacao: mensagens.divergencias[`baixa_${tipo}`]
+          });
+          condicoes.push({ texto: `🔀⬇️ ${divergenciaBaixa}`, ajuda });
         }
       }
       if (indicador.tipo === "SRSI") {
@@ -442,29 +508,35 @@
         const evento = /^(alta|baixa)(?:@(\d+))?$/.exec(cruzamento || "");
         if (evento) {
           const distancia = Number(evento[2] || 0);
-          const quando = distancia === 0
-            ? "neste candle"
-            : `há ${distancia} ${distancia === 1 ? "candle" : "candles"}`;
+          const quando = distancia === 0 ? mensagens.cruzamento_agora :
+            formatarModeloMensagem(mensagens.cruzamento_passado, {
+              quantidade: distancia, unidade: distancia === 1 ? "candle" : "candles"
+            });
           const icone = evento[1] === "alta" ? "🟢⬆️" : "🔴⬇️";
-          condicoes.push(`${icone} cruzamento de ${evento[1]} ${quando}`);
+          condicoes.push({
+            texto: `${icone} ${distancia === 0 ? "atual" : `${distancia}c`}`,
+            ajuda: formatarModeloMensagem(mensagens.cruzamento, {
+              direcao: evento[1], quando, explicacao: mensagens.cruzamentos[evento[1]]
+            })
+          });
         } else if (cruzamento === "sem_cruzamento") {
-          condicoes.push("sem cruzamento no histórico disponível");
+          condicoes.push({ texto: "◌", ajuda: mensagens.cruzamentos.sem_cruzamento });
         }
       }
-      const metadados = obterMetadadosIndicador(config, classeId, coluna);
       const numero = Number(String(valor).replace(",", "."));
       const faixas = config.sinais_entrada?.visualizacao_indicadores?.[indicador.tipo] || [];
       const faixa = Number.isFinite(numero)
         ? faixas.find(item => numero <= Number(item.maximo))
         : null;
-      const ajuda = [
-        obterAjudaIndicador(metadados),
-        faixa ? `${faixa.rotulo}: ${faixa.explicacao}` : "",
-        condicoes.join("; ")
-      ].filter(Boolean).join(" ");
       const prefixo = faixa ? `${escaparHtml(faixa.icone)} ` : "";
-      const sufixo = condicoes.length ? ` (${escaparHtml(condicoes.join("; "))})` : "";
-      return `<td><span title="${escaparHtml(ajuda)}">${prefixo}${valorHtml}${sufixo}</span></td>`;
+      const ajudaFaixa = faixa ? formatarModeloMensagem(mensagens.faixa_indicador, { ...faixa, valor }) : "";
+      const valorComFaixa = ajudaFaixa
+        ? `<span title="${escaparHtml(ajudaFaixa)}">${prefixo}${valorHtml}</span>`
+        : valorHtml;
+      const sufixo = condicoes.map(item =>
+        `<span class="condicao-indicador" tabindex="0" title="${escaparHtml(item.ajuda)}">${escaparHtml(item.texto)}</span>`
+      ).join(" ");
+      return `<td>${valorComFaixa}${sufixo ? ` (${sufixo})` : ""}</td>`;
     }
     const familiaSinal = coluna.startsWith("SRSI_")
       ? "SRSI"
@@ -478,11 +550,7 @@
         config?.sinais_entrada?.visualizacao_indicadores?.[familiaSinal] || [];
       const faixa = faixas.find(item => numero <= Number(item.maximo));
       if (Number.isFinite(numero) && faixa) {
-        const ajuda = [
-          metadadosSinal.descricao || "",
-          metadadosSinal.exemplo ? `Exemplo: ${metadadosSinal.exemplo}` : "",
-          `${faixa.rotulo}: ${faixa.explicacao}`
-        ].filter(Boolean).join(" ");
+        const ajuda = formatarModeloMensagem(config.sinais_entrada.mensagens.faixa_indicador, { ...faixa, valor });
         const numeroFormatado = numero.toLocaleString("pt-BR", {
           minimumFractionDigits: 1,
           maximumFractionDigits: 1

@@ -1,5 +1,7 @@
 import os
 import math
+import json
+import copy
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -217,6 +219,81 @@ class SignalMtfTests(unittest.TestCase):
         self.assertNotIn("Desconto_EMA200_Sem", columns)
         self.assertNotIn("Qualidade_MTF", columns)
 
+    def test_status_context_uses_configured_templates_and_exact_values(self):
+        self.mensal.update(rsi_atual=45.00001, k_atual=40.0)
+        self.semanal.update(rsi_atual=40.0, k_atual=20.0)
+        self.diario["k_atual"] = 79.99999
+        self.diario["k_anterior"] = 26.0
+        columns, _ = self.avaliar()
+        contexto = json.loads(columns["Detalhes_Status"])
+        self.assertEqual(contexto["mensal"], ["mensal_rsi"])
+        self.assertEqual(contexto["semanal"], ["semanal_fundo"])
+        self.assertEqual(contexto["valores"]["k_diario"], "79,99999")
+        mensagens = monitor.mensagens_contexto_status(contexto)
+        self.assertIn("79,99999 < 80", mensagens["trava"])
+        self.assertIn("Aguardando", mensagens["gatilho"])
+        with patch.dict(monitor.CFG_SINAIS_ENTRADA["mensagens"]["status"],
+                        {"mensal_rsi": "Personalizado {rsi_mensal}"}):
+            self.assertIn("Personalizado 45,00001", monitor.mensagens_contexto_status(contexto)["mensal"])
+
+    def test_status_context_records_actual_active_filters(self):
+        sinais, _ = self.avaliar()
+        classe = {
+            **monitor.CONFIG_CLASSES[self.classe_id],
+            "indicadores_prontos": {
+                "Preco": {"exibir": True, "filtro": {"ativo": True, "operador": "gte", "valor": 100}},
+            },
+            "indicadores_criados": [{
+                "id": "ema_1", "tipo": "EMA", "periodo": 14, "timeframe": "1wk",
+                "filtro": {"ativo": True, "operador": "price_above"},
+            }],
+        }
+        info = {"classe": self.classe_id, "nome": "TESTE", "fmt_preco": str, "emoji": "🪙"}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=({"ema_1": 99.0}, True, {})),
+            patch.object(monitor, "avaliar_sinal_entrada", return_value=(sinais, "")),
+            patch.object(monitor, "enviar_telegram", return_value=True) as enviar,
+        ):
+            registro = monitor.avaliar_ativo_mtf(
+                pd.DataFrame({"Close": [101]}), pd.DataFrame({"Close": [100, 101]}),
+                info, {}, "2026-12-29", "12:00",
+            )
+            rotulo_preco = monitor.metadados_indicador(self.classe_id, "Preco", True)["rotulo"]
+            rotulo_ema = monitor.metadados_indicador(self.classe_id, "ema_1", True)["rotulo"]
+        filtros = json.loads(registro["Detalhes_Status"])["filtros"]
+        self.assertEqual(filtros, [
+            {"indicador": "Preco", "rotulo": rotulo_preco, "valor": 101.0,
+             "regra": {"ativo": True, "operador": "gte", "valor": 100}},
+            {"indicador": "ema_1", "rotulo": rotulo_ema, "valor": 99.0,
+             "regra": {"ativo": True, "operador": "price_above"}, "preco": 101.0},
+        ])
+        mensagem = monitor.mensagens_contexto_status(json.loads(registro["Detalhes_Status"]), self.classe_id)["filtros"]
+        self.assertIn(rotulo_ema, mensagem)
+        self.assertIn("preço 101.0", mensagem)
+        telegram = enviar.call_args.args[0]
+        self.assertIn(rotulo_ema, telegram)
+        self.assertIn("Gatilho ativo:", telegram)
+        self.assertNotIn('"versao"', telegram)
+
+    def test_legacy_status_tooltip_escapes_markdown(self):
+        resultado = monitor.formatar_status_markdown("Preparado", 'valor "A" | B', self.classe_id)
+        self.assertIn('title="valor &quot;A&quot; &#124; B"', resultado)
+
+    def test_invalid_status_template_is_rejected(self):
+        for grupo, chave, modelo in (
+            ("status", "mensal", "{desconhecido}"),
+            ("status", "mensal", "{filtros}"),
+            (None, "faixa_indicador", "{nao_existe}"),
+            (None, "cruzamento_passado", "{quantidade:.1f}"),
+        ):
+            with self.subTest(chave=chave, modelo=modelo):
+                config = copy.deepcopy(monitor.CFG_CONFIG)
+                mensagens = config["sinais_entrada"]["mensagens"]
+                (mensagens[grupo] if grupo else mensagens)[chave] = modelo
+                with self.assertRaises(ValueError):
+                    monitor.validar_configuracao(config)
+
     def test_strategy_runs_on_real_calculated_indicators(self):
         dias = pd.date_range("2022-01-01", "2026-12-29", freq="D")
         diario = pd.DataFrame(
@@ -301,7 +378,8 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(faixa_srsi["rotulo"], "faixa intermediária")
         self.assertIn("🟢 55.0", celula)
         self.assertIn("title=", celula)
-        self.assertIn("Exemplo:", celula)
+        self.assertIn("valor 55.0", celula)
+        self.assertNotIn("Exemplo:", celula)
 
     def test_crosses_use_the_current_and_previous_k_and_d(self):
         self.assertEqual(monitor.detectar_cruzamento_srsi(20, 20, 30, 25), "alta")
@@ -336,20 +414,18 @@ class SignalMtfTests(unittest.TestCase):
         cruzamento = monitor.ultimo_cruzamento_srsi(k, d)
         indicador = {"id": "srsi_1", "tipo": "SRSI", "periodo": 14, "timeframe": "1wk"}
         self.assertEqual(cruzamento, "alta@2")
-        self.assertEqual(
-            monitor.obter_condicoes_indicador(indicador, {}, {"srsi_1": cruzamento}),
-            ["🟢⬆️ cruzamento de alta há 2 candles"],
-        )
+        condicao = monitor.obter_condicoes_indicador(indicador, {}, {"srsi_1": cruzamento})[0]
+        self.assertEqual(condicao[0], "🟢⬆️ 2c")
+        self.assertIn("cruzamento de alta há 2 candles", condicao[1])
         self.assertEqual(
             monitor.ultimo_cruzamento_srsi(pd.Series([30.0, 35.0]), pd.Series([20.0, 25.0])),
             "sem_cruzamento",
         )
-        self.assertEqual(
-            monitor.obter_condicoes_indicador(
-                indicador, {}, monitor.ler_condicoes_indicadores("srsi_1:baixa@1")
-            ),
-            ["🔴⬇️ cruzamento de baixa há 1 candle"],
-        )
+        condicao = monitor.obter_condicoes_indicador(
+            indicador, {}, monitor.ler_condicoes_indicadores("srsi_1:baixa@1")
+        )[0]
+        self.assertEqual(condicao[0], "🔴⬇️ 1c")
+        self.assertIn("cruzamento de baixa há 1 candle", condicao[1])
 
     def test_indicator_annotations_match_period_timeframe_and_direction(self):
         sinais = {"Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta"}
@@ -358,12 +434,13 @@ class SignalMtfTests(unittest.TestCase):
         )
         semanal = {"id": "rsi_1", "tipo": "RSI", "periodo": 14, "timeframe": "1wk"}
         diario = {"id": "srsi_2", "tipo": "SRSI", "periodo": 14, "timeframe": "1d"}
-        self.assertEqual(monitor.obter_condicoes_indicador(semanal, sinais, internos), [
-            "🔀⬆️ divergência Clássica de alta", "🔀⬇️ divergência Oculta de baixa"
-        ])
-        self.assertEqual(monitor.obter_condicoes_indicador(diario, sinais, internos), [
-            "🔴⬇️ cruzamento de baixa neste candle"
-        ])
+        condicoes = monitor.obter_condicoes_indicador(semanal, sinais, internos)
+        self.assertEqual([item[0] for item in condicoes], ["🔀⬆️ Clássica", "🔀⬇️ Oculta"])
+        self.assertIn("Preço em fundo igual ou menor", condicoes[0][1])
+        self.assertIn("Preço em topo menor", condicoes[1][1])
+        condicoes = monitor.obter_condicoes_indicador(diario, sinais, internos)
+        self.assertEqual(condicoes[0][0], "🔴⬇️ atual")
+        self.assertIn("cruzamento de baixa neste candle", condicoes[0][1])
         self.assertEqual(
             monitor.obter_condicoes_indicador({**semanal, "periodo": 21}, sinais, internos),
             [],
@@ -551,9 +628,10 @@ class SignalMtfTests(unittest.TestCase):
             finally:
                 os.chdir(anterior)
         tabela = markdown.split("| Ativo", 1)[1]
-        self.assertIn("🔀⬆️ divergência Clássica de alta", tabela)
-        self.assertIn("🔀⬇️ divergência Oculta de baixa", tabela)
-        self.assertIn("🔴⬇️ cruzamento de baixa", tabela)
+        self.assertIn("🔀⬆️ Clássica", tabela)
+        self.assertIn("🔀⬇️ Oculta", tabela)
+        self.assertIn("🔴⬇️ atual", tabela)
+        self.assertIn('title="Divergência Clássica de alta', tabela)
         self.assertNotIn("RSI Diário", tabela)
         self.assertNotIn("| RSI 14 D", tabela)
         self.assertEqual(csv.loc[0, "rsi_1"], 40.0)

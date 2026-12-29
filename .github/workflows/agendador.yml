@@ -3,8 +3,8 @@ name: Radar 24h Cripto e B3
 
 on:
   schedule:
-    # Roda no minuto zero de cada hora
-    - cron: '0 * * * *'
+    # Frequência mínima permitida para agendamentos do GitHub Actions.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:

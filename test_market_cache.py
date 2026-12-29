@@ -80,7 +80,7 @@ class MarketCacheTests(unittest.TestCase):
         }
 
         def sinal(*_args):
-            return ({"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+            return ({"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
                      "Divergencias_Baixa": {}}, "")
 
         with (

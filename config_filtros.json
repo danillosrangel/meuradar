@@ -6,11 +6,14 @@
   },
   "sinais_entrada": {
     "estrutura_mensal": {
-      "rsi_minimo": 50,
+      "rsi_minimo": 45,
+      "srsi_k_maximo": 25,
       "usar_divergencia": true
     },
     "oportunidade_semanal": {
       "rsi_maximo": 35,
+      "rsi_fundo_minimo": 32,
+      "rsi_fundo_maximo": 50,
       "usar_rsi": true,
       "srsi_k_maximo": 20,
       "usar_srsi": true,
@@ -32,13 +35,11 @@
       },
       "ordem_pivo": 2,
       "recencia_max_periodos_por_tempo": {
-        "1mo": 6,
-        "1wk": 6,
+        "1mo": 36,
+        "1wk": 52,
         "1d": 2
       },
-      "distancia_min_periodos": 3,
-      "rsi_classica_max": 40,
-      "rsi_oculta_max": 55
+      "distancia_min_periodos": 3
     },
     "trava_diaria": {
       "ativa": true,
@@ -46,10 +47,11 @@
     },
     "gatilho_diario": {
       "srsi_k_maximo": 45,
-      "rsi_media_periodo": 14,
       "usar_cruzamento": true,
-      "exigir_rsi_acima_media": true,
       "usar_divergencia": true
+    },
+    "gatilho_semanal": {
+      "srsi_k_anterior_maximo": 25
     },
     "timeframes_fechados": [
       "1mo",
@@ -57,20 +59,20 @@
     ],
     "rotulos": {
       "sem_sinal": "Sem entrada",
-      "aguardando_gatilho": "🟡 AGUARDANDO GATILHO",
-      "compra_mtf": "🟢 COMPRA MTF"
+      "aguardando_gatilho": "⏳ PREPARADO",
+      "compra_mtf": "🚀 GATILHO ATIVO"
     },
     "colunas": {
       "RSI_Dia": {
         "rotulo": "RSI Diário",
-        "descricao": "RSI calculado com os fechamentos diários; o gatilho pode exigir que ele esteja acima da própria média.",
-        "exemplo": "RSI diário 54 acima da média 49 confirma força compradora se essa exigência estiver ativa.",
+        "descricao": "RSI calculado com os fechamentos diários, apresentado para acompanhamento.",
+        "exemplo": "RSI diário 54 indica a força relativa atual.",
         "numerico": true
       },
       "RSI_D_Media": {
         "rotulo": "RSI Diário Média",
-        "descricao": "Média móvel do RSI diário; seu período é configurável em sinais_entrada.gatilho_diario.rsi_media_periodo.",
-        "exemplo": "Com RSI 54 e média 49, a condição RSI > média é atendida.",
+        "descricao": "Média simples do RSI diário em 14 períodos, apresentada apenas para referência; não é critério de entrada.",
+        "exemplo": "A média não é utilizada como gatilho.",
         "numerico": true
       },
       "SRSI_K_Dia": {
@@ -87,25 +89,25 @@
       },
       "RSI_Sem": {
         "rotulo": "RSI Semanal",
-        "descricao": "RSI calculado com candles semanais fechados; valor <= 35 pode abrir a janela semanal de oportunidade.",
+        "descricao": "RSI semanal; o candle atual pode estar em formação. Valor <= 35 pode abrir a janela semanal.",
         "exemplo": "RSI semanal 34 atende ao limite configurado se o critério RSI semanal estiver habilitado.",
         "numerico": true
       },
       "SRSI_K_Sem": {
         "rotulo": "StochRSI K Semanal",
-        "descricao": "Linha K do StochRSI semanal fechado; valor baixo participa da janela semanal de oportunidade.",
-        "exemplo": "K semanal 18 atende ao limite configurado de 20, desde que a janela semanal esteja habilitada.",
+        "descricao": "Linha K do StochRSI semanal; o candle atual pode estar em formação.",
+        "exemplo": "K semanal 18 com RSI semanal entre 32 e 50 atende ao padrão de fundo.",
         "numerico": true
       },
       "SRSI_D_Sem": {
         "rotulo": "StochRSI D Semanal",
-        "descricao": "Linha D do StochRSI semanal fechado, média suavizada da linha K.",
+        "descricao": "Linha D do StochRSI semanal, média suavizada da linha K; o candle atual pode estar em formação.",
         "exemplo": "Se K semanal = 18 e D semanal = 30, K está na faixa baixa do StochRSI.",
         "numerico": true
       },
       "RSI_Mes": {
         "rotulo": "RSI Mensal",
-        "descricao": "RSI do último candle mensal fechado; RSI >= 50 aprova a estrutura macro, que também pode ser aprovada por divergência mensal.",
+        "descricao": "RSI do último candle mensal fechado; RSI >= 45 aprova a estrutura macro.",
         "exemplo": "RSI mensal 53 atende ao limite configurado de 50.",
         "numerico": true
       },
@@ -123,18 +125,18 @@
       },
       "Divergencia_Mes": {
         "rotulo": "Divergência RSI Mensal",
-        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico mensal fechado; clássica exige RSI do primeiro fundo <= 40 e oculta RSI do segundo <= 55.",
-        "exemplo": "Preço faz fundo mais baixo e RSI faz fundo mais alto com RSI do primeiro fundo <= 40: divergência clássica mensal."
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico mensal fechado.",
+        "exemplo": "Preço faz fundo igual ou mais baixo e RSI faz fundo mais alto: divergência clássica mensal."
       },
       "Divergencia_Sem": {
         "rotulo": "Divergência RSI Semanal",
-        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico semanal fechado; clássica exige RSI do primeiro fundo <= 40 e oculta RSI do segundo <= 55.",
-        "exemplo": "Preço faz fundo mais alto enquanto RSI faz fundo mais baixo com RSI do segundo fundo <= 55: divergência oculta semanal."
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico semanal fechado.",
+        "exemplo": "Preço faz fundo mais alto enquanto RSI faz fundo mais baixo: divergência oculta semanal."
       },
       "Divergencia_Dia": {
         "rotulo": "Divergência RSI Diário",
-        "descricao": "Divergência clássica ou oculta de alta confirmada entre candles diários fechados; pode acionar o alerta sem esperar o cruzamento do StochRSI.",
-        "exemplo": "Preço marca fundo mais baixo e RSI marca fundo mais alto com RSI do primeiro fundo <= 40."
+        "descricao": "Divergência de alta confirmada entre candles diários fechados; aciona o gatilho em conjunto com uma divergência semanal.",
+        "exemplo": "Preço marca fundo igual ou mais baixo e RSI marca fundo mais alto."
       }
     },
     "visualizacao_indicadores": {
@@ -188,12 +190,12 @@
   },
   "legendas_status": [
     {
-      "selo": "🟡 AGUARDANDO GATILHO",
-      "descricao": "Estrutura mensal, oportunidade semanal e trava diária aprovadas; aguarda cruzamento diário válido ou divergência diária habilitada."
+      "selo": "⏳ PREPARADO",
+      "descricao": "Estrutura mensal, desconto semanal e trava diária aprovados; aguarda uma ignição semanal, diária ou confluência de divergências."
     },
     {
-      "selo": "🟢 COMPRA MTF",
-      "descricao": "Exige RSI mensal >= 50 ou divergência altista mensal; janela semanal por divergência mensal/semanal, RSI semanal <= 35 ou StochRSI K semanal <= 20; e gatilho diário por cruzamento K>D (K <= 45 e RSI acima da média) ou divergência diária. Bloqueia K diário >= 80."
+      "selo": "🚀 GATILHO ATIVO",
+      "descricao": "Pré-requisitos aprovados e ignição semanal, cruzamento diário com fundo semanal ou divergências semanal e diária confirmadas."
     }
   ],
   "indicadores": {
@@ -266,6 +268,7 @@
       },
       "Liquidez": {
         "rotulo": "Liquidez média",
+        "categoria": "calculado",
         "descricao": "Média do volume financeiro negociado por candle no período e tempo gráfico configurados. O candle atual pode estar em formação; para B3 e EUA o volume financeiro é estimado pelo fechamento multiplicado pelo volume negociado.",
         "exemplo": "Com período 20 e tempo diário, a média considera os últimos 20 pregões.",
         "periodo": {

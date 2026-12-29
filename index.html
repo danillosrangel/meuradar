@@ -150,8 +150,7 @@
     <p class="filter-settings-note">
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
-      O catálogo global fica em <code>indicadores.prontos</code> (dados das fontes) e <code>indicadores.criados</code>
-      (cálculos do monitor); os perfis selecionam e configuram os indicadores disponíveis.
+      Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
       As classes escolhem um perfil compatível com sua fonte de dados. Os perfis concentram indicadores, regras e colunas;
       podem ser criados, editados e removidos na área de gerenciamento abaixo.
       A liquidez configurada é calculada após a seleção inicial de candidatos de cada fonte.
@@ -171,6 +170,17 @@
         <span class="filter-settings-status" id="status-config-filtros" role="status" aria-live="polite">Carregando configurações...</span>
       </div>
     </form>
+  </details>
+  <details class="filter-settings" id="algoritmo-alertas">
+    <summary>📖 Como funciona o algoritmo de alertas</summary>
+    <p>Na configuração padrão, o robô seleciona candidatos da fonte e aplica os filtros da classe. Somente ativos aprovados nos seguintes pré-requisitos aparecem na tabela:</p>
+    <ul>
+      <li><strong>Mensal fechado:</strong> RSI 14 ≥ 45, divergência de alta confirmada ou StochRSI K ≤ 25.</li>
+      <li><strong>Semanal:</strong> K ≤ 20 e RSI entre 32 e 50; ou divergência de alta semanal/mensal; ou RSI ≤ 35.</li>
+      <li><strong>Diário:</strong> StochRSI K &lt; 80.</li>
+    </ul>
+    <p><strong>⏳ PREPARADO:</strong> pré-requisitos atendidos, K semanal ≤ D e sem cruzamento diário de alta na zona K ≤ 45. <strong>🚀 GATILHO ATIVO:</strong> ocorre cruzamento semanal de alta com K anterior ≤ 25 e RSI semanal subindo; ou cruzamento diário de alta com K diário ≤ 45 e K semanal ≤ 20; ou divergências de alta semanal e diária confirmadas.</p>
+    <p>Não há critério baseado em EMA. Cruzamentos usam o candle atual, que pode mudar; divergências usam candles fechados e pivôs conforme as janelas e a recência em <code>config_filtros.json</code>. A varredura é agendada a cada cinco minutos e pode sofrer atrasos; não há garantia de alerta instantâneo. A seleção inicial pode limitar os ativos avaliados.</p>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
   <p>🔀⬆️ / 🔀⬇️ Divergência de alta / baixa confirmada no RSI (candles fechados) · 🟢⬆️ / 🔴⬇️ Último cruzamento de K sobre / sob D no StochRSI; o candle atual pode estar em formação.</p>
@@ -395,6 +405,9 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
+    if (coluna === "Status" && linha.Detalhes_Status) {
+      return `<td><strong>${valorHtml}</strong><div class="filter-note">${escaparHtml(linha.Detalhes_Status)}</div></td>`;
+    }
     if (coluna === "Liquidez" && config && classeId) {
       const estado = obterConfiguracaoClasse(config, classeId).indicadores_prontos.Liquidez;
       if (estado && linha.Parametros_Liquidez !== `${estado.periodo}:${estado.timeframe}`) {
@@ -1031,11 +1044,13 @@
     return `<div class="filter-indicator-setting" data-indicador-criado="${escaparHtml(indicador.id)}">
       <div class="filter-indicator-row">
         <span class="filter-indicator-name" title="${escaparHtml(descricao)}">${escaparHtml(rotulo)}</span>
-        <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
-          <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
-            data-regra-ativa data-regra-perfil="${escaparHtml(perfilId)}"
-            data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
-            ${filtro.ativo ? "checked" : ""}></label>
+        ${indicador.tipo === "EMA"
+          ? '<span class="filter-indicator-placeholder" title="EMA é apenas visual; não é critério da estratégia."></span>'
+          : `<label class="filter-indicator-option" title="${escaparHtml(descricao)}">
+              <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
+                data-regra-ativa data-regra-perfil="${escaparHtml(perfilId)}"
+                data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
+                ${filtro.ativo ? "checked" : ""}></label>`}
         <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
           <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
             data-indicador-exibir data-regra-perfil="${escaparHtml(perfilId)}"
@@ -1050,7 +1065,7 @@
         <label class="filter-settings-field">Tempo gráfico
           <select data-indicador-param="timeframe" data-indicador-perfil="${escaparHtml(perfilId)}"
             data-indicador-id="${escaparHtml(indicador.id)}">${opcoesTempo}</select></label>
-        <div class="filter-indicator-rule">${renderizarCamposRegra(config, "criados", indicador.tipo, filtro, perfilId, indicador.id)}</div>
+        ${indicador.tipo === "EMA" ? "" : `<div class="filter-indicator-rule">${renderizarCamposRegra(config, "criados", indicador.tipo, filtro, perfilId, indicador.id)}</div>`}
         <button class="secondary" type="button" data-remover-indicador="${escaparHtml(indicador.id)}"
           data-indicador-perfil="${escaparHtml(perfilId)}">Remover</button>
       </div>
@@ -1169,10 +1184,15 @@
       indicadores_criados: perfil.indicadores_criados || []
     };
     const metadadosFonte = config.fontes_dados[perfil.fonte] || {};
+    const prontoCalculado = id =>
+      config.indicadores.prontos[id]?.categoria === "calculado";
     const indicadoresProntos = Object.keys(classePerfil.indicadores_prontos)
-      .filter(id => !["Ativo", "Status"].includes(id))
+      .filter(id => !["Ativo", "Status"].includes(id) && !prontoCalculado(id))
       .sort((a, b) => obterRotuloIndicador(config, classePerfil, a, "prontos")
         .localeCompare(obterRotuloIndicador(config, classePerfil, b, "prontos"), "pt-BR", { sensitivity: "base" }))
+      .map(id => renderizarIndicadorPronto(config, perfilId, classePerfil, id)).join("");
+    const calculadosPredefinidos = Object.keys(classePerfil.indicadores_prontos)
+      .filter(prontoCalculado)
       .map(id => renderizarIndicadorPronto(config, perfilId, classePerfil, id)).join("");
     const indicadoresCriados = classePerfil.indicadores_criados
       .slice()
@@ -1184,10 +1204,13 @@
       .map(indicador => renderizarIndicadorCriado(config, perfilId, perfil, indicador)).join("");
     const tiposCriados = Object.keys(config.indicadores.criados || {}).map(tipo =>
       `<option value="${escaparHtml(tipo)}">${escaparHtml((config.indicadores.criados[tipo] || {}).rotulo || tipo)}</option>`
-    ).join("");
+    ).join("") + (metadadosFonte.indicadores || [])
+      .filter(id => prontoCalculado(id) && !classePerfil.indicadores_prontos[id])
+      .map(id => `<option value="pronto:${escaparHtml(id)}">${escaparHtml(config.indicadores.prontos[id].rotulo)}</option>`)
+      .join("");
     const indicadoresDisponiveis = (metadadosFonte.indicadores ||
       Object.keys(config.indicadores.prontos || {}))
-      .filter(id => !["Ativo", "Status"].includes(id) && !classePerfil.indicadores_prontos[id]);
+      .filter(id => !["Ativo", "Status"].includes(id) && !prontoCalculado(id) && !classePerfil.indicadores_prontos[id]);
     const opcoesIndicador = indicadoresDisponiveis.map(id =>
       `<option value="${escaparHtml(id)}">${escaparHtml(obterRotuloIndicador(config, classePerfil, id, "prontos"))}</option>`
     ).join("");
@@ -1223,7 +1246,7 @@
         <h4>Indicadores calculados</h4>
         <div class="filter-indicators">
           <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir</span></div>
-          ${indicadoresCriados || '<span class="filter-no-rules">Nenhum indicador calculado neste perfil.</span>'}
+          ${calculadosPredefinidos}${indicadoresCriados || (calculadosPredefinidos ? "" : '<span class="filter-no-rules">Nenhum indicador calculado neste perfil.</span>')}
         </div>
         <label class="filter-settings-field">Adicionar indicador calculado
           <span class="filter-add-indicator">
@@ -1436,6 +1459,18 @@
       const adicionarCriado = alvo.closest("[data-adicionar-criado]");
       if (adicionarCriado) {
         const tipo = editorPerfil.querySelector("[data-adicionar-criado-perfil]").value;
+        if (tipo.startsWith("pronto:")) {
+          const id = tipo.slice("pronto:".length);
+          const definicao = obterDefinicaoIndicador(configAtualRadar, "prontos", id);
+          perfil.indicadores_prontos[id] = {
+            exibir: true,
+            periodo: definicao.periodo.padrao,
+            timeframe: Object.keys(definicao.timeframes)[0],
+            filtro: criarRegraPadrao(configAtualRadar, "prontos", id)
+          };
+          renderizarCamposConfigFiltros(configAtualRadar, true);
+          return;
+        }
         const definicao = obterDefinicaoIndicador(configAtualRadar, "criados", tipo);
         perfil.indicadores_criados.push({
           id: proximoIdIndicador(tipo),
@@ -1665,6 +1700,11 @@
 
   function renderizarTabelas(config, ativos) {
     const container = document.getElementById("tabelas-container");
+    const dadosDesatualizados = ativos.some(linha => !linha.Detalhes_Status);
+    if (dadosDesatualizados) {
+      container.innerHTML = '<div class="empty-msg">Aguardando a próxima varredura com o novo algoritmo de alertas.</div>';
+      return;
+    }
     const linhasPainel = normalizarLinhasPainel(ativos);
     const colunasOrdenacao = (classeId, classe) =>
       obterColunasTabela(config, classeId, classe);
@@ -1763,7 +1803,9 @@
 
 
       document.getElementById("status-carregamento").innerText =
-        `✅ Radar ativo (${ativos.length} ativos selecionados nos filtros).`;
+        ativos.some(linha => !linha.Detalhes_Status)
+          ? "⏳ Aguardando a próxima varredura do novo algoritmo."
+          : `✅ Radar ativo (${ativos.length} ativos selecionados nos filtros).`;
 
       renderizarTabelas(config, ativos);
     } catch (e) {

@@ -1,4 +1,5 @@
 import os
+import math
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -31,7 +32,8 @@ class SignalMtfTests(unittest.TestCase):
         }
         self.semanal = {
             "rsi_atual": 35.0,
-            "k_atual": 30.0,
+            "rsi_anterior": 34.0,
+            "k_atual": 20.0,
             "k_anterior": 35.0,
             "d_atual": 32.0,
             "d_anterior": 35.0,
@@ -99,7 +101,7 @@ class SignalMtfTests(unittest.TestCase):
             patch.object(monitor, "detectar_divergencia_baixa", return_value=None),
         ):
             return monitor.avaliar_sinal_entrada(
-                pd.DataFrame(),
+                self.weekly_series.to_frame(name="Close"),
                 pd.DataFrame({"Close": [preco]}),
                 self.classe_id,
                 datetime(2026, 12, 29, tzinfo=timezone.utc),
@@ -121,10 +123,10 @@ class SignalMtfTests(unittest.TestCase):
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertIn("RSI 60,0 > média 50,0", explanation)
+        self.assertIn("cruzamento diário", explanation)
 
-    def test_monthly_structure_accepts_rsi_or_divergence_only(self):
-        self.mensal["rsi_atual"] = 49.0
+    def test_monthly_structure_accepts_rsi_divergence_or_stochrsi(self):
+        self.mensal["rsi_atual"] = 44.0
 
         columns, _ = self.avaliar(divergencias=("Clássica", None, None))
         self.assertEqual(
@@ -136,6 +138,11 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+        )
+        self.mensal["k_atual"] = 25.0
+        columns, _ = self.avaliar()
+        self.assertEqual(
+            columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
         )
 
     def test_monthly_closes_use_daily_data_when_enough_history_exists(self):
@@ -210,7 +217,57 @@ class SignalMtfTests(unittest.TestCase):
         self.assertNotIn("Desconto_EMA200_Sem", columns)
         self.assertNotIn("Qualidade_MTF", columns)
 
+    def test_strategy_runs_on_real_calculated_indicators(self):
+        dias = pd.date_range("2022-01-01", "2026-12-29", freq="D")
+        diario = pd.DataFrame(
+            {"Close": [100 + i * 0.02 + 8 * math.sin(i / 23) for i in range(len(dias))]},
+            index=dias,
+        )
+        semanal = diario.resample("W-SUN").last()
+        sinal, _ = monitor.avaliar_sinal_entrada(
+            semanal, diario, self.classe_id, datetime(2026, 12, 29, tzinfo=timezone.utc)
+        )
+        self.assertIn(sinal["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"].values())
+
+    def test_weekly_ignition_requires_cross_from_25_and_rising_rsi(self):
+        self.diario["k_anterior"] = 26.0
+        self.semanal.update(
+            rsi_atual=35.0, rsi_anterior=34.0,
+            k_anterior=25.0, d_anterior=25.0, k_atual=26.0, d_atual=25.0,
+        )
+        columns, reason = self.avaliar()
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"])
+        self.assertIn("ignição semanal", reason)
+        self.semanal["k_anterior"] = 25.1
+        columns, _ = self.avaliar()
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"])
+        self.semanal.update(k_anterior=25.0, rsi_anterior=35.0)
+        columns, _ = self.avaliar()
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"])
+
+    def test_weekly_bottom_and_daily_cross_boundaries(self):
+        self.diario["k_anterior"] = 26.0
+        for rsi, expected in ((32, True), (50, True), (50.1, False)):
+            self.semanal.update(rsi_atual=rsi, k_atual=20.0)
+            columns, _ = self.avaliar()
+            self.assertEqual(
+                columns["Status"] == monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
+                expected,
+            )
+        self.semanal.update(rsi_atual=40, k_atual=20.1)
+        columns, _ = self.avaliar()
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"])
+
+    def test_daily_divergence_requires_weekly_confluence(self):
+        self.diario["k_anterior"] = 26.0
+        columns, _ = self.avaliar(divergencias=("Clássica", None, "Oculta"))
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"])
+        columns, reason = self.avaliar(divergencias=(None, "Clássica", "Oculta"))
+        self.assertEqual(columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"])
+        self.assertIn("divergências semanal e diária", reason)
+
     def test_weekly_opportunity_uses_rsi_srsi_or_accepted_divergence(self):
+        self.diario["k_anterior"] = 26.0
         self.semanal.update(rsi_atual=36.0, k_atual=21.0)
         columns, _ = self.avaliar()
         self.assertEqual(
@@ -221,14 +278,14 @@ class SignalMtfTests(unittest.TestCase):
         columns, _ = self.avaliar(divergencias=(None, "Clássica", None))
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
         )
 
         self.semanal.update(rsi_atual=52.0, k_atual=20.0)
         columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
     def test_indicator_visual_bands_are_configured(self):
@@ -319,20 +376,19 @@ class SignalMtfTests(unittest.TestCase):
         opcoes = dict(
             janela=18, ordem=1, recencia_max_periodos=10,
             distancia_min_periodos=3, coluna_oscilador="rsi",
-            rsi_classica_max=40, rsi_oculta_max=55,
             tipos_aceitos=["classica", "oculta"],
         )
         dados = pd.DataFrame({"Close": precos, "rsi": rsi})
         self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Clássica")
         dados.loc[4, "rsi"] = 59.0
-        self.assertIsNone(monitor.detectar_divergencia_baixa(dados, **opcoes))
+        self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Clássica")
         dados.loc[10, "Close"] = 19
         dados.loc[11, "Close"] = 18
         dados.loc[12:, "Close"] = list(range(17, 9, -1))
         dados.loc[4, "rsi"], dados.loc[10, "rsi"] = 40.0, 45.0
         self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Oculta")
         dados.loc[10, "rsi"] = 44.0
-        self.assertIsNone(monitor.detectar_divergencia_baixa(dados, **opcoes))
+        self.assertEqual(monitor.detectar_divergencia_baixa(dados, **opcoes), "Oculta")
 
     def test_bearish_annotations_do_not_send_a_buy_alert(self):
         classe = {
@@ -364,9 +420,7 @@ class SignalMtfTests(unittest.TestCase):
                 pd.DataFrame({"Close": [10, 11]}),
                 info, {}, "2026-12-29", "12:00",
             )
-        self.assertEqual(
-            registro["Condicoes_Indicadores"], "srsi_1:baixa;div_1wk:Oculta"
-        )
+        self.assertIsNone(registro)
         enviar.assert_not_called()
 
     def test_waiting_status_never_sends_buy_alert(self):
@@ -393,6 +447,69 @@ class SignalMtfTests(unittest.TestCase):
             )
         self.assertEqual(registro["Status"], sinais["Status"])
         enviar.assert_not_called()
+
+    def test_alert_is_sent_once_per_active_trigger_and_rearmed(self):
+        classe = {
+            **monitor.CONFIG_CLASSES[self.classe_id],
+            "indicadores_prontos": {},
+            "indicadores_criados": [],
+        }
+        info = {
+            "classe": self.classe_id, "nome": "TESTE", "fmt_preco": str,
+            "emoji": "🪙",
+        }
+        historico = {}
+        estado = {
+            "Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+            "Divergencias_Baixa": {},
+            "Gatilhos_Ativos": ["ignição semanal com RSI em alta"],
+        }
+        def sinal(*_args):
+            return (dict(estado), "motivo")
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
+            patch.object(monitor, "avaliar_sinal_entrada", side_effect=sinal),
+            patch.object(monitor, "enviar_telegram", return_value=True) as enviar,
+        ):
+            def avaliar():
+                return monitor.avaliar_ativo_mtf(
+                    pd.DataFrame({"Close": [10]}),
+                    pd.DataFrame({"Close": [10, 11]}),
+                    info, historico, "2026-12-29", "12:00",
+                )
+            avaliar()
+            avaliar()
+            self.assertEqual(enviar.call_count, 1)
+            estado["Gatilhos_Ativos"] = ["cruzamento diário com K semanal ≤ 20"]
+            avaliar()
+            self.assertEqual(enviar.call_count, 2)
+            estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"]
+            avaliar()
+            estado["Status"] = monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"]
+            avaliar()
+            self.assertEqual(enviar.call_count, 3)
+
+    def test_failed_telegram_send_is_retried(self):
+        classe = {**monitor.CONFIG_CLASSES[self.classe_id],
+                  "indicadores_prontos": {}, "indicadores_criados": []}
+        info = {"classe": self.classe_id, "nome": "TESTE", "fmt_preco": str, "emoji": "🪙"}
+        sinais = {"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+                  "Divergencias_Baixa": {}, "Gatilhos_Ativos": ["ignição semanal"]}
+        historico = {}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
+            patch.object(monitor, "avaliar_sinal_entrada", side_effect=lambda *_: (dict(sinais), "motivo")),
+            patch.object(monitor, "enviar_telegram", side_effect=(False, True)) as enviar,
+        ):
+            for _ in range(2):
+                monitor.avaliar_ativo_mtf(
+                    pd.DataFrame({"Close": [10]}), pd.DataFrame({"Close": [10, 11]}),
+                    info, historico, "2026-12-29", "12:00",
+                )
+        self.assertEqual(enviar.call_count, 2)
 
     def test_signals_and_waiting_assets_remain_after_the_rank_limit(self):
         rotulos = monitor.CFG_SINAIS_ENTRADA["rotulos"]
@@ -442,13 +559,49 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(csv.loc[0, "rsi_1"], 40.0)
         self.assertEqual(csv.loc[0, "srsi_2"], 20.0)
 
-    def test_divergence_detector_uses_classic_and_hidden_rsi_limits(self):
+    def test_export_prioritizes_active_triggers_and_keeps_details_in_status(self):
+        classe = {**monitor.CONFIG_CLASSES[self.classe_id],
+                  "indicadores_prontos": {}, "indicadores_criados": []}
+        rotulos = monitor.CFG_SINAIS_ENTRADA["rotulos"]
+        registros = [
+            {"Classe": self.classe_id, "Ativo": "AAA", "Status": rotulos["aguardando_gatilho"],
+             "Detalhes_Status": "✅ Mensal; ⏳ aguardando cruzamento"},
+            {"Classe": self.classe_id, "Ativo": "ZZZ", "Status": rotulos["compra_mtf"],
+             "Detalhes_Status": "✅ Mensal; 🚀 ignição semanal"},
+        ]
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                with patch.object(monitor, "CONFIG_CLASSES", {self.classe_id: classe}):
+                    monitor.salvar_painel_e_resumo(registros, {}, "2026-12-29", "12:00")
+                csv = pd.read_csv("painel_mercado.csv")
+                with open("painel_mercado.md", encoding="utf-8") as arquivo:
+                    markdown = arquivo.read()
+            finally:
+                os.chdir(anterior)
+        self.assertEqual(csv["Ativo"].tolist(), ["ZZZ", "AAA"])
+        self.assertIn("✅ Mensal; 🚀 ignição semanal", markdown)
+        self.assertNotIn("| Detalhes_Status", markdown)
+
+    def test_export_handles_classes_without_eligible_assets(self):
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                monitor.salvar_painel_e_resumo([], {}, "2026-12-29", "12:00")
+                with open("painel_mercado.md", encoding="utf-8") as arquivo:
+                    self.assertIn("Nenhum ativo aprovado", arquivo.read())
+            finally:
+                os.chdir(anterior)
+
+    def test_divergence_detector_accepts_equal_lows_without_rsi_limits(self):
         prices = [15, 14, 13, 12, 10, 11, 12, 13, 14, 12, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 
         def detectar(preco_segundo_fundo, rsi_primeiro, rsi_segundo):
             prices_for_test = prices.copy()
             prices_for_test[10] = preco_segundo_fundo
-            if preco_segundo_fundo > prices_for_test[4]:
+            if preco_segundo_fundo >= prices_for_test[4]:
                 prices_for_test[11] = preco_segundo_fundo + 1
                 prices_for_test[12:] = range(preco_segundo_fundo + 2, preco_segundo_fundo + 10)
             rsi = [50.0] * len(prices_for_test)
@@ -461,15 +614,14 @@ class SignalMtfTests(unittest.TestCase):
                 recencia_max_periodos=10,
                 distancia_min_periodos=3,
                 coluna_oscilador="rsi",
-                rsi_classica_max=40,
-                rsi_oculta_max=55,
                 tipos_aceitos=["classica", "oculta"],
             )
 
         self.assertEqual(detectar(9, 40, 45), "Clássica")
-        self.assertIsNone(detectar(9, 41, 45))
+        self.assertEqual(detectar(9, 41, 45), "Clássica")
+        self.assertEqual(detectar(10, 41, 45), "Clássica")
         self.assertEqual(detectar(11, 60, 55), "Oculta")
-        self.assertIsNone(detectar(11, 60, 56))
+        self.assertEqual(detectar(11, 60, 56), "Oculta")
 
     def test_daily_divergence_can_trigger_without_cross_but_never_above_top_limit(self):
         self.diario.update(
@@ -488,9 +640,9 @@ class SignalMtfTests(unittest.TestCase):
             columns["Status"],
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
-        self.assertIn("divergência altista diária confirmada (Oculta)", explanation)
+        self.assertIn("divergências semanal e diária", explanation)
 
-        self.mensal["rsi_atual"] = 49.0
+        self.mensal["rsi_atual"] = 44.0
         columns, _ = self.avaliar(
             divergencias=(None, "Clássica", "Oculta")
         )
@@ -510,6 +662,7 @@ class SignalMtfTests(unittest.TestCase):
         )
 
     def test_weekly_thresholds_and_cross_gates_control_signals(self):
+        self.diario["k_anterior"] = 26.0
         self.semanal.update(rsi_atual=40.0, k_atual=21.0)
         columns, _ = self.avaliar(preco=110.0)
         self.assertEqual(
@@ -522,7 +675,7 @@ class SignalMtfTests(unittest.TestCase):
         )
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
         )
 
         self.semanal["rsi_atual"] = 52.0
@@ -530,10 +683,10 @@ class SignalMtfTests(unittest.TestCase):
         columns, _ = self.avaliar(preco=110.0)
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
-    def test_daily_cross_rsi_confirmation_and_overbought_guard(self):
+    def test_daily_cross_without_rsi_average_and_overbought_guard(self):
         self.diario["k_anterior"] = 26.0
         columns, _ = self.avaliar()
         self.assertEqual(
@@ -552,7 +705,7 @@ class SignalMtfTests(unittest.TestCase):
         columns, _ = self.avaliar()
         self.assertEqual(
             columns["Status"],
-            monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"],
+            monitor.CFG_SINAIS_ENTRADA["rotulos"]["compra_mtf"],
         )
 
         self.diario.update(k_atual=80.0, rsi_atual=60.0, rsi_media_atual=50.0)
@@ -564,7 +717,7 @@ class SignalMtfTests(unittest.TestCase):
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
-    def test_waiting_requires_at_least_one_enabled_trigger(self):
+    def test_waiting_can_use_weekly_trigger_when_daily_triggers_disabled(self):
         self.diario["k_anterior"] = 26.0
         with patch.dict(
             monitor.CFG_SINAIS_ENTRADA["gatilho_diario"],
@@ -572,7 +725,7 @@ class SignalMtfTests(unittest.TestCase):
         ):
             columns, _ = self.avaliar()
         self.assertEqual(
-            columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
+            columns["Status"], monitor.CFG_SINAIS_ENTRADA["rotulos"]["aguardando_gatilho"]
         )
 
     def test_waiting_requires_data_to_evaluate_the_cross(self):

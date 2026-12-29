@@ -229,6 +229,11 @@
   }
 
   function obterMetadadosIndicador(config, classeId, coluna, incluirParametros = false) {
+    const metadadoSinal = config.sinais_entrada &&
+      config.sinais_entrada.colunas &&
+      config.sinais_entrada.colunas[coluna];
+    if (metadadoSinal) return metadadoSinal;
+
     const classe = obterConfiguracaoClasse(config, classeId);
     const criado = (classe.indicadores_criados || [])
       .find(indicador => indicador.id === coluna);
@@ -259,6 +264,7 @@
       ...(configuracao.indicadores_criados || [])
         .filter(indicador => indicador.exibir)
         .map(indicador => indicador.id),
+      ...Object.keys(config.sinais_entrada?.colunas || {}),
       "Status"
     ];
   }
@@ -318,6 +324,7 @@
     const operadoresProntos =
       obterDefinicaoIndicador(config, "prontos", coluna).operadores || [];
     const definidoComoNumerico = Boolean(operadoresProntos.length) ||
+      Boolean(config.sinais_entrada?.colunas?.[coluna]?.numerico) ||
       /^(ema|rsi|srsi)_\d+$/i.test(coluna);
     if (!definidoComoNumerico) {
       return null;

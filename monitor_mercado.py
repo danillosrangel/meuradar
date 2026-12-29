@@ -3,6 +3,7 @@ import json
 import hashlib
 import re
 import csv
+import math
 from numbers import Real
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
@@ -14,7 +15,6 @@ from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
-from ta.volatility import BollingerBands
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -40,33 +40,11 @@ CONFIG_PADRAO = {
         "rsi_periodo": 14,
         "k_suavizacao": 3,
         "d_suavizacao": 3,
-        "nivel_sobrevenda": 20.0,
-        "rsi_desconto_profundo": 35.0,
     },
     "legendas_status": [
         {
-            "selo": "💎 APORTE OURO (Divergência)",
-            "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal.",
-        },
-        {
-            "selo": "🟢 APORTE FORTE (Desconto)",
-            "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto).",
-        },
-        {
-            "selo": "🏷️ DESCONTO PROFUNDO",
-            "descricao": "RSI Semanal <= 35 ou toque na Banda Inferior de Bollinger. Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D).",
-        },
-        {
-            "selo": "🟡 ACUMULAÇÃO / DCA",
-            "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente.",
-        },
-        {
-            "selo": "🔴 AGUARDAR (Esticado)",
-            "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês.",
-        },
-        {
-            "selo": "⚪ SEM SINAL TÉCNICO",
-            "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento.",
+            "selo": "🎯 SINAL DE ENTRADA",
+            "descricao": "O StochRSI saindo da sobrevenda e cruzando para cima, com RSI subindo, é o gatilho. A prioridade é mensal com divergência altista, mensal, semanal e diário.",
         },
     ],
     "indicadores": {
@@ -92,81 +70,6 @@ CONFIG_PADRAO = {
         },
     },
     "alocacao_pilares": {"Acoes": 25, "FII": 25, "ETF": 25, "Cripto": 25},
-    "classes": {
-        "Crescimento": {
-            "top_n": 15,
-            "liq_min": 5000000,
-            "cresc_min": 3.0,
-            "roe_min": 12.0,
-            "margem_min": 3.0,
-            "pl_max": 25.0,
-            "rsi_max": 35.0,
-            "emas": [],
-            "filtros_ativos": {
-                "liquidez": True,
-                "pl": True,
-                "crescimento_receita": True,
-                "roe": True,
-                "margem": True,
-                "rsi_semanal": True,
-            },
-        },
-        "Dividendos": {
-            "top_n": 15,
-            "liq_min": 5000000,
-            "dy_min": 6.0,
-            "dy_max": 18.0,
-            "roe_min": 10.0,
-            "div_pl_max": 3.5,
-            "pl_max": 18.0,
-            "pvp_max": 2.5,
-            "rsi_max": 35.0,
-            "emas": [],
-            "filtros_ativos": {
-                "liquidez": True,
-                "pl": True,
-                "pvp": True,
-                "dy": True,
-                "roe": True,
-                "divida_pl": True,
-                "rsi_semanal": True,
-            },
-        },
-        "FII": {
-            "top_n": 15,
-            "liq_min": 1000000,
-            "dy_min": 8.0,
-            "dy_max": 16.0,
-            "pvp_min": 0.70,
-            "pvp_max": 1.05,
-            "vacancia_max": 12.0,
-            "rsi_max": 28.0,
-            "emas": [],
-            "filtros_ativos": {
-                "liquidez": True,
-                "dy": True,
-                "pvp": True,
-                "vacancia": True,
-                "rsi_semanal": True,
-            },
-        },
-        "ETF": {
-            "top_n": 15,
-            "liq_min": 2000000,
-            "rsi_max": 35.0,
-            "emas": [],
-            "filtros_ativos": {
-                "liquidez": True,
-                "rsi_semanal": True,
-            },
-        },
-        "Cripto": {
-            "top_n": 15,
-            "stoch_semanal_max": 20.0,
-            "emas": [],
-            "filtros_ativos": {"stoch_semanal": True},
-        },
-    },
 }
 
 
@@ -232,8 +135,17 @@ BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
 def carregar_config():
     with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as arquivo:
         dados = json.load(arquivo)
-    obrigatorios = ("geral", "legendas_status", "macro", "alocacao_pilares",
-                    "indicadores", "fontes_dados", "perfis_filtros", "classes")
+    obrigatorios = (
+        "geral",
+        "sinais_entrada",
+        "legendas_status",
+        "macro",
+        "alocacao_pilares",
+        "indicadores",
+        "fontes_dados",
+        "perfis_filtros",
+        "classes",
+    )
     ausentes = [chave for chave in obrigatorios if chave not in dados]
     if ausentes:
         raise ValueError(
@@ -250,6 +162,91 @@ def validar_configuracao(configuracao):
     criados = indicadores["criados"]
     fontes = configuracao["fontes_dados"]
     perfis = configuracao["perfis_filtros"]
+    sinais = configuracao["sinais_entrada"]
+    if not isinstance(sinais, dict):
+        raise ValueError("A configuração de sinais de entrada é inválida.")
+    limite_srsi = sinais.get("limite_sobrevenda_srsi")
+    if (
+        isinstance(limite_srsi, bool)
+        or not isinstance(limite_srsi, Real)
+        or not 0 <= limite_srsi <= 100
+    ):
+        raise ValueError("Limite de sobrevenda do StochRSI inválido.")
+    if not isinstance(sinais.get("exigir_rsi_subindo"), bool):
+        raise ValueError("A confirmação de alta do RSI deve ser booleana.")
+    timeframes_fechados = sinais.get("timeframes_fechados")
+    if (
+        not isinstance(timeframes_fechados, list)
+        or any(not isinstance(timeframe, str) for timeframe in timeframes_fechados)
+        or len(timeframes_fechados) != len(set(timeframes_fechados))
+        or not set(timeframes_fechados).issubset({"1wk", "1mo"})
+    ):
+        raise ValueError("Os tempos gráficos confirmados da estratégia são inválidos.")
+    prioridade_sinais = sinais.get("prioridade")
+    if (
+        not isinstance(prioridade_sinais, list)
+        or any(not isinstance(item, str) for item in prioridade_sinais)
+        or len(prioridade_sinais) != 4
+        or set(prioridade_sinais)
+        != {"mensal_divergencia", "mensal", "semanal", "diario"}
+    ):
+        raise ValueError("A prioridade dos sinais de entrada é inválida.")
+    divergencia = sinais.get("divergencia_mensal")
+    if not isinstance(divergencia, dict) or divergencia.get("oscilador") != "RSI":
+        raise ValueError("A divergência mensal deve usar o RSI.")
+    tipos_divergencia = divergencia.get("tipos_aceitos")
+    if (
+        not isinstance(tipos_divergencia, list)
+        or not tipos_divergencia
+        or any(tipo not in ("classica", "oculta") for tipo in tipos_divergencia)
+        or len(tipos_divergencia) != len(set(tipos_divergencia))
+    ):
+        raise ValueError("Os tipos de divergência mensal são inválidos.")
+    for chave, minimo in (
+        ("janela", 8),
+        ("ordem_pivo", 1),
+        ("recencia_max_periodos", 1),
+        ("distancia_min_periodos", 1),
+    ):
+        valor = divergencia.get(chave)
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor < minimo:
+            raise ValueError(f"Parâmetro inválido para divergência mensal: {chave}.")
+    if divergencia["janela"] < divergencia["ordem_pivo"] * 2 + 2:
+        raise ValueError("A janela da divergência mensal é curta para os pivôs.")
+    rsi_fundo_max = divergencia.get("rsi_fundo_max")
+    if (
+        isinstance(rsi_fundo_max, bool)
+        or not isinstance(rsi_fundo_max, Real)
+        or not 0 <= rsi_fundo_max <= 100
+    ):
+        raise ValueError("Limite do RSI para divergência mensal inválido.")
+    rotulos_sinais = sinais.get("rotulos")
+    if not isinstance(rotulos_sinais, dict) or any(
+        not isinstance(rotulos_sinais.get(chave), str)
+        or not rotulos_sinais[chave].strip()
+        for chave in ("sem_sinal", *prioridade_sinais)
+    ):
+        raise ValueError("Os rótulos dos sinais de entrada são inválidos.")
+    colunas_sinais = sinais.get("colunas")
+    colunas_sinais_obrigatorias = {
+        "SRSI_D_Dia",
+        "SRSI_D_Sem",
+        "RSI_Mes",
+        "SRSI_Mes",
+        "SRSI_D_Mes",
+        "Divergencia_Mes",
+    }
+    if not isinstance(colunas_sinais, dict) or not colunas_sinais_obrigatorias.issubset(
+        colunas_sinais
+    ):
+        raise ValueError("As colunas dos sinais de entrada são inválidas.")
+    if any(
+        not isinstance(colunas_sinais[chave], dict)
+        or not isinstance(colunas_sinais[chave].get("rotulo"), str)
+        or not isinstance(colunas_sinais[chave].get("descricao"), str)
+        for chave in colunas_sinais_obrigatorias
+    ):
+        raise ValueError("Metadados das colunas de sinais inválidos.")
     if not isinstance(perfis, dict) or not perfis:
         raise ValueError("A configuração deve conter ao menos um perfil de filtro.")
     if any(not isinstance(perfil, dict) for perfil in perfis.values()):
@@ -392,6 +389,7 @@ CFG_LEGENDAS = CFG_CONFIG["legendas_status"]
 CFG_MACRO = CFG_CONFIG["macro"]
 CFG_ALOCACAO = CFG_CONFIG["alocacao_pilares"]
 CFG_PERFIS_FILTROS = CFG_CONFIG["perfis_filtros"]
+CFG_SINAIS_ENTRADA = CFG_CONFIG["sinais_entrada"]
 CONFIG_CLASSES = {
     classe_id: {
         **classe,
@@ -410,8 +408,6 @@ CFG_INDICADORES = CFG_CONFIG["indicadores"]
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
-NIVEL_SOBREVENDA = CFG_GERAL["nivel_sobrevenda"]
-RSI_DESCONTO_PROFUNDO = CFG_GERAL["rsi_desconto_profundo"]
 HASH_CONFIG_GERACAO = hashlib.sha256(
     json.dumps(
         {
@@ -419,6 +415,7 @@ HASH_CONFIG_GERACAO = hashlib.sha256(
             "indicadores": CFG_INDICADORES,
             "perfis_filtros": CFG_PERFIS_FILTROS,
             "classes": CFG_CONFIG["classes"],
+            "sinais_entrada": CFG_SINAIS_ENTRADA,
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -1223,14 +1220,25 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     return df
 
 
-def detectar_divergencia_alta(df, janela=35, ordem=2):
+def detectar_divergencia_alta(
+    df,
+    janela,
+    ordem,
+    recencia_max_periodos,
+    distancia_min_periodos,
+    coluna_oscilador,
+    rsi_fundo_max,
+    tipos_aceitos,
+):
     if len(df) < janela + ordem * 2:
+        return None
+    if coluna_oscilador not in df.columns:
         return None
 
     recorte = df.tail(janela).copy()
 
     precos = recorte["Close"].values
-    rsis = recorte["rsi_padrao"].values
+    oscilador = recorte[coluna_oscilador].values
 
     fundos = []
     # Percorre candles procurando fundos locais (menores que 'ordem' vizinhos à esquerda e direita)
@@ -1241,7 +1249,7 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
                 eh_fundo = False
                 break
         if eh_fundo:
-            fundos.append((i, precos[i], rsis[i]))
+            fundos.append((i, precos[i], oscilador[i]))
 
     if len(fundos) < 2:
         return None
@@ -1250,16 +1258,32 @@ def detectar_divergencia_alta(df, janela=35, ordem=2):
     idx1, preco1, rsi1 = fundos[-2]
     idx2, preco2, rsi2 = fundos[-1]
 
-    # Garante que o fundo mais recente aconteceu nas últimas 6 semanas e há espaço entre eles
-    if (len(recorte) - 1 - idx2) > 6 or (idx2 - idx1) < 3:
+    # Garante que o último fundo seja recente e haja espaço entre os pivôs.
+    if (
+        (len(recorte) - 1 - idx2) > recencia_max_periodos
+        or (idx2 - idx1) < distancia_min_periodos
+    ):
         return None
 
     # 1. Divergência Clássica de Alta: Preço cai (fundo mais baixo), RSI sobe (fundo mais alto)
-    if preco2 < preco1 and rsi2 > rsi1 and rsi1 < 50:
+    if (
+        "classica" in tipos_aceitos
+        and preco2 < preco1
+        and rsi2 > rsi1
+        and rsi1 < rsi_fundo_max
+        and pd.notna(rsi1)
+        and pd.notna(rsi2)
+    ):
         return "Clássica (Exaustão)"
 
     # 2. Divergência Oculta de Alta: Preço sobe (fundo mais alto), RSI cai (fundo mais baixo)
-    if preco2 > preco1 and rsi2 < rsi1:
+    if (
+        "oculta" in tipos_aceitos
+        and preco2 > preco1
+        and rsi2 < rsi1
+        and pd.notna(rsi1)
+        and pd.notna(rsi2)
+    ):
         return "Oculta (Continuação)"
 
     return None
@@ -1273,6 +1297,237 @@ def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
     if timeframe == "1mo":
         return df_sem["Close"].resample("M").last().dropna()
     raise ValueError(f"Tempo gráfico não suportado: {timeframe}.")
+
+
+def _obter_agora_fonte(fonte, agora=None):
+    zona = (
+        "UTC"
+        if fonte == "cripto_binance"
+        else "America/New_York"
+        if fonte == "acoes_sp500"
+        else "America/Sao_Paulo"
+    )
+    if agora is None:
+        return datetime.now(ZoneInfo(zona))
+    if agora.tzinfo is None:
+        return agora.replace(tzinfo=ZoneInfo(zona))
+    return agora.astimezone(ZoneInfo(zona))
+
+
+def _periodo_fechado_agora(timeframe, fonte, agora):
+    if fonte == "cripto_binance":
+        if timeframe == "1wk":
+            return agora.weekday() == 6 and (
+                agora.hour,
+                agora.minute,
+                agora.second,
+            ) >= (23, 59, 59)
+        ultimo_dia = pd.Period(agora.date(), freq="M").end_time.date()
+        return agora.date() > ultimo_dia or (
+            agora.date() == ultimo_dia
+            and (agora.hour, agora.minute, agora.second) >= (23, 59, 59)
+        )
+
+    hora_fechamento = 18 if fonte in ("acoes_b3", "fii_b3", "etf_b3") else 16
+    apos_fechamento = (
+        agora.hour,
+        agora.minute,
+        agora.second,
+    ) >= (hora_fechamento, 0, 0)
+    if timeframe == "1wk":
+        return agora.weekday() > 4 or (agora.weekday() == 4 and apos_fechamento)
+
+    ultimo_dia = pd.Period(agora.date(), freq="M").end_time.date()
+    return agora.date() > ultimo_dia or (
+        agora.date() == ultimo_dia
+        and (agora.weekday() > 4 or apos_fechamento)
+    )
+
+
+def _remover_periodo_em_formacao(serie, timeframe, fonte, agora):
+    if serie.empty or timeframe not in CFG_SINAIS_ENTRADA["timeframes_fechados"]:
+        return serie
+
+    ultimo_indice = pd.Timestamp(serie.index[-1])
+    if fonte == "cripto_binance" and timeframe == "1wk":
+        if ultimo_indice.tzinfo is None:
+            ultimo_indice = ultimo_indice.tz_localize("UTC")
+        else:
+            ultimo_indice = ultimo_indice.tz_convert("UTC")
+        periodo_em_formacao = ultimo_indice > pd.Timestamp(agora)
+    else:
+        periodo_atual = (
+            pd.Timestamp(agora.date()).to_period("W-FRI")
+            if timeframe == "1wk"
+            else pd.Timestamp(agora.date()).to_period("M")
+        )
+        periodo_ultimo = ultimo_indice.to_period(
+            "W-FRI" if timeframe == "1wk" else "M"
+        )
+        periodo_em_formacao = (
+            periodo_ultimo == periodo_atual
+            and not _periodo_fechado_agora(timeframe, fonte, agora)
+        )
+
+    return serie.iloc[:-1] if periodo_em_formacao else serie
+
+
+def obter_fechamentos_sinal(df_sem, df_dia, timeframe, fonte, agora):
+    if timeframe == "1d":
+        return df_dia["Close"]
+
+    semana = _remover_periodo_em_formacao(
+        df_sem["Close"], "1wk", fonte, agora
+    )
+    if timeframe == "1wk":
+        return semana
+    if timeframe == "1mo":
+        mes = semana.resample("M").last().dropna()
+        return _remover_periodo_em_formacao(mes, "1mo", fonte, agora)
+    raise ValueError(f"Tempo gráfico não suportado para sinal: {timeframe}.")
+
+
+def calcular_metricas_sinal(serie):
+    if serie.empty:
+        return None
+
+    rsi = RSIIndicator(close=serie, window=RSI_PERIODO).rsi()
+    stoch = StochRSIIndicator(
+        close=serie,
+        window=RSI_PERIODO,
+        smooth1=K_SUAVIZACAO,
+        smooth2=D_SUAVIZACAO,
+    )
+    k = stoch.stochrsi_k() * 100
+    d = stoch.stochrsi_d() * 100
+
+    def numero_finito(valor):
+        if pd.isna(valor):
+            return None
+        valor = float(valor)
+        return valor if math.isfinite(valor) else None
+
+    return {
+        "rsi_atual": numero_finito(rsi.iloc[-1]),
+        "rsi_anterior": numero_finito(rsi.iloc[-2]) if len(rsi) > 1 else None,
+        "k_atual": numero_finito(k.iloc[-1]),
+        "k_anterior": numero_finito(k.iloc[-2]) if len(k) > 1 else None,
+        "d_atual": numero_finito(d.iloc[-1]),
+        "d_anterior": numero_finito(d.iloc[-2]) if len(d) > 1 else None,
+        "rsi_serie": rsi,
+    }
+
+
+def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
+    fonte = CONFIG_CLASSES[classe_id]["fonte"]
+    agora = _obter_agora_fonte(fonte, agora)
+    timeframes = {
+        "diario": "1d",
+        "semanal": "1wk",
+        "mensal": "1mo",
+    }
+    metricas = {}
+    setups = {}
+    colunas = {}
+    for nome, timeframe in timeframes.items():
+        serie = obter_fechamentos_sinal(
+            df_sem, df_dia, timeframe, fonte, agora
+        )
+        estado = calcular_metricas_sinal(serie)
+        metricas[nome] = estado
+        if estado:
+            rsi_atual = estado["rsi_atual"]
+            rsi_anterior = estado["rsi_anterior"]
+            k_atual = estado["k_atual"]
+            k_anterior = estado["k_anterior"]
+            d_atual = estado["d_atual"]
+            d_anterior = estado["d_anterior"]
+            rsi_subindo = (
+                rsi_atual is not None
+                and rsi_anterior is not None
+                and rsi_atual > rsi_anterior
+            )
+            cruzamento_sobrevenda = (
+                k_atual is not None
+                and k_anterior is not None
+                and d_atual is not None
+                and d_anterior is not None
+                and k_anterior <= CFG_SINAIS_ENTRADA["limite_sobrevenda_srsi"]
+                and k_anterior <= d_anterior
+                and k_atual > d_atual
+                and k_atual > k_anterior
+            )
+            setups[nome] = cruzamento_sobrevenda and (
+                not CFG_SINAIS_ENTRADA["exigir_rsi_subindo"] or rsi_subindo
+            )
+        else:
+            setups[nome] = False
+
+        if nome == "diario":
+            colunas["SRSI_D_Dia"] = (
+                round(estado["d_atual"], 1)
+                if estado and estado["d_atual"] is not None else "—"
+            )
+        elif nome == "semanal":
+            colunas["SRSI_D_Sem"] = (
+                round(estado["d_atual"], 1)
+                if estado and estado["d_atual"] is not None else "—"
+            )
+        else:
+            colunas["RSI_Mes"] = (
+                round(estado["rsi_atual"], 1)
+                if estado and estado["rsi_atual"] is not None else "—"
+            )
+            colunas["SRSI_Mes"] = (
+                round(estado["k_atual"], 1)
+                if estado and estado["k_atual"] is not None else "—"
+            )
+            colunas["SRSI_D_Mes"] = (
+                round(estado["d_atual"], 1)
+                if estado and estado["d_atual"] is not None else "—"
+            )
+
+    serie_mensal = obter_fechamentos_sinal(
+        df_sem, df_dia, "1mo", fonte, agora
+    )
+    divergencia = None
+    metricas_mensais = metricas["mensal"]
+    if metricas_mensais:
+        dados_mensais = pd.DataFrame({"Close": serie_mensal})
+        dados_mensais["rsi_padrao"] = metricas_mensais["rsi_serie"]
+        configuracao_divergencia = CFG_SINAIS_ENTRADA["divergencia_mensal"]
+        divergencia = detectar_divergencia_alta(
+            dados_mensais,
+            janela=configuracao_divergencia["janela"],
+            ordem=configuracao_divergencia["ordem_pivo"],
+            recencia_max_periodos=configuracao_divergencia[
+                "recencia_max_periodos"
+            ],
+            distancia_min_periodos=configuracao_divergencia[
+                "distancia_min_periodos"
+            ],
+            coluna_oscilador="rsi_padrao",
+            rsi_fundo_max=configuracao_divergencia["rsi_fundo_max"],
+            tipos_aceitos=configuracao_divergencia["tipos_aceitos"],
+        )
+
+    candidatas = {
+        "mensal_divergencia": setups["mensal"] and divergencia is not None,
+        "mensal": setups["mensal"],
+        "semanal": setups["semanal"],
+        "diario": setups["diario"],
+    }
+    sinal = next(
+        (
+            prioridade
+            for prioridade in CFG_SINAIS_ENTRADA["prioridade"]
+            if candidatas[prioridade]
+        ),
+        "sem_sinal",
+    )
+    colunas["Divergencia_Mes"] = divergencia or "—"
+    colunas["Status"] = CFG_SINAIS_ENTRADA["rotulos"][sinal]
+    return colunas
 
 
 def calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco):
@@ -1327,44 +1582,6 @@ def descricao_ema(ema):
     )
 
 
-def calcular_indicadores(df):
-    df["rsi_padrao"] = RSIIndicator(close=df["Close"], window=RSI_PERIODO).rsi()
-    stoch = StochRSIIndicator(
-        close=df["Close"],
-        window=RSI_PERIODO,
-        smooth1=K_SUAVIZACAO,
-        smooth2=D_SUAVIZACAO,
-    )
-    df["stoch_k"] = stoch.stochrsi_k() * 100
-    df["stoch_d"] = stoch.stochrsi_d() * 100
-
-    # Bandas de Bollinger (20 períodos, 2 desvios) para detectar extremos de queda
-    if len(df) >= 20:
-        bb = BollingerBands(close=df["Close"], window=20, window_dev=2)
-        df["bb_low"] = bb.bollinger_lband()
-    else:
-        df["bb_low"] = df["Close"] * 0.85
-
-    return df
-
-
-def classificar_oportunidade(rsi_sem, k_sem, k_dia, div_sem, tocou_bb_low):
-    extra_div = f" + Div. {div_sem}" if div_sem else ""
-
-    if rsi_sem >= 70.0 and k_sem >= 80.0:
-        return "🔴 AGUARDAR (Esticado)"
-    if div_sem and rsi_sem <= 62.0:
-        return f"💎 APORTE OURO (Div. {div_sem})"
-    if rsi_sem <= RSI_DESCONTO_PROFUNDO or tocou_bb_low:
-        return f"🏷️ DESCONTO PROFUNDO{extra_div}"
-    if k_sem <= NIVEL_SOBREVENDA:
-        return "🟢 APORTE FORTE (Desconto)"
-    if rsi_sem <= 62.0 or k_dia <= NIVEL_SOBREVENDA:
-        return "🟡 ACUMULAÇÃO / DCA"
-
-    return None
-
-
 def converter_valor_indicador(info, nome):
     valor = info.get(f"{nome}_num")
     if valor is not None:
@@ -1391,20 +1608,7 @@ def avaliar_ativo_mtf(
         return None
 
     cfg_classe = CONFIG_CLASSES[info["classe"]]
-    df_sem = calcular_indicadores(df_sem)
-    rsi_sem = round(float(df_sem["rsi_padrao"].iloc[-1]), 1)
-    k_sem = round(float(df_sem["stoch_k"].iloc[-1]), 1)
-    bb_low_sem = float(df_sem["bb_low"].iloc[-1])
     preco = float(df_dia["Close"].iloc[-1])
-
-    div_sem = detectar_divergencia_alta(df_sem)
-
-    df_dia = calcular_indicadores(df_dia)
-    dia_atual, dia_ant = df_dia.iloc[-1], df_dia.iloc[-2]
-
-    rsi_dia = round(float(dia_atual["rsi_padrao"]), 1)
-    k_atual, d_atual = float(dia_atual["stoch_k"]), float(dia_atual["stoch_d"])
-    k_ant, d_ant = float(dia_ant["stoch_k"]), float(dia_ant["stoch_d"])
     preco_fmt = info["fmt_preco"](preco)
     valores_criados, indicadores_criados_aprovados = calcular_indicadores_criados(
         df_sem, df_dia, cfg_classe, preco
@@ -1431,30 +1635,23 @@ def avaliar_ativo_mtf(
         ):
             return None
 
-    tocou_bb_low = preco <= bb_low_sem * 1.01
-
-    cruzou_cima = (k_ant <= d_ant) and (k_atual > d_atual)
-    k_dia_r, d_dia_r = round(k_atual, 1), round(d_atual, 1)
-
-    status = classificar_oportunidade(
-        rsi_sem, k_sem, k_dia_r, div_sem, tocou_bb_low
+    sinais_entrada = avaliar_sinal_entrada(
+        df_sem, df_dia, info["classe"]
     )
-
-    if not status:
-        status = "⚪ SEM SINAL TÉCNICO"
-
-    eh_oportunidade_top = status.startswith(
-        ("💎 APORTE OURO", "🟢 APORTE FORTE", "🏷️ DESCONTO PROFUNDO")
-    )
+    status = sinais_entrada["Status"]
 
     if (
         permitir_alerta
-        and eh_oportunidade_top
-        and cruzou_cima
+        and status != CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
         and historico.get(info["chave_hist"]) != hoje_str
     ):
         nome_classe = cfg_classe.get("nome", info["classe"])
-        linha_div = f"• *Divergência Semanal:* {div_sem} 💎\n" if div_sem else ""
+        divergencia = sinais_entrada["Divergencia_Mes"]
+        linha_div = (
+            f"• *Divergência altista mensal (preço × RSI):* {divergencia}\n"
+            if divergencia != "—"
+            else ""
+        )
         linha_dy = (
             f"• *Dividend Yield (12m):* {info.get('dy', '—')}\n"
             if info.get("dy", "—") != "—"
@@ -1470,16 +1667,11 @@ def avaliar_ativo_mtf(
             if info.get(chave, "—") != "—"
         )
         msg = (
-            f"{info['emoji']} *JANELA DE APORTE DCA [{nome_classe.upper()}] ({hora_atual})*\n"
-            f"📌 *Classificação:* {status}\n"
+            f"{info['emoji']} *SINAL DE ENTRADA [{nome_classe.upper()}] ({hora_atual})*\n"
+            f"📌 *Sinal:* {status}\n"
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
-            f"{linha_dy}{linhas_fundamentais}"
-            f"*{info['extra_label']}:* {info['extra_valor']} ✅\n\n"
-            f"🏛️ *Longo Prazo (Semanal):*\n"
-            f"{linha_div}"
-            f"• *RSI Semanal:* {rsi_sem} | *StochRSI Semanal:* {k_sem}\n\n"
-            f"🎯 *Timing (Diário):*\n"
-            f"• *RSI Diário:* {rsi_dia} | *StochRSI Diário:* {k_dia_r} (D:{d_dia_r})"
+            f"{linha_dy}{linhas_fundamentais}{linha_div}"
+            f"*{info['extra_label']}:* {info['extra_valor']} ✅"
         )
         enviar_telegram(msg, historico)
         historico[info["chave_hist"]] = hoje_str
@@ -1498,12 +1690,7 @@ def avaliar_ativo_mtf(
         "ROE": info.get("roe", "—"),
         "Margem": info.get("margem", "—"),
         "Div_PL": info.get("div_pl", "—"),
-        "RSI_Sem": rsi_sem,
-        "Stoch_Sem": k_sem,
-        "RSI_Dia": rsi_dia,
-        "Stoch_Dia": f"{k_dia_r} (D:{d_dia_r})",
-        "Stoch_Dia_Num": k_dia_r,
-        "Status": status,
+        **sinais_entrada,
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
         valor = valores_criados[indicador["id"]]
@@ -1878,7 +2065,7 @@ def colunas_obrigatorias_cache_b3():
         "Preco",
         "Status",
         "Hash_Config_Geracao",
-    } | colunas_indicadores
+    } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
 
 def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto):
@@ -2086,15 +2273,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def descricao_filtro_tecnico(cfg_classe, classe=None):
     regras = []
-    if classe == "Cripto":
-        if filtro_ativo(cfg_classe, "stoch_semanal"):
-            regras.append(
-                "StochRSI semanal <= "
-                f"{cfg_classe['stoch_semanal_max']:g}"
-            )
-    elif filtro_ativo(cfg_classe, "rsi_semanal"):
-        regras.append(f"RSI semanal <= {cfg_classe['rsi_max']:g}")
-
     for ema in cfg_classe["emas"]:
         if not ema["filtrar"]:
             continue
@@ -2164,11 +2342,7 @@ def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
         "ROE",
         "Margem",
         "Div_PL",
-        "RSI_Sem",
-        "Stoch_Sem",
-        "RSI_Dia",
-        "Stoch_Dia",
-        "Stoch_Dia_Num",
+        *CFG_SINAIS_ENTRADA["colunas"],
         "Status",
     ]
     colunas.extend(
@@ -2183,24 +2357,9 @@ def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
     df_painel = pd.DataFrame(registros, columns=colunas)
 
     if not df_painel.empty:
+        df_painel = df_painel.sort_values(["Classe", "Ativo"])
 
-        def obter_prioridade(st):
-            if str(st).startswith("💎 APORTE OURO"):
-                return 0
-            if str(st).startswith("🟢 APORTE FORTE"):
-                return 1
-            if str(st).startswith("🏷️ DESCONTO PROFUNDO"):
-                return 2
-            if str(st).startswith("🟡 ACUMULAÇÃO"):
-                return 3
-            return 4
-
-        df_painel["Ordem"] = df_painel["Status"].apply(obter_prioridade)
-        df_painel = df_painel.sort_values(by=["Classe", "Ordem", "Stoch_Sem"]).drop(
-            columns=["Ordem"]
-        )
-
-    df_export = df_painel.drop(columns=["Stoch_Dia_Num"], errors="ignore")
+    df_export = df_painel.copy()
     df_csv = df_export.copy()
     df_csv["Hash_Config_Geracao"] = HASH_CONFIG_GERACAO
     df_csv.to_csv("painel_mercado.csv", index=False)
@@ -2383,7 +2542,13 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         for indicador in classe.get("indicadores_criados", []):
             if indicador["id"] not in identificadores:
                 identificadores.append(indicador["id"])
-    colunas = ["Classe", "Ativo", *identificadores, "Status"]
+    colunas = [
+        "Classe",
+        "Ativo",
+        *identificadores,
+        *CFG_SINAIS_ENTRADA["colunas"],
+        "Status",
+    ]
     df_painel = pd.DataFrame(registros).reindex(columns=colunas)
     if not df_painel.empty:
         df_painel = df_painel.sort_values(["Classe", "Ativo"])
@@ -2446,16 +2611,29 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             if indicador.get("exibir", True)
         )
         colunas_classe = [
-            coluna for coluna in ["Ativo", *indicadores_visiveis, "Status"]
+            coluna
+            for coluna in [
+                "Ativo",
+                *indicadores_visiveis,
+                *CFG_SINAIS_ENTRADA["colunas"],
+                "Status",
+            ]
             if coluna in df_export.columns
         ]
         tabela = df_export[df_export["Classe"] == classe_id][colunas_classe]
-        tabela = tabela.rename(columns={
+        rotulos_colunas_classe = {
             coluna: metadados_indicador(
                 classe_id, coluna, incluir_parametros=True
             )["rotulo"]
             for coluna in indicadores_visiveis
-        })
+        }
+        rotulos_colunas_classe.update(
+            {
+                coluna: metadados["rotulo"]
+                for coluna, metadados in CFG_SINAIS_ENTRADA["colunas"].items()
+            }
+        )
+        tabela = tabela.rename(columns=rotulos_colunas_classe)
         linhas.append(
             tabela.to_markdown(index=False)
             if not tabela.empty

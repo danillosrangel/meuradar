@@ -2,34 +2,76 @@
   "geral": {
     "rsi_periodo": 14,
     "k_suavizacao": 3,
-    "d_suavizacao": 3,
-    "nivel_sobrevenda": 20,
-    "rsi_desconto_profundo": 35
+    "d_suavizacao": 3
+  },
+  "sinais_entrada": {
+    "limite_sobrevenda_srsi": 20,
+    "exigir_rsi_subindo": true,
+    "timeframes_fechados": [
+      "1mo",
+      "1wk"
+    ],
+    "prioridade": [
+      "mensal_divergencia",
+      "mensal",
+      "semanal",
+      "diario"
+    ],
+    "divergencia_mensal": {
+      "oscilador": "RSI",
+      "tipos_aceitos": [
+        "classica",
+        "oculta"
+      ],
+      "janela": 36,
+      "ordem_pivo": 2,
+      "recencia_max_periodos": 6,
+      "distancia_min_periodos": 3,
+      "rsi_fundo_max": 50
+    },
+    "rotulos": {
+      "sem_sinal": "Sem entrada",
+      "mensal_divergencia": "🔷 PRINCIPAL — MENSAL + DIVERGÊNCIA",
+      "mensal": "🟢 ENTRADA — MENSAL",
+      "semanal": "🟡 ENTRADA — SEMANAL",
+      "diario": "⚪ ENTRADA — DIÁRIA"
+    },
+    "colunas": {
+      "SRSI_D_Dia": {
+        "rotulo": "StochRSI D Diário",
+        "descricao": "Linha D do StochRSI diário, média suavizada da linha K.",
+        "numerico": true
+      },
+      "SRSI_D_Sem": {
+        "rotulo": "StochRSI D Semanal",
+        "descricao": "Linha D do StochRSI semanal, média suavizada da linha K.",
+        "numerico": true
+      },
+      "RSI_Mes": {
+        "rotulo": "RSI Mensal",
+        "descricao": "RSI mensal (14 períodos), usado na divergência de preço e momentum.",
+        "numerico": true
+      },
+      "SRSI_Mes": {
+        "rotulo": "StochRSI K Mensal",
+        "descricao": "Linha K do StochRSI mensal, o oscilador principal do sinal.",
+        "numerico": true
+      },
+      "SRSI_D_Mes": {
+        "rotulo": "StochRSI D Mensal",
+        "descricao": "Linha D do StochRSI mensal, média suavizada da linha K.",
+        "numerico": true
+      },
+      "Divergencia_Mes": {
+        "rotulo": "Divergência Mensal",
+        "descricao": "Divergência altista entre preço e RSI mensal, confirmada pelo gatilho do StochRSI."
+      }
+    }
   },
   "legendas_status": [
     {
-      "selo": "💎 APORTE OURO (Divergência)",
-      "descricao": "Divergência Clássica ou Oculta de Alta confirmada no gráfico semanal."
-    },
-    {
-      "selo": "🟢 APORTE FORTE (Desconto)",
-      "descricao": "StochRSI Semanal <= nível geral de sobrevenda (ou ao limite configurado para Cripto)."
-    },
-    {
-      "selo": "🏷️ DESCONTO PROFUNDO",
-      "descricao": "RSI Semanal <= 35 ou toque na Banda Inferior de Bollinger. Gatilho de compra (Telegram): exige estabilização no diário (StochRSI Diário cruzando para cima K > D, confirmando perda de força vendedora)."
-    },
-    {
-      "selo": "🟡 ACUMULAÇÃO / DCA",
-      "descricao": "Ativo lateralizado (RSI Semanal entre 40 e 62) — ideal para aporte recorrente."
-    },
-    {
-      "selo": "🔴 AGUARDAR (Esticado)",
-      "descricao": "RSI Semanal >= 70 e StochRSI Semanal >= 80 — segurar aporte neste mês."
-    },
-    {
-      "selo": "⚪ SEM SINAL TÉCNICO",
-      "descricao": "Ativo aprovado pelos filtros selecionados, sem classificação de oportunidade no momento."
+      "selo": "🎯 SINAL DE ENTRADA",
+      "descricao": "O StochRSI saindo da sobrevenda e cruzando para cima, com RSI subindo, é o gatilho. A prioridade é mensal com divergência altista, mensal, semanal e diário."
     }
   ],
   "indicadores": {

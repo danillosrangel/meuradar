@@ -44,8 +44,8 @@ CONFIG_PADRAO = {
     },
     "legendas_status": [
         {
-            "selo": "🎯 SINAL DE ENTRADA",
-            "descricao": "O StochRSI saindo da sobrevenda e cruzando para cima, com RSI subindo, é o gatilho. A prioridade é mensal com divergência altista, mensal, semanal e diário.",
+            "selo": "🟢 COMPRA MTF",
+            "descricao": "RSI mensal >= 50 ou preço pelo menos 15% abaixo da EMA 200 semanal; oportunidade semanal por StochRSI baixo, divergência altista ou RSI entre 45 e 60; gatilho diário de cruzamento de alta com K <= 45 e RSI acima da própria média.",
         },
     ],
     "indicadores": {
@@ -166,35 +166,82 @@ def validar_configuracao(configuracao):
     sinais = configuracao["sinais_entrada"]
     if not isinstance(sinais, dict):
         raise ValueError("A configuração de sinais de entrada é inválida.")
-    limite_srsi = sinais.get("limite_sobrevenda_srsi")
-    if (
-        isinstance(limite_srsi, bool)
-        or not isinstance(limite_srsi, Real)
-        or not 0 <= limite_srsi <= 100
+
+    def validar_percentual(bloco, chave, nome):
+        valor = bloco.get(chave) if isinstance(bloco, dict) else None
+        if (
+            isinstance(valor, bool)
+            or not isinstance(valor, Real)
+            or not 0 <= valor <= 100
+        ):
+            raise ValueError(f"Limite inválido para {nome}.")
+
+    estrutura_mensal = sinais.get("estrutura_mensal")
+    oportunidade_semanal = sinais.get("oportunidade_semanal")
+    trava_diaria = sinais.get("trava_diaria")
+    gatilho_diario = sinais.get("gatilho_diario")
+    if any(
+        not isinstance(bloco, dict)
+        for bloco in (
+            estrutura_mensal,
+            oportunidade_semanal,
+            trava_diaria,
+            gatilho_diario,
+        )
     ):
-        raise ValueError("Limite de sobrevenda do StochRSI inválido.")
-    if not isinstance(sinais.get("exigir_rsi_subindo"), bool):
-        raise ValueError("A confirmação de alta do RSI deve ser booleana.")
+        raise ValueError("As etapas do algoritmo MTF estão incompletas.")
+    validar_percentual(
+        estrutura_mensal, "rsi_minimo", "RSI mínimo mensal"
+    )
+    validar_percentual(
+        estrutura_mensal,
+        "desconto_ema200_semanal_pct",
+        "desconto da EMA 200 semanal",
+    )
+    periodo_ema_semanal = estrutura_mensal.get("ema200_semanal_periodo")
+    if (
+        isinstance(periodo_ema_semanal, bool)
+        or not isinstance(periodo_ema_semanal, int)
+        or not 1 <= periodo_ema_semanal <= 1000
+    ):
+        raise ValueError("Período inválido para a EMA semanal de referência.")
+    validar_percentual(
+        oportunidade_semanal, "srsi_k_maximo", "StochRSI semanal"
+    )
+    validar_percentual(
+        oportunidade_semanal, "rsi_minimo", "RSI mínimo semanal"
+    )
+    validar_percentual(
+        oportunidade_semanal, "rsi_maximo", "RSI máximo semanal"
+    )
+    if oportunidade_semanal["rsi_minimo"] > oportunidade_semanal["rsi_maximo"]:
+        raise ValueError("A faixa de RSI semanal está invertida.")
+    validar_percentual(
+        trava_diaria, "srsi_k_maximo", "trava de esticamento diária"
+    )
+    validar_percentual(
+        gatilho_diario, "srsi_k_maximo", "gatilho diário do StochRSI"
+    )
+    periodo_media_rsi = gatilho_diario.get("rsi_media_periodo")
+    if (
+        isinstance(periodo_media_rsi, bool)
+        or not isinstance(periodo_media_rsi, int)
+        or not 2 <= periodo_media_rsi <= 200
+    ):
+        raise ValueError("Período inválido para a média do RSI diário.")
+
     timeframes_fechados = sinais.get("timeframes_fechados")
     if (
         not isinstance(timeframes_fechados, list)
         or any(not isinstance(timeframe, str) for timeframe in timeframes_fechados)
         or len(timeframes_fechados) != len(set(timeframes_fechados))
-        or not set(timeframes_fechados).issubset({"1wk", "1mo"})
+        or not {"1wk", "1mo"}.issubset(timeframes_fechados)
     ):
         raise ValueError("Os tempos gráficos confirmados da estratégia são inválidos.")
-    prioridade_sinais = sinais.get("prioridade")
-    if (
-        not isinstance(prioridade_sinais, list)
-        or any(not isinstance(item, str) for item in prioridade_sinais)
-        or len(prioridade_sinais) != 4
-        or set(prioridade_sinais)
-        != {"mensal_divergencia", "mensal", "semanal", "diario"}
-    ):
-        raise ValueError("A prioridade dos sinais de entrada é inválida.")
-    divergencia = sinais.get("divergencia_mensal")
+
+    divergencia = oportunidade_semanal.get("divergencia_rsi")
     if not isinstance(divergencia, dict) or divergencia.get("oscilador") != "RSI":
-        raise ValueError("A divergência mensal deve usar o RSI.")
+        raise ValueError("A divergência semanal deve usar o RSI.")
     tipos_divergencia = divergencia.get("tipos_aceitos")
     if (
         not isinstance(tipos_divergencia, list)
@@ -202,7 +249,7 @@ def validar_configuracao(configuracao):
         or any(tipo not in ("classica", "oculta") for tipo in tipos_divergencia)
         or len(tipos_divergencia) != len(set(tipos_divergencia))
     ):
-        raise ValueError("Os tipos de divergência mensal são inválidos.")
+        raise ValueError("Os tipos de divergência semanal são inválidos.")
     for chave, minimo in (
         ("janela", 8),
         ("ordem_pivo", 1),
@@ -211,31 +258,36 @@ def validar_configuracao(configuracao):
     ):
         valor = divergencia.get(chave)
         if isinstance(valor, bool) or not isinstance(valor, int) or valor < minimo:
-            raise ValueError(f"Parâmetro inválido para divergência mensal: {chave}.")
+            raise ValueError(f"Parâmetro inválido para divergência semanal: {chave}.")
     if divergencia["janela"] < divergencia["ordem_pivo"] * 2 + 2:
-        raise ValueError("A janela da divergência mensal é curta para os pivôs.")
+        raise ValueError("A janela da divergência semanal é curta para os pivôs.")
     rsi_fundo_max = divergencia.get("rsi_fundo_max")
     if (
         isinstance(rsi_fundo_max, bool)
         or not isinstance(rsi_fundo_max, Real)
         or not 0 <= rsi_fundo_max <= 100
     ):
-        raise ValueError("Limite do RSI para divergência mensal inválido.")
+        raise ValueError("Limite do RSI para divergência semanal inválido.")
     rotulos_sinais = sinais.get("rotulos")
     if not isinstance(rotulos_sinais, dict) or any(
         not isinstance(rotulos_sinais.get(chave), str)
         or not rotulos_sinais[chave].strip()
-        for chave in ("sem_sinal", *prioridade_sinais)
+        for chave in ("sem_sinal", "compra_mtf")
     ):
         raise ValueError("Os rótulos dos sinais de entrada são inválidos.")
     colunas_sinais = sinais.get("colunas")
     colunas_sinais_obrigatorias = {
+        "RSI_Dia",
+        "RSI_D_Media",
+        "SRSI_K_Dia",
         "SRSI_D_Dia",
+        "RSI_Sem",
+        "SRSI_K_Sem",
         "SRSI_D_Sem",
         "RSI_Mes",
-        "SRSI_Mes",
-        "SRSI_D_Mes",
-        "Divergencia_Mes",
+        "EMA200_Sem",
+        "Desconto_EMA200_Sem",
+        "Divergencia_Sem",
     }
     if not isinstance(colunas_sinais, dict) or not colunas_sinais_obrigatorias.issubset(
         colunas_sinais
@@ -1503,7 +1555,7 @@ def obter_fechamentos_tempo_grafico(df_sem, df_dia, timeframe):
     if timeframe == "1wk":
         return df_sem["Close"]
     if timeframe == "1mo":
-        return df_sem["Close"].resample("M").last().dropna()
+        return df_sem["Close"].resample("ME").last().dropna()
     raise ValueError(f"Tempo gráfico não suportado: {timeframe}.")
 
 
@@ -1590,7 +1642,12 @@ def obter_fechamentos_sinal(df_sem, df_dia, timeframe, fonte, agora):
     if timeframe == "1wk":
         return semana
     if timeframe == "1mo":
-        mes = semana.resample("M").last().dropna()
+        diario_mensal = df_dia["Close"].resample("ME").last().dropna()
+        mes = (
+            diario_mensal
+            if len(diario_mensal) >= RSI_PERIODO + 1
+            else semana.resample("ME").last().dropna()
+        )
         return _remover_periodo_em_formacao(mes, "1mo", fonte, agora)
     raise ValueError(f"Tempo gráfico não suportado para sinal: {timeframe}.")
 
@@ -1600,6 +1657,8 @@ def calcular_metricas_sinal(serie):
         return None
 
     rsi = RSIIndicator(close=serie, window=RSI_PERIODO).rsi()
+    periodo_media = CFG_SINAIS_ENTRADA["gatilho_diario"]["rsi_media_periodo"]
+    rsi_media = rsi.rolling(window=periodo_media).mean()
     stoch = StochRSIIndicator(
         close=serie,
         window=RSI_PERIODO,
@@ -1622,6 +1681,7 @@ def calcular_metricas_sinal(serie):
         "k_anterior": numero_finito(k.iloc[-2]) if len(k) > 1 else None,
         "d_atual": numero_finito(d.iloc[-1]),
         "d_anterior": numero_finito(d.iloc[-2]) if len(d) > 1 else None,
+        "rsi_media_atual": numero_finito(rsi_media.iloc[-1]),
         "rsi_serie": rsi,
     }
 
@@ -1630,44 +1690,44 @@ def formatar_valor_sinal(valor):
     return f"{valor:.1f}".replace(".", ",") if valor is not None else "n/d"
 
 
-def explicar_sinal_entrada(timeframe, estado, divergencia=None):
-    rotulos_timeframe = {
-        "diario": "diário",
-        "semanal": "semanal",
-        "mensal": "mensal",
-    }
-    limite_sobrevenda = CFG_SINAIS_ENTRADA["limite_sobrevenda_srsi"]
-    explicacao = (
-        f"StochRSI {rotulos_timeframe[timeframe]}: K anterior "
-        f"{formatar_valor_sinal(estado['k_anterior'])} ≤ "
-        f"{formatar_valor_sinal(limite_sobrevenda)} "
-        f"(sobrevenda) e ≤ D anterior "
-        f"{formatar_valor_sinal(estado['d_anterior'])}; K atual "
-        f"{formatar_valor_sinal(estado['k_atual'])} > D atual "
-        f"{formatar_valor_sinal(estado['d_atual'])}, com K subindo de "
-        f"{formatar_valor_sinal(estado['k_anterior'])} para "
-        f"{formatar_valor_sinal(estado['k_atual'])}."
-    )
-    rsi_atual = estado["rsi_atual"]
-    rsi_anterior = estado["rsi_anterior"]
-    if rsi_atual is not None and rsi_anterior is not None:
-        if rsi_atual > rsi_anterior:
-            explicacao += (
-                f" RSI {rotulos_timeframe[timeframe]} subiu de "
-                f"{formatar_valor_sinal(rsi_anterior)} para "
-                f"{formatar_valor_sinal(rsi_atual)}."
-            )
-        else:
-            explicacao += (
-                " O RSI não subiu; essa confirmação está desativada na configuração."
-            )
-    else:
-        explicacao += (
-            " O RSI está indisponível; a confirmação de alta está desativada."
+def explicar_sinal_entrada(
+    mensal, diario, preco, ema200_semanal, desconto_pct, motivos_semanais,
+):
+    estrutura = CFG_SINAIS_ENTRADA["estrutura_mensal"]
+    trava = CFG_SINAIS_ENTRADA["trava_diaria"]
+    gatilho = CFG_SINAIS_ENTRADA["gatilho_diario"]
+    rsi_mensal = mensal["rsi_atual"]
+    if rsi_mensal >= estrutura["rsi_minimo"]:
+        explicacao_estrutura = (
+            f"RSI mensal {formatar_valor_sinal(rsi_mensal)} ≥ "
+            f"{formatar_valor_sinal(estrutura['rsi_minimo'])}."
         )
-    if divergencia:
-        explicacao += f" Divergência mensal de alta: {divergencia}."
-    return explicacao
+    else:
+        explicacao_estrutura = (
+            f"RSI mensal {formatar_valor_sinal(rsi_mensal)} abaixo de "
+            f"{formatar_valor_sinal(estrutura['rsi_minimo'])}; preço "
+            f"{formatar_valor_sinal(preco)} com desconto de "
+            f"{formatar_valor_sinal(abs(desconto_pct))}% frente à EMA 200 "
+            f"semanal ({formatar_valor_sinal(ema200_semanal)}), atingindo "
+            f"o mínimo de "
+            f"{formatar_valor_sinal(estrutura['desconto_ema200_semanal_pct'])}%."
+        )
+    return (
+        f"{explicacao_estrutura} Janela semanal aprovada por: "
+        f"{'; '.join(motivos_semanais)}. "
+        f"Trava anti-estico aprovada: StochRSI K diário "
+        f"{formatar_valor_sinal(diario['k_atual'])} < "
+        f"{formatar_valor_sinal(trava['srsi_k_maximo'])}. "
+        f"Gatilho diário: K cruzou acima de D "
+        f"({formatar_valor_sinal(diario['k_anterior'])} ≤ "
+        f"{formatar_valor_sinal(diario['d_anterior'])}; "
+        f"{formatar_valor_sinal(diario['k_atual'])} > "
+        f"{formatar_valor_sinal(diario['d_atual'])}), K ≤ "
+        f"{formatar_valor_sinal(gatilho['srsi_k_maximo'])}, e RSI diário "
+        f"{formatar_valor_sinal(diario['rsi_atual'])} > sua média de "
+        f"{formatar_valor_sinal(diario['rsi_media_atual'])} "
+        f"({gatilho['rsi_media_periodo']} períodos)."
+    )
 
 
 def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
@@ -1679,77 +1739,59 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
         "mensal": "1mo",
     }
     metricas = {}
-    setups = {}
-    colunas = {}
     for nome, timeframe in timeframes.items():
         serie = obter_fechamentos_sinal(
             df_sem, df_dia, timeframe, fonte, agora
         )
-        estado = calcular_metricas_sinal(serie)
-        metricas[nome] = estado
-        if estado:
-            rsi_atual = estado["rsi_atual"]
-            rsi_anterior = estado["rsi_anterior"]
-            k_atual = estado["k_atual"]
-            k_anterior = estado["k_anterior"]
-            d_atual = estado["d_atual"]
-            d_anterior = estado["d_anterior"]
-            rsi_subindo = (
-                rsi_atual is not None
-                and rsi_anterior is not None
-                and rsi_atual > rsi_anterior
-            )
-            cruzamento_sobrevenda = (
-                k_atual is not None
-                and k_anterior is not None
-                and d_atual is not None
-                and d_anterior is not None
-                and k_anterior <= CFG_SINAIS_ENTRADA["limite_sobrevenda_srsi"]
-                and k_anterior <= d_anterior
-                and k_atual > d_atual
-                and k_atual > k_anterior
-            )
-            setups[nome] = cruzamento_sobrevenda and (
-                not CFG_SINAIS_ENTRADA["exigir_rsi_subindo"] or rsi_subindo
-            )
-        else:
-            setups[nome] = False
+        metricas[nome] = calcular_metricas_sinal(serie)
 
-        if nome == "diario":
-            colunas["SRSI_D_Dia"] = (
-                round(estado["d_atual"], 1)
-                if estado and estado["d_atual"] is not None else "—"
-            )
-        elif nome == "semanal":
-            colunas["SRSI_D_Sem"] = (
-                round(estado["d_atual"], 1)
-                if estado and estado["d_atual"] is not None else "—"
-            )
-        else:
-            colunas["RSI_Mes"] = (
-                round(estado["rsi_atual"], 1)
-                if estado and estado["rsi_atual"] is not None else "—"
-            )
-            colunas["SRSI_Mes"] = (
-                round(estado["k_atual"], 1)
-                if estado and estado["k_atual"] is not None else "—"
-            )
-            colunas["SRSI_D_Mes"] = (
-                round(estado["d_atual"], 1)
-                if estado and estado["d_atual"] is not None else "—"
-            )
+    mensal = metricas["mensal"]
+    semanal = metricas["semanal"]
+    diario = metricas["diario"]
+    estrutura = CFG_SINAIS_ENTRADA["estrutura_mensal"]
+    oportunidade = CFG_SINAIS_ENTRADA["oportunidade_semanal"]
+    trava = CFG_SINAIS_ENTRADA["trava_diaria"]
+    gatilho = CFG_SINAIS_ENTRADA["gatilho_diario"]
 
-    serie_mensal = obter_fechamentos_sinal(
-        df_sem, df_dia, "1mo", fonte, agora
+    serie_semanal = obter_fechamentos_sinal(
+        df_sem, df_dia, "1wk", fonte, agora
     )
-    divergencia = None
-    metricas_mensais = metricas["mensal"]
-    if metricas_mensais:
-        dados_mensais = pd.DataFrame({"Close": serie_mensal})
-        dados_mensais["rsi_padrao"] = metricas_mensais["rsi_serie"]
-        configuracao_divergencia = CFG_SINAIS_ENTRADA["divergencia_mensal"]
-        divergencia = detectar_divergencia_alta(
-            dados_mensais,
+    ema200_semanal = None
+    periodo_ema = estrutura["ema200_semanal_periodo"]
+    if len(serie_semanal) >= periodo_ema:
+        ema = EMAIndicator(
+            close=serie_semanal, window=periodo_ema
+        ).ema_indicator().iloc[-1]
+        if pd.notna(ema) and math.isfinite(float(ema)):
+            ema200_semanal = float(ema)
+    preco = float(df_dia["Close"].iloc[-1])
+    desconto_ema_pct = (
+        (preco / ema200_semanal - 1) * 100
+        if ema200_semanal is not None and ema200_semanal > 0
+        else None
+    )
+    mensal_aprovado = bool(
+        mensal
+        and mensal["rsi_atual"] is not None
+        and mensal["rsi_atual"] >= estrutura["rsi_minimo"]
+    )
+    desconto_profundo = bool(
+        desconto_ema_pct is not None
+        and desconto_ema_pct <= -estrutura["desconto_ema200_semanal_pct"]
+    )
+    estrutura_aprovada = bool(
+        mensal
+        and mensal["rsi_atual"] is not None
+        and (mensal_aprovado or desconto_profundo)
+    )
+
+    divergencia_semanal = None
+    if semanal:
+        dados_semanais = pd.DataFrame({"Close": serie_semanal})
+        dados_semanais["rsi"] = semanal["rsi_serie"]
+        configuracao_divergencia = oportunidade["divergencia_rsi"]
+        divergencia_semanal = detectar_divergencia_alta(
+            dados_semanais,
             janela=configuracao_divergencia["janela"],
             ordem=configuracao_divergencia["ordem_pivo"],
             recencia_max_periodos=configuracao_divergencia[
@@ -1758,40 +1800,111 @@ def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
             distancia_min_periodos=configuracao_divergencia[
                 "distancia_min_periodos"
             ],
-            coluna_oscilador="rsi_padrao",
+            coluna_oscilador="rsi",
             rsi_fundo_max=configuracao_divergencia["rsi_fundo_max"],
             tipos_aceitos=configuracao_divergencia["tipos_aceitos"],
         )
-
-    candidatas = {
-        "mensal_divergencia": setups["mensal"] and divergencia is not None,
-        "mensal": setups["mensal"],
-        "semanal": setups["semanal"],
-        "diario": setups["diario"],
-    }
-    sinal = next(
-        (
-            prioridade
-            for prioridade in CFG_SINAIS_ENTRADA["prioridade"]
-            if candidatas[prioridade]
-        ),
-        "sem_sinal",
+    semanal_srsi_baixo = bool(
+        semanal
+        and semanal["k_atual"] is not None
+        and semanal["k_atual"] <= oportunidade["srsi_k_maximo"]
     )
-    colunas["Divergencia_Mes"] = divergencia or "—"
-    colunas["Status"] = CFG_SINAIS_ENTRADA["rotulos"][sinal]
-    timeframe_sinal = {
-        "mensal_divergencia": "mensal",
-        "mensal": "mensal",
-        "semanal": "semanal",
-        "diario": "diario",
-    }.get(sinal)
+    semanal_rsi_suporte = bool(
+        semanal
+        and semanal["rsi_atual"] is not None
+        and oportunidade["rsi_minimo"]
+        <= semanal["rsi_atual"]
+        <= oportunidade["rsi_maximo"]
+    )
+    oportunidade_aprovada = (
+        semanal_srsi_baixo
+        or divergencia_semanal is not None
+        or semanal_rsi_suporte
+    )
+
+    diario_nao_esticar = bool(
+        diario
+        and diario["k_atual"] is not None
+        and diario["k_atual"] < trava["srsi_k_maximo"]
+    )
+    cruzamento_diario = bool(
+        diario
+        and diario["k_atual"] is not None
+        and diario["d_atual"] is not None
+        and diario["k_anterior"] is not None
+        and diario["d_anterior"] is not None
+        and diario["k_atual"] > diario["d_atual"]
+        and diario["k_anterior"] <= diario["d_anterior"]
+    )
+    rsi_acima_media = bool(
+        diario
+        and diario["rsi_atual"] is not None
+        and diario["rsi_media_atual"] is not None
+        and diario["rsi_atual"] > diario["rsi_media_atual"]
+    )
+    gatilho_aprovado = bool(
+        cruzamento_diario
+        and diario["k_atual"] <= gatilho["srsi_k_maximo"]
+        and rsi_acima_media
+    )
+    compra = (
+        estrutura_aprovada
+        and oportunidade_aprovada
+        and diario_nao_esticar
+        and gatilho_aprovado
+    )
+
+    def valor_coluna(estado, chave):
+        valor = estado.get(chave) if estado else None
+        return round(valor, 1) if valor is not None else "—"
+
+    colunas = {
+        "RSI_Dia": valor_coluna(diario, "rsi_atual"),
+        "RSI_D_Media": valor_coluna(diario, "rsi_media_atual"),
+        "SRSI_K_Dia": valor_coluna(diario, "k_atual"),
+        "SRSI_D_Dia": valor_coluna(diario, "d_atual"),
+        "RSI_Sem": valor_coluna(semanal, "rsi_atual"),
+        "SRSI_K_Sem": valor_coluna(semanal, "k_atual"),
+        "SRSI_D_Sem": valor_coluna(semanal, "d_atual"),
+        "RSI_Mes": valor_coluna(mensal, "rsi_atual"),
+        "EMA200_Sem": (
+            round(ema200_semanal, 2)
+            if ema200_semanal is not None else "—"
+        ),
+        "Desconto_EMA200_Sem": (
+            round(desconto_ema_pct, 1) if desconto_ema_pct is not None else "—"
+        ),
+        "Divergencia_Sem": divergencia_semanal or "—",
+        "Status": CFG_SINAIS_ENTRADA["rotulos"][
+            "compra_mtf" if compra else "sem_sinal"
+        ],
+    }
+    motivos_semanais = []
+    if semanal_srsi_baixo:
+        motivos_semanais.append(
+            f"StochRSI K semanal {formatar_valor_sinal(semanal['k_atual'])} "
+            f"≤ {formatar_valor_sinal(oportunidade['srsi_k_maximo'])}"
+        )
+    if divergencia_semanal:
+        motivos_semanais.append(
+            f"divergência altista RSI semanal ({divergencia_semanal})"
+        )
+    if semanal_rsi_suporte:
+        motivos_semanais.append(
+            f"RSI semanal {formatar_valor_sinal(semanal['rsi_atual'])} entre "
+            f"{formatar_valor_sinal(oportunidade['rsi_minimo'])} e "
+            f"{formatar_valor_sinal(oportunidade['rsi_maximo'])}"
+        )
     explicacao = (
         explicar_sinal_entrada(
-            timeframe_sinal,
-            metricas[timeframe_sinal],
-            divergencia if sinal == "mensal_divergencia" else None,
+            mensal,
+            diario,
+            preco,
+            ema200_semanal,
+            desconto_ema_pct,
+            motivos_semanais,
         )
-        if timeframe_sinal
+        if compra
         else ""
     )
     return colunas, explicacao
@@ -3103,7 +3216,7 @@ def verificar_comando_start(historico):
                 f"📊 [ACESSAR PAINEL INTERATIVO E CARTEIRA]({LINK_PAINEL})\n\n"
                 f"🕒 *Como funcionam as mensagens aqui:*\n"
                 f"• *1. Boas-vindas (/start):* Envia este link direto para o painel (dica: fixe esta mensagem no topo do chat).\n"
-                f"• *2. Gatilhos de Compra (de hora em hora):* Você receberá alertas no privado sempre que um ativo aprovado nos fundamentos ativar um gatilho de compra (`💎 Aporte Ouro`, `🟢 Aporte Forte` ou `🏷️ Desconto Profundo`) com cruzamento de alta no diário.\n"
+                f"• *2. Compra MTF (de hora em hora):* RSI mensal >= 50 ou desconto >= 15% da EMA 200 semanal; oportunidade semanal confirmada; cruzamento diário de alta com K <= 45 e RSI acima da média, sem StochRSI diário >= 80.\n"
                 f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
                 f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão.\n"
                 f"  ↳ *Ações dos EUA (S&P 500):* Monitoradas durante o pregão americano."

@@ -5,79 +5,114 @@
     "d_suavizacao": 3
   },
   "sinais_entrada": {
-    "limite_sobrevenda_srsi": 20,
-    "exigir_rsi_subindo": true,
+    "estrutura_mensal": {
+      "rsi_minimo": 50,
+      "ema200_semanal_periodo": 200,
+      "desconto_ema200_semanal_pct": 15
+    },
+    "oportunidade_semanal": {
+      "srsi_k_maximo": 25,
+      "rsi_minimo": 45,
+      "rsi_maximo": 60,
+      "divergencia_rsi": {
+        "oscilador": "RSI",
+        "tipos_aceitos": [
+          "classica"
+        ],
+        "janela": 52,
+        "ordem_pivo": 2,
+        "recencia_max_periodos": 6,
+        "distancia_min_periodos": 3,
+        "rsi_fundo_max": 50
+      }
+    },
+    "trava_diaria": {
+      "srsi_k_maximo": 80
+    },
+    "gatilho_diario": {
+      "srsi_k_maximo": 45,
+      "rsi_media_periodo": 14
+    },
     "timeframes_fechados": [
       "1mo",
       "1wk"
     ],
-    "prioridade": [
-      "mensal_divergencia",
-      "mensal",
-      "semanal",
-      "diario"
-    ],
-    "divergencia_mensal": {
-      "oscilador": "RSI",
-      "tipos_aceitos": [
-        "classica",
-        "oculta"
-      ],
-      "janela": 36,
-      "ordem_pivo": 2,
-      "recencia_max_periodos": 6,
-      "distancia_min_periodos": 3,
-      "rsi_fundo_max": 50
-    },
     "rotulos": {
       "sem_sinal": "Sem entrada",
-      "mensal_divergencia": "🔷 PRINCIPAL — MENSAL + DIVERGÊNCIA",
-      "mensal": "🟢 ENTRADA — MENSAL",
-      "semanal": "🟡 ENTRADA — SEMANAL",
-      "diario": "⚪ ENTRADA — DIÁRIA"
+      "compra_mtf": "🟢 COMPRA MTF"
     },
     "colunas": {
+      "RSI_Dia": {
+        "rotulo": "RSI Diário",
+        "descricao": "RSI calculado com os fechamentos diários; precisa estar acima da própria média para confirmar força compradora.",
+        "exemplo": "RSI diário 54 acima da média 49 confirma força compradora.",
+        "numerico": true
+      },
+      "RSI_D_Media": {
+        "rotulo": "RSI Diário Média",
+        "descricao": "Média móvel do RSI diário; seu período é configurável em sinais_entrada.gatilho_diario.rsi_media_periodo.",
+        "exemplo": "Com RSI 54 e média 49, a condição RSI > média é atendida.",
+        "numerico": true
+      },
+      "SRSI_K_Dia": {
+        "rotulo": "StochRSI K Diário",
+        "descricao": "Linha K do StochRSI diário. É usada no cruzamento de compra e na trava contra esticamento.",
+        "exemplo": "K atual 32 acima de D atual 27, após K anterior <= D anterior, forma cruzamento de alta.",
+        "numerico": true
+      },
       "SRSI_D_Dia": {
         "rotulo": "StochRSI D Diário",
         "descricao": "Linha D do StochRSI diário, média suavizada da linha K.",
-        "exemplo": "D = 22 indica a posição suavizada de K; compare com K para identificar um cruzamento.",
+        "exemplo": "Se K atual = 32 e D atual = 27, K está acima de D.",
+        "numerico": true
+      },
+      "RSI_Sem": {
+        "rotulo": "RSI Semanal",
+        "descricao": "RSI dos candles semanais fechados; entre 45 e 60 é uma das janelas semanais de oportunidade.",
+        "exemplo": "RSI semanal 52 atende à faixa configurada de 45 a 60.",
+        "numerico": true
+      },
+      "SRSI_K_Sem": {
+        "rotulo": "StochRSI K Semanal",
+        "descricao": "Linha K do StochRSI semanal fechado; valores até o limite configurado indicam sobrevenda.",
+        "exemplo": "K semanal 22 atende ao limite padrão de 25.",
         "numerico": true
       },
       "SRSI_D_Sem": {
         "rotulo": "StochRSI D Semanal",
         "descricao": "Linha D do StochRSI semanal, média suavizada da linha K.",
-        "exemplo": "D = 22 indica a posição suavizada de K na semana; compare com K semanal.",
+        "exemplo": "Se K semanal = 22 e D semanal = 30, o StochRSI semanal está em sobrevenda.",
         "numerico": true
       },
       "RSI_Mes": {
         "rotulo": "RSI Mensal",
-        "descricao": "RSI mensal (14 períodos), usado na divergência de preço e momentum.",
-        "exemplo": "RSI subindo de 42 para 46 mostra melhora do momentum mensal.",
+        "descricao": "RSI do último candle mensal fechado; a estrutura é aprovada a partir do limite configurado.",
+        "exemplo": "RSI mensal 53 atende ao requisito padrão de 50.",
         "numerico": true
       },
-      "SRSI_Mes": {
-        "rotulo": "StochRSI K Mensal",
-        "descricao": "Linha K do StochRSI mensal, o oscilador principal do sinal.",
-        "exemplo": "K anterior em 18 e K atual acima de D indica saída da sobrevenda com cruzamento de alta.",
+      "EMA200_Sem": {
+        "rotulo": "EMA 200 Semanal",
+        "descricao": "Média exponencial dos 200 fechamentos semanais; usada na exceção de desconto profundo.",
+        "exemplo": "Com EMA 200 semanal em 100 e preço em 84, o preço está 16% abaixo da média.",
         "numerico": true
       },
-      "SRSI_D_Mes": {
-        "rotulo": "StochRSI D Mensal",
-        "descricao": "Linha D do StochRSI mensal, média suavizada da linha K.",
-        "exemplo": "Se K atual = 24 e D atual = 21, K está acima de D no mês.",
+      "Desconto_EMA200_Sem": {
+        "rotulo": "Desconto vs EMA 200 Semanal",
+        "descricao": "Variação percentual do preço frente à EMA 200 semanal; valor <= -15% libera a exceção quando RSI mensal está abaixo de 50.",
+        "exemplo": "Preço 85 e EMA 200 em 100 resultam em -15%, atendendo ao desconto profundo.",
         "numerico": true
       },
-      "Divergencia_Mes": {
-        "rotulo": "Divergência Mensal",
-        "descricao": "Divergência altista entre preço e RSI mensal, confirmada pelo gatilho do StochRSI.",
-        "exemplo": "Na clássica, o preço faz fundo mais baixo enquanto o RSI faz fundo mais alto."
+      "Divergencia_Sem": {
+        "rotulo": "Divergência RSI Semanal",
+        "descricao": "Divergência de alta confirmada entre fundos de preço e RSI em candles semanais fechados.",
+        "exemplo": "O preço marca um fundo mais baixo enquanto o RSI semanal marca um fundo mais alto."
       }
     }
   },
   "legendas_status": [
     {
-      "selo": "🎯 SINAL DE ENTRADA",
-      "descricao": "O StochRSI saindo da sobrevenda e cruzando para cima, com RSI subindo, é o gatilho. A prioridade é mensal com divergência altista, mensal, semanal e diário."
+      "selo": "🟢 COMPRA MTF",
+      "descricao": "Exige RSI mensal >= 50 ou preço pelo menos 15% abaixo da EMA 200 semanal; oportunidade semanal por StochRSI K <= 25, divergência altista do RSI semanal ou RSI entre 45 e 60; e gatilho diário de cruzamento K acima de D, K <= 45 e RSI acima da média. Bloqueia K diário >= 80."
     }
   ],
   "indicadores": {

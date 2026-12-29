@@ -1,18 +1,18 @@
 Classe,Ativo,Preco,Liquidez,PL,PVP,Cresc_Receita,ROE,Margem,Div_PL,rsi_1,srsi_1,rsi_2,srsi_2,ema_1,ema_2,DY,Vacancia,Volume,Status,Hash_Config_Geracao
 AcoesAmericanas_Crescimento,AAPL,US$ 345.67,"US$ 17,227.7M/dia",38.28,44.57,11.7%,142.3%,27.6%,0.84,57.9,7.6,53.1,79.0,,,31.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,ADBE,US$ 209.30,"US$ 1,149.4M/dia",11.34,6.60,10.8%,61.3%,27.4%,0.53,40.1,3.6,43.9,92.4,,,0.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-AcoesAmericanas_Crescimento,ADSK,US$ 218.67,US$ 452.2M/dia,24.65,11.81,16.6%,55.5%,23.0%,1.23,42.8,15.3,38.5,44.5,,,0.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+AcoesAmericanas_Crescimento,ADSK,US$ 218.67,US$ 452.2M/dia,24.18,11.81,16.6%,55.5%,23.0%,1.23,42.8,15.3,38.5,44.5,,,0.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,AMAT,US$ 297.52,"US$ 2,268.1M/dia",24.09,9.20,53.1%,43.4%,29.3%,0.28,37.1,9.6,41.6,37.9,,,71.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,EBAY,US$ 98.54,US$ 531.6M/dia,21.28,9.72,13.7%,46.0%,16.9%,1.64,37.9,0.0,35.0,65.4,,,126.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,EXPE,US$ 235.88,US$ 307.3M/dia,13.68,16.76,11.9%,76.7%,13.0%,3.61,41.2,22.7,42.8,38.0,,,81.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-AcoesAmericanas_Crescimento,KLAC,US$ 138.60,"US$ 1,540.9M/dia",35.18,28.32,28.9%,91.4%,36.2%,0.92,42.4,32.2,46.0,34.2,,,66.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+AcoesAmericanas_Crescimento,KLAC,US$ 138.60,"US$ 1,540.9M/dia",35.62,28.32,28.9%,91.4%,36.2%,0.92,42.4,32.2,46.0,34.2,,,66.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,LLY,"US$ 1,349.81","US$ 3,867.4M/dia",43.69,29.79,38.6%,86.0%,31.9%,1.23,57.3,26.3,48.2,25.0,,,59.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,LRCX,US$ 179.05,"US$ 2,310.6M/dia",27.71,16.70,54.4%,70.1%,32.3%,0.27,37.5,8.8,41.7,44.6,,,74.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,MPC,US$ 366.14,"US$ 1,269.6M/dia",7.24,4.33,60.9%,60.5%,8.3%,1.50,51.3,5.0,48.6,96.9,,,120.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,NTAP,US$ 206.18,US$ 361.5M/dia,25.60,23.79,34.9%,118.6%,19.6%,1.54,57.8,26.6,65.3,100.0,,,101.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,NVDA,US$ 141.83,"US$ 37,434.3M/dia",15.24,12.80,103.2%,117.4%,62.5%,0.15,36.9,26.9,47.4,92.6,,,71.00%,—,,🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-AcoesAmericanas_Crescimento,ROST,US$ 193.74,US$ 618.5M/dia,23.15,9.05,11.7%,43.0%,10.9%,0.71,38.6,12.5,36.2,74.7,,,92.00%,—,,🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-AcoesAmericanas_Crescimento,SNDK,US$ 87.46,"US$ 8,306.5M/dia",5.61,5.57,377.9%,141.2%,67.0%,0.01,38.3,16.0,42.5,46.9,,,0.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+AcoesAmericanas_Crescimento,ROST,US$ 193.74,US$ 618.5M/dia,22.77,9.05,11.7%,43.0%,10.9%,0.71,38.6,12.5,36.2,74.7,,,92.00%,—,,🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+AcoesAmericanas_Crescimento,SNDK,US$ 87.46,"US$ 8,306.5M/dia",5.87,5.57,377.9%,141.2%,67.0%,0.01,38.3,16.0,42.5,46.9,,,0.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 AcoesAmericanas_Crescimento,VLO,US$ 365.52,"US$ 1,068.3M/dia",8.33,3.65,46.5%,46.9%,8.8%,0.39,54.3,11.5,57.6,98.2,,,131.00%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Crescimento,AURA33,R$ 124.00,R$ 115.9M/dia,12.3,9.88,32.1%,80.2%,29.4%,59.36,47.8,10.4,42.6,5.9,R$ 122.24,R$ 67.63,1.5%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Crescimento,B3SA3,R$ 15.30,R$ 634.1M/dia,13.5,4.09,4.6%,30.2%,46.4%,89.78,46.9,15.2,47.3,89.3,R$ 16.04,R$ 13.41,6.0%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
@@ -29,16 +29,16 @@ Crescimento,RIAA3,R$ 5.15,R$ 16.3M/dia,1.7,0.48,7.0%,28.3%,14.4%,62.48,40.1,4.5,
 Crescimento,SOND5,R$ 79.00,R$ 0.0M/dia,5.6,2.86,19.8%,50.7%,13.2%,32.13,51.9,0.0,21.7,0.0,R$ 74.03,R$ 48.58,8.9%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Crescimento,SOND6,R$ 70.00,R$ 0.0M/dia,5.0,2.53,19.8%,50.7%,13.2%,32.13,39.4,8.5,14.2,66.7,R$ 73.47,R$ 47.43,10.1%,—,,🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Crescimento,TEND3,R$ 15.92,R$ 81.6M/dia,3.7,1.28,20.2%,34.4%,10.2%,32.68,35.6,27.1,46.0,71.6,R$ 25.02,R$ 20.06,4.0%,—,,💎 APORTE OURO (Div. Clássica (Exaustão)),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,BNB,$461.2000,"42,197,783 USDT/dia",—,—,—,—,—,—,31.3,4.8,44.1,90.2,,,—,—,"2,796,093 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,BTC,"$48,858.4700","1,088,924,137 USDT/dia",—,—,—,—,—,—,31.0,9.7,46.3,89.7,,,—,—,"125,917,528 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,ENA,$0.1251,"24,951,787 USDT/dia",—,—,—,—,—,—,46.8,24.2,56.2,56.8,,,—,—,"4,325,249 USDT/24h",🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,ETH,"$1,569.6200","445,511,133 USDT/dia",—,—,—,—,—,—,35.1,15.5,51.2,93.7,,,—,—,"36,407,195 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,NEAR,$2.2020,"31,818,709 USDT/dia",—,—,—,—,—,—,42.0,0.0,34.9,62.8,,,—,—,"2,522,522 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,NVDAB,$141.9400,"29,391,507 USDT/dia",—,—,—,—,—,—,33.5,26.6,51.7,99.7,,,—,—,"1,494,867 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,RLUSD,$1.0009,"35,188,608 USDT/dia",—,—,—,—,—,—,51.3,31.1,50.1,33.2,,,—,—,"462,188 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,SOL,$59.8600,"158,119,972 USDT/dia",—,—,—,—,—,—,33.7,5.4,45.2,85.5,,,—,—,"9,325,119 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,XRP,$0.7673,"73,051,440 USDT/dia",—,—,—,—,—,—,31.1,3.8,40.7,66.3,,,—,—,"5,402,672 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
-Cripto,ZEC,$813.5000,"103,664,367 USDT/dia",—,—,—,—,—,—,48.8,11.9,54.4,96.9,,,—,—,"9,966,391 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,BNB,$462.6000,"42,216,590 USDT/dia",—,—,—,—,—,—,31.4,4.9,44.6,91.1,,,—,—,"3,172,233 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,BTC,"$48,999.8200","1,089,542,549 USDT/dia",—,—,—,—,—,—,31.1,9.8,46.7,90.4,,,—,—,"138,285,766 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,ENA,$0.1263,"24,991,710 USDT/dia",—,—,—,—,—,—,47.0,24.6,57.0,58.4,,,—,—,"5,123,713 USDT/24h",🟡 ACUMULAÇÃO / DCA,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,ETH,"$1,576.6000","445,844,755 USDT/dia",—,—,—,—,—,—,35.3,15.7,52.0,94.8,,,—,—,"43,079,625 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,NEAR,$2.2180,"31,838,527 USDT/dia",—,—,—,—,—,—,42.2,0.2,35.8,66.1,,,—,—,"2,918,878 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,NVDAB,$142.3300,"29,403,544 USDT/dia",—,—,—,—,—,—,33.7,26.7,52.1,100.0,,,—,—,"1,735,608 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,RLUSD,$1.0010,"35,439,514 USDT/dia",—,—,—,—,—,—,52.3,33.4,51.5,37.9,,,—,—,"5,480,305 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,SOL,$60.1500,"158,182,982 USDT/dia",—,—,—,—,—,—,33.9,5.7,45.9,86.6,,,—,—,"10,585,330 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,XRP,$0.7699,"73,097,807 USDT/dia",—,—,—,—,—,—,31.2,3.9,41.2,66.9,,,—,—,"6,330,011 USDT/24h",🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
+Cripto,ZEC,$819.4000,"103,726,005 USDT/dia",—,—,—,—,—,—,49.0,12.2,55.0,97.7,,,—,—,"11,199,139 USDT/24h",🟢 APORTE FORTE (Desconto),b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Dividendos,BALM3,R$ 21.15,R$ 0.0M/dia,6.7,1.17,9.5%,17.4%,15.9%,63.85,32.7,33.3,42.8,47.1,,,8.8%,—,,🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Dividendos,CAMB3,R$ 6.11,R$ 0.2M/dia,4.5,0.81,-3.6%,18.1%,15.5%,48.70,29.2,4.3,37.4,74.0,,,14.4%,—,,🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf
 Dividendos,EQPA3,R$ 4.50,R$ 0.1M/dia,6.9,1.88,9.8%,27.1%,11.4%,28.73,31.7,3.3,37.8,75.3,,,12.2%,—,,🏷️ DESCONTO PROFUNDO,b623726c5340a92fbe57bcdfe6dbed8e0a24012b8f8d527b65795728bd4f2eaf

@@ -184,6 +184,11 @@
         "rotulo": "Divergência RSI Diário",
         "descricao": "Divergência de alta confirmada entre candles diários fechados; aciona o gatilho em conjunto com uma divergência semanal.",
         "exemplo": "Preço marca fundo igual ou mais baixo e RSI marca fundo mais alto."
+      },
+      "Tipo_FII": {
+        "rotulo": "Tipo de FII",
+        "descricao": "Classificação do fundo derivada do segmento informado pela fonte.",
+        "exemplo": "Logística → Tijolo; Títulos e Val. Mob. → Papel; Multicategoria → Híbrido."
       }
     },
     "visualizacao_indicadores": {

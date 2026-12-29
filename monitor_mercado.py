@@ -588,6 +588,42 @@ def limpar_numero_br(serie):
     return serie.apply(converter)
 
 
+def formatar_tipo_fii(segmento):
+    if (
+        not isinstance(segmento, str)
+        or not segmento.strip()
+        or segmento.strip() in ("—", "-")
+    ):
+        return "Não informado"
+
+    segmento = segmento.strip()
+    texto = segmento.casefold()
+    if "fundo de fundos" in texto or "fof" in texto:
+        tipo = "FOF"
+    elif any(chave in texto for chave in (
+        "título", "titulos", "val. mob.", "recebível", "recebivel", "papel",
+    )):
+        tipo = "Papel"
+    elif "multicategoria" in texto or "híbrido" in texto or "hibrido" in texto:
+        tipo = "Híbrido"
+    elif "desenvolvimento" in texto:
+        tipo = "Desenvolvimento"
+    elif "fiagro" in texto or "agro" in texto:
+        tipo = "Fiagro"
+    elif "outro" in texto:
+        tipo = "Outro"
+    elif any(chave in texto for chave in (
+        "tijolo", "logíst", "logist", "shopping", "escrit", "laje",
+        "varejo", "residencial", "industrial", "hotel", "hospital",
+        "educa", "agência", "agencia", "renda urbana", "comercial",
+        "imóv", "imov",
+    )):
+        tipo = "Tijolo"
+    else:
+        tipo = "Outro"
+    return f"{tipo} — {segmento}"
+
+
 def ler_tabela_fundamentus(url, headers):
     resp = requests.get(url, headers=headers, timeout=20)
     resp.raise_for_status()
@@ -701,6 +737,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['ROE_num']:.1f}%" if pd.notna(linha["ROE_num"]) else "—",
                     f"{linha['Margem_num']:.1f}%" if pd.notna(linha["Margem_num"]) else "—",
                     f"{linha['Div_PL_num']:.2f}" if pd.notna(linha["Div_PL_num"]) else "—",
+                    "—",
                     float(linha["Preco_num"]),
                 ))
             print(f"Fundamentus {classe_id} -> candidatos: {len(filtradas)}")
@@ -768,6 +805,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['Papel']}.SA", classe_id, 0,
                     f"{linha['DY_num']:.1f}%", "—", f"{linha['PVP_num']:.2f}",
                     f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
+                    formatar_tipo_fii(linha.get("Segmento")),
                     float(linha["Preco_num"]),
                 ))
         except Exception as erro:
@@ -862,7 +900,9 @@ def obter_universo_b3_dinamico():
             for _, linha in grupo.iterrows():
                 ativos.append((
                     f"{linha['ticker']}.SA", classe_id, 0, "—", "—", "—",
-                    "—", "—", "—", "—", "—", float(linha["Preco_num"]),
+                    "—", "—", "—", "—", "—",
+                    "Não informado" if cfg.get("fonte") == "fii_b3" else "—",
+                    float(linha["Preco_num"]),
                 ))
     except Exception as erro:
         print(f"Erro ao buscar ETFs e FIIs na brapi: {erro}")
@@ -2164,6 +2204,7 @@ def avaliar_ativo_mtf(
         "PL": info.get("pl", "—"),
         "PVP": info.get("pvp", "—"),
         "Vacancia": info.get("vacancia", "—"),
+        "Tipo_FII": info.get("tipo_fii", "—"),
         "Liquidez": info.get("liquidez", "—"),
         "Cresc_Receita": info.get("cresc_receita", "—"),
         "ROE": info.get("roe", "—"),
@@ -2804,7 +2845,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     for (
         ticker, categoria, _volume_minimo, dy_str, pl_str, pvp_str,
         vacancia_str, crescimento_str, roe_str, margem_str, divida_pl_str,
-        preco_referencia,
+        tipo_fii, preco_referencia,
     ) in candidatos:
         try:
             buscar_historico = lambda periodo: obter_dados_b3(
@@ -2836,6 +2877,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "pl": pl_str,
                 "pvp": pvp_str,
                 "vacancia": vacancia_str,
+                "tipo_fii": tipo_fii,
                 "cresc_receita": crescimento_str,
                 "roe": roe_str,
                 "margem": margem_str,
@@ -3064,6 +3106,11 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             coluna
             for coluna in [
                 "Ativo",
+                *(
+                    ["Tipo_FII"]
+                    if classe.get("fonte") == "fii_b3"
+                    else []
+                ),
                 *indicadores_visiveis,
                 "Status",
             ]

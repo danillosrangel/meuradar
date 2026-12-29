@@ -296,6 +296,7 @@
     const configuracao = obterConfiguracaoClasse(config, classeId, classe);
     return [
       "Ativo",
+      ...(classe.fonte === "fii_b3" ? ["Tipo_FII"] : []),
       ...Object.entries(configuracao.indicadores_prontos || {})
         .filter(([, estado]) => estado.exibir)
         .map(([id]) => id),
@@ -1391,9 +1392,16 @@
 
   function renderizarTabelas(config, ativos) {
     const container = document.getElementById("tabelas-container");
-    const dadosDesatualizados = ativos.some(linha => !linha.Detalhes_Status);
+    const tipoFiiAusente = Object.entries(config.classes || {}).some(
+      ([classeId, classe]) => classe.fonte === "fii_b3" && ativos.some(
+        linha => linha.Classe === classeId &&
+          (!linha.Tipo_FII || linha.Tipo_FII === "—")
+      )
+    );
+    const dadosDesatualizados =
+      tipoFiiAusente || ativos.some(linha => !linha.Detalhes_Status);
     if (dadosDesatualizados) {
-      container.innerHTML = '<div class="empty-msg">Aguardando a próxima varredura com o novo algoritmo de alertas.</div>';
+      container.innerHTML = '<div class="empty-msg">Aguardando a próxima varredura para atualizar os dados da tabela.</div>';
       return;
     }
     const linhasPainel = normalizarLinhasPainel(ativos);

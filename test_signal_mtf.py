@@ -635,6 +635,39 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(csv.loc[0, "rsi_1"], 40.0)
         self.assertEqual(csv.loc[0, "srsi_2"], 20.0)
 
+    def test_fii_markdown_always_shows_fund_type(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "fii_b3"
+        )
+        classe = {
+            **monitor.CONFIG_CLASSES[classe_id],
+            "indicadores_prontos": {},
+            "indicadores_criados": [],
+        }
+        registro = {
+            "Classe": classe_id,
+            "Ativo": "TEST11",
+            "Tipo_FII": "Papel — Títulos e Val. Mob.",
+            "Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+        }
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                with patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}):
+                    monitor.salvar_painel_e_resumo(
+                        [registro], {}, "2026-12-29", "12:00"
+                    )
+                with open("painel_mercado.md", encoding="utf-8") as arquivo:
+                    markdown = arquivo.read()
+                csv = pd.read_csv("painel_mercado.csv")
+            finally:
+                os.chdir(anterior)
+        self.assertIn("Tipo de FII", markdown)
+        self.assertIn("Papel — Títulos e Val. Mob.", markdown)
+        self.assertEqual(csv.loc[0, "Tipo_FII"], "Papel — Títulos e Val. Mob.")
+
     def test_export_prioritizes_active_triggers_and_keeps_details_in_status(self):
         classe = {**monitor.CONFIG_CLASSES[self.classe_id],
                   "indicadores_prontos": {}, "indicadores_criados": []}

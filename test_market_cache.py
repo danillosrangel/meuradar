@@ -222,6 +222,43 @@ class MarketCacheTests(unittest.TestCase):
             candidatos = monitor.obter_universo_b3_dinamico()
         self.assertEqual([item[0] for item in candidatos], ["TOTS3.SA"])
 
+    def test_fii_universe_includes_type_from_fundamentus_segment(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "fii_b3"
+        )
+        fiis = pd.DataFrame([{
+            "Papel": "TRXF11",
+            "Segmento": "Multicategoria",
+            "Cotação": "47,50",
+            "Liquidez": "50.795.300",
+            "Dividend Yield": "24,5%",
+            "P/VP": "0,49",
+            "Vacância Média": "0,00%",
+        }])
+        resposta = Mock()
+        resposta.json.return_value = {"stocks": []}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: monitor.CONFIG_CLASSES[classe_id]}),
+            patch.object(monitor, "ler_tabela_fundamentus", return_value=fiis),
+            patch.object(monitor.requests, "get", return_value=resposta),
+        ):
+            candidatos = monitor.obter_universo_b3_dinamico()
+        trxf11 = next(item for item in candidatos if item[0] == "TRXF11.SA")
+        self.assertEqual(trxf11[11], "Híbrido — Multicategoria")
+
+    def test_fii_type_classification_handles_fund_categories(self):
+        casos = {
+            "Títulos e Val. Mob.": "Papel — Títulos e Val. Mob.",
+            "Logística": "Tijolo — Logística",
+            "Fundo de Fundos": "FOF — Fundo de Fundos",
+            "Multicategoria": "Híbrido — Multicategoria",
+            "": "Não informado",
+        }
+        for segmento, esperado in casos.items():
+            with self.subTest(segmento=segmento):
+                self.assertEqual(monitor.formatar_tipo_fii(segmento), esperado)
+
     def test_invalid_liquidity_period_or_timeframe_is_rejected(self):
         for campo, valor in (
             ("periodo", 0), ("periodo", 1001),
@@ -471,7 +508,7 @@ class MarketCacheTests(unittest.TestCase):
         )
         candidato = (
             "ABC.SA", classe_id, 1000, "—", "—", "—", "—",
-            "—", "—", "—", "—", 100.0,
+            "—", "—", "—", "—", "—", 100.0,
         )
         with (
             patch.object(
@@ -493,7 +530,10 @@ class MarketCacheTests(unittest.TestCase):
             classe for classe, config in monitor.CONFIG_CLASSES.items()
             if config.get("fonte") == "acoes_b3"
         )
-        candidato = ("ABC.SA", classe_id, 0, "—", "—", "—", "—", "—", "—", "—", "—", 10.0)
+        candidato = (
+            "ABC.SA", classe_id, 0, "—", "—", "—", "—",
+            "—", "—", "—", "—", "—", 10.0,
+        )
         with (
             patch.object(monitor, "obter_universo_b3_dinamico", return_value=[candidato]),
             patch.object(monitor, "obter_historico_diario_cacheado", return_value=None),
@@ -516,7 +556,7 @@ class MarketCacheTests(unittest.TestCase):
         }
         candidatos = [
             (f"{ticker}.SA", classe_id, 0, "—", "—", "—", "—",
-             "—", "—", "—", "—", 10.0)
+             "—", "—", "—", "—", "—", 10.0)
             for ticker in statuses
         ]
         historico = pd.DataFrame(
@@ -549,6 +589,7 @@ class MarketCacheTests(unittest.TestCase):
                 if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
             }
             required = monitor.colunas_obrigatorias_cache(classes)
+            self.assertIn("Tipo_FII", required)
             pd.DataFrame(columns=sorted(required)).to_csv(
                 "painel_mercado.csv", index=False
             )

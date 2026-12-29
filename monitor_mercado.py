@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
+from painel_cache import hash_config_geracao, painel_compativel, registrar_painel
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -597,20 +598,7 @@ CFG_INDICADORES = CFG_CONFIG["indicadores"]
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
-HASH_CONFIG_GERACAO = hashlib.sha256(
-    json.dumps(
-        {
-            "geral": CFG_GERAL,
-            "indicadores": CFG_INDICADORES,
-            "perfis_filtros": CFG_PERFIS_FILTROS,
-            "classes": CFG_CONFIG["classes"],
-            "sinais_entrada": CFG_SINAIS_ENTRADA,
-            "formato_condicoes_indicadores": 2,
-        },
-        sort_keys=True,
-        ensure_ascii=False,
-    ).encode("utf-8")
-).hexdigest()
+HASH_CONFIG_GERACAO = hash_config_geracao(CFG_CONFIG)
 
 
 def filtro_ativo(cfg_classe, indicador):
@@ -3878,9 +3866,7 @@ def verificar_comando_start(historico):
                 f"🕒 *Como funcionam as mensagens aqui:*\n"
                 f"• *1. Boas-vindas (/start):* Envia este link direto para o painel (dica: fixe esta mensagem no topo do chat).\n"
                 f"• *2. Gatilho de aporte:* pré-requisitos mensal, semanal e trava diária aprovados, seguidos de ignição semanal, cruzamento diário em fundo semanal ou divergências semanal e diária.\n"
-                f"  ↳ *Criptomoedas:* Monitoradas 24h por dia, 7 dias por semana.\n"
-                f"  ↳ *B3 (Ações, FIIs e ETFs):* Monitoradas durante o pregão.\n"
-                f"  ↳ *Ações dos EUA (S&P 500):* Monitoradas durante o pregão americano."
+                f"  ↳ Uma varredura ocorre quando os filtros mudam; sem alterações, o painel é reutilizado e não há novos alertas."
             )
             requests.post(
                 "https://" + "api.telegram.org/bot" + TELEGRAM_TOKEN + "/sendMessage",
@@ -3900,6 +3886,11 @@ def verificar_comando_start(historico):
 
 
 def main():
+    # Sem alteração nos filtros, mantém os dados e não consulta mercado ou Telegram.
+    if painel_compativel(CFG_CONFIG):
+        print("Filtros sem alterações: reutilizando o painel existente, sem novas consultas.")
+        return
+
     atualizar_indicadores_juros()
     agora_br = datetime.now(ZoneInfo("America/Sao_Paulo"))
     hoje_str = agora_br.strftime("%Y-%m-%d")
@@ -3933,6 +3924,7 @@ def main():
         hoje_str,
         hora_atual,
     )
+    registrar_painel(CFG_CONFIG)
 
 
 def buscar_taxa_bcb(url):

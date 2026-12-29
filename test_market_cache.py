@@ -1,7 +1,10 @@
 import os
 import copy
+import json
 import tempfile
 import unittest
+import subprocess
+import sys
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
@@ -11,6 +14,7 @@ os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
 os.environ.setdefault("CHAT_ID", "0")
 
 import monitor_mercado as monitor
+import painel_cache
 
 
 class MarketCacheTests(unittest.TestCase):
@@ -22,6 +26,89 @@ class MarketCacheTests(unittest.TestCase):
     def tearDown(self):
         monitor.DIR_CACHE_MERCADO = self.original_cache_dir
         self.temp_dir.cleanup()
+
+    def test_existing_panel_is_reused_and_changes_in_search_invalidate_it(self):
+        diretorio = self.temp_dir.name
+        csv_painel = os.path.join(diretorio, "painel_mercado.csv")
+        markdown = os.path.join(diretorio, "painel_mercado.md")
+        with open(csv_painel, "w", encoding="utf-8") as arquivo:
+            arquivo.write("Classe,Hash_Config_Geracao\nCripto," + monitor.HASH_CONFIG_GERACAO + "\n")
+        with open(markdown, "w", encoding="utf-8") as arquivo:
+            arquivo.write("Painel")
+
+        # A versão anterior ao comprovante continua reutilizável.
+        self.assertTrue(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
+        painel_cache.registrar_painel(monitor.CFG_CONFIG, diretorio)
+        config = copy.deepcopy(monitor.CFG_CONFIG)
+        perfil = config["perfis_filtros"]["perfil_cripto"]
+        perfil["indicadores_prontos"]["Preco"]["exibir"] = False
+        config["sinais_entrada"]["mensagens"]["status"]["mensal"] = "Outro texto: {motivos}"
+        config["macro"]["cenario_juros"] = "Outro contexto"
+        self.assertTrue(painel_cache.painel_compativel(config, diretorio))
+
+        perfil["indicadores_prontos"]["Liquidez"]["filtro"]["valor"] += 1
+        self.assertFalse(painel_cache.painel_compativel(config, diretorio))
+        with open(csv_painel, "a", encoding="utf-8") as arquivo:
+            arquivo.write("incompleto")
+        self.assertFalse(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
+
+    def test_empty_panel_needs_a_valid_completion_record(self):
+        diretorio = self.temp_dir.name
+        with open(os.path.join(diretorio, "painel_mercado.csv"), "w", encoding="utf-8") as arquivo:
+            arquivo.write("Classe,Hash_Config_Geracao\n")
+        with open(os.path.join(diretorio, "painel_mercado.md"), "w", encoding="utf-8") as arquivo:
+            arquivo.write("Nenhum ativo aprovado")
+        self.assertFalse(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
+        painel_cache.registrar_painel(monitor.CFG_CONFIG, diretorio)
+        self.assertTrue(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
+        os.remove(os.path.join(diretorio, "painel_mercado.md"))
+        self.assertFalse(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
+
+    def test_workflow_comparison_detects_a_filter_changed_during_scan(self):
+        anterior = os.path.join(self.temp_dir.name, "anterior.json")
+        atual = os.path.join(self.temp_dir.name, "atual.json")
+        config = copy.deepcopy(monitor.CFG_CONFIG)
+        with open(anterior, "w", encoding="utf-8") as arquivo:
+            json.dump(config, arquivo)
+        config["perfis_filtros"]["perfil_cripto"]["indicadores_prontos"]["Liquidez"]["filtro"]["valor"] += 1
+        with open(atual, "w", encoding="utf-8") as arquivo:
+            json.dump(config, arquivo)
+        resultado = subprocess.run(
+            [sys.executable, painel_cache.__file__, "comparar", anterior, atual],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertEqual(resultado.stdout.strip(), "false")
+
+    def test_main_skips_market_and_telegram_when_panel_is_current(self):
+        with (
+            patch.object(monitor, "painel_compativel", return_value=True),
+            patch.object(monitor, "atualizar_indicadores_juros") as juros,
+            patch.object(monitor, "verificar_comando_start") as telegram,
+            patch.object(monitor, "coletar_e_alertar_criptos") as cripto,
+            patch.object(monitor, "coletar_e_alertar_b3") as b3,
+            patch.object(monitor, "coletar_e_alertar_acoes_americanas") as americanas,
+        ):
+            monitor.main()
+        for chamada in (juros, telegram, cripto, b3, americanas):
+            chamada.assert_not_called()
+
+    def test_main_scans_and_records_only_after_panel_is_written(self):
+        etapas = []
+        with (
+            patch.object(monitor, "painel_compativel", return_value=False),
+            patch.object(monitor, "atualizar_indicadores_juros"),
+            patch.object(monitor, "carregar_historico", return_value={}),
+            patch.object(monitor.os.path, "exists", return_value=True),
+            patch.object(monitor, "salvar_historico"),
+            patch.object(monitor, "verificar_comando_start"),
+            patch.object(monitor, "coletar_e_alertar_criptos", return_value=[{"Ativo": "BTC"}]),
+            patch.object(monitor, "coletar_e_alertar_b3", return_value=[]),
+            patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]),
+            patch.object(monitor, "salvar_painel_e_resumo", side_effect=lambda *args: etapas.append("painel")),
+            patch.object(monitor, "registrar_painel", side_effect=lambda *args: etapas.append("estado")),
+        ):
+            monitor.main()
+        self.assertEqual(etapas, ["painel", "estado"])
 
     def test_liquidity_uses_configured_period_and_timeframe(self):
         dias = pd.bdate_range("2026-01-05", periods=10)

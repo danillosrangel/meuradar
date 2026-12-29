@@ -6,6 +6,9 @@ on:
     # Roda no minuto zero de cada hora.
     - cron: '0 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [config_filtros.json]
 
 permissions:
   contents: write
@@ -30,10 +33,27 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
+      - name: Atualizar código e filtros
+        run: git pull --ff-only origin main
+
+      # Evita instalar dependências e consultar serviços se o painel ainda corresponde aos filtros.
+      - name: Verificar se o painel pode ser reutilizado
+        id: painel
+        run: |
+          resultado="$(python painel_cache.py verificar)"
+          echo "$resultado" >> "$GITHUB_OUTPUT"
+          if [ "$resultado" = "reutilizar=true" ]; then
+            echo "Filtros iguais: painel reutilizado, sem consultas de mercado."
+          else
+            echo "Filtros diferentes ou painel indisponível: iniciando nova varredura."
+          fi
+
       - name: Preparar cache de mercado
+        if: steps.painel.outputs.reutilizar != 'true'
         run: mkdir -p .market_cache
 
       - name: Restaurar cache de dados de mercado
+        if: steps.painel.outputs.reutilizar != 'true'
         uses: actions/cache@v4
         with:
           path: .market_cache
@@ -42,34 +62,47 @@ jobs:
             market-data-${{ runner.os }}-${{ github.ref_name }}-
 
       - name: Instalar bibliotecas
+        if: steps.painel.outputs.reutilizar != 'true'
         run: pip install -r requirements.txt
 
-      - name: Atualizar código antes da varredura
-        run: git pull --ff-only origin main
-
       - name: Validar monitor e cache
+        if: steps.painel.outputs.reutilizar != 'true'
         run: |
-          python -m py_compile monitor_mercado.py
+          python -m py_compile monitor_mercado.py painel_cache.py
           python -m unittest discover -s . -p 'test_*.py'
 
       - name: Rodar varredura de mercado
+        if: steps.painel.outputs.reutilizar != 'true'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
         run: python monitor_mercado.py
 
       - name: Salvar memória de alertas do dia
+        if: steps.painel.outputs.reutilizar != 'true'
         run: |
           git config --local user.email "github-actions[bot]@https://github.com"
           git config --local user.name "github-actions[bot]"
 
           snapshot_dir="$(mktemp -d)"
-          cp alertas_enviados.json painel_mercado.md painel_mercado.csv config_filtros.json "$snapshot_dir/"
+          cp alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json "$snapshot_dir/"
+
+          # A publicação usa uma cópia isolada, sem descartar arquivos alterados pela varredura.
+          git fetch origin main
+          git worktree add --detach "$snapshot_dir/publicacao" origin/main
+          cd "$snapshot_dir/publicacao"
 
           for attempt in 1 2 3; do
             git fetch origin main
             git switch --detach "origin/main"
-            cp "$snapshot_dir/alertas_enviados.json" "$snapshot_dir/painel_mercado.md" "$snapshot_dir/painel_mercado.csv" .
+
+            # Uma alteração concorrente dispara outra execução; não publique resultados antigos.
+            filtros_iguais="$(python painel_cache.py comparar "$snapshot_dir/config_filtros.json" config_filtros.json)"
+            if [ "$filtros_iguais" != "true" ]; then
+              echo "Os filtros mudaram durante a varredura; aguardando a próxima execução."
+              exit 0
+            fi
+            cp "$snapshot_dir/alertas_enviados.json" "$snapshot_dir/painel_mercado.md" "$snapshot_dir/painel_mercado.csv" "$snapshot_dir/estado_painel.json" .
 
             JUROS_CONFIG="$snapshot_dir/config_filtros.json" python - <<'PY'
           import json
@@ -95,7 +128,7 @@ jobs:
               arquivo.write("\n")
           PY
 
-            git add alertas_enviados.json painel_mercado.md painel_mercado.csv config_filtros.json
+            git add alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json
             if git diff --cached --quiet; then
               echo "Nenhuma alteração para publicar."
               exit 0

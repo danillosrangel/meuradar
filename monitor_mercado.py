@@ -2226,7 +2226,7 @@ def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
         f.write("\n".join(blocos_md))
 
 
-def metadados_indicador(classe_id, identificador):
+def metadados_indicador(classe_id, identificador, incluir_parametros=False):
     classe = CONFIG_CLASSES[classe_id]
     criado = next(
         (
@@ -2239,7 +2239,7 @@ def metadados_indicador(classe_id, identificador):
         definicao = CFG_INDICADORES["criados"][criado["tipo"]]
         tempo = definicao["timeframes"][criado["timeframe"]]
         rotulo = definicao.get("rotulo", criado["tipo"])
-        if definicao.get("exibir_parametros_no_rotulo", True):
+        if definicao.get("exibir_parametros_no_rotulo", True) or incluir_parametros:
             rotulo = f"{rotulo} {criado['periodo']} {tempo['abreviatura']}"
         unidade = (
             classe.get("moeda", definicao.get("unidade", ""))
@@ -2352,7 +2352,9 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         ]
         tabela = df_export[df_export["Classe"] == classe_id][colunas_classe]
         tabela = tabela.rename(columns={
-            coluna: metadados_indicador(classe_id, coluna)["rotulo"]
+            coluna: metadados_indicador(
+                classe_id, coluna, incluir_parametros=True
+            )["rotulo"]
             for coluna in indicadores_visiveis
         })
         linhas.append(

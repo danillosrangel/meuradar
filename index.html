@@ -181,14 +181,14 @@
     return unidades[classe.fonte] || definicao.unidade || "";
   }
 
-  function obterRotuloIndicador(config, classe, id, grupo) {
+  function obterRotuloIndicador(config, classe, id, grupo, incluirParametros = false) {
     const definicao = obterDefinicaoIndicador(config, grupo || "prontos", id);
     const estado = grupo === "criados"
       ? classe
       : (classe.indicadores_prontos || {})[id] || {};
     let rotulo = estado.rotulo || definicao.rotulo || id;
     if (grupo === "criados") {
-      if (definicao.exibir_parametros_no_rotulo === false) {
+      if (definicao.exibir_parametros_no_rotulo === false && !incluirParametros) {
         rotulo = definicao.rotulo || estado.tipo || id;
       } else {
         const timeframe = definicao.timeframes &&
@@ -209,13 +209,19 @@
     return `${definicao.descricao || ""} Período ${classe.periodo}; gráfico ${timeframe ? timeframe.rotulo : classe.timeframe}.`;
   }
 
-  function obterMetadadosIndicador(config, classeId, coluna) {
+  function obterMetadadosIndicador(config, classeId, coluna, incluirParametros = false) {
     const classe = config.classes[classeId];
     const criado = (classe.indicadores_criados || [])
       .find(indicador => indicador.id === coluna);
     return criado
       ? {
-        rotulo: obterRotuloIndicador(config, criado, criado.tipo, "criados"),
+        rotulo: obterRotuloIndicador(
+          config,
+          incluirParametros ? { ...criado, fonte: classe.fonte } : criado,
+          criado.tipo,
+          "criados",
+          incluirParametros
+        ),
         descricao: obterDescricaoIndicador(config, criado, criado.tipo, "criados")
       }
       : {
@@ -1320,7 +1326,7 @@
         ? `<div class="table-tools"><span>A ordenação altera somente a visualização dos dados recebidos do CSV.</span><span>${linhas.length} ativos</span>
             <button class="secondary" type="button" data-clear-order="${escaparHtml(classeId)}">Limpar ordenação</button></div>
           <table><thead><tr>${colunas.map(coluna => {
-            const meta = obterMetadadosIndicador(config, classeId, coluna);
+            const meta = obterMetadadosIndicador(config, classeId, coluna, true);
             return `<th><button class="sort-button" type="button" data-sort-table="${escaparHtml(classeId)}" data-sort-column="${escaparHtml(coluna)}">${escaparHtml(meta.rotulo || coluna)} ↕</button></th>`;
           }).join("")}</tr></thead><tbody data-table-body="${escaparHtml(classeId)}">
             ${linhasOrdenadas.map(linha => `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}

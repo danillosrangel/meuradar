@@ -1022,7 +1022,7 @@
           "filtro": {
             "ativo": true,
             "operador": "between",
-            "min": 0.7,
+            "min": 0.45,
             "max": 1.05
           }
         },

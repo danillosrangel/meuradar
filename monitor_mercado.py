@@ -39,99 +39,6 @@ HEADERS_FUNDAMENTUS = {
     "Referer": "https://www.fundamentus.com.br/",
 }
 
-CONFIG_PADRAO = {
-    "geral": {
-        "rsi_periodo": 14,
-        "k_suavizacao": 3,
-        "d_suavizacao": 3,
-    },
-    "legendas_status": [
-        {
-            "selo": "🟢 COMPRA MTF",
-            "descricao": "Estrutura mensal aprovada por RSI >= 50 ou divergência altista; exige oportunidade semanal e gatilho diário por cruzamento K>D ou divergência diária, bloqueando StochRSI K diário >= 80.",
-        },
-    ],
-    "indicadores": {
-        "EMA": {
-            "rotulo": "EMA",
-            "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
-            "tempos_graficos": {
-                "1d": {"abreviatura": "D", "rotulo": "diário"},
-                "1wk": {"abreviatura": "S", "rotulo": "semanal"},
-                "1mo": {"abreviatura": "M", "rotulo": "mensal"},
-            },
-        }
-    },
-    "macro": {
-        "cenario_juros": "Juros Elevados / Transição para Corte (Copom)",
-        "foco_alocacao": "Carteira Dinâmica: Travar taxas na Renda Fixa (IRFM11/IMAB11) e acumular Ações e FIIs descontados antes da queda da Selic.",
-        "decisao_juros": {
-            "Crescimento": "✅ SIM (Acumular antes da queda da Selic) — Juros caindo aliviam dívidas e impulsionam empresas de crescimento.",
-            "Dividendos": "✅ SIM (Travar Yields altos agora) — Juros altos favorecem bancos/seguros; queda da Selic valoriza as ações.",
-            "FII": "✅ SIM (Priorizar Tijolo descontado) — A queda da Selic é o principal gatilho de valorização das cotas de FIIs.",
-            "ETF": "✅ SIM (Travar taxas prefixadas/IPCA+) — Comprar antes dos cortes do Copom gera ganho na marcação a mercado.",
-            "Cripto": "⚖️ NEUTRO / PROTEÇÃO (Manter aporte regular) — Depende mais dos juros nos EUA (Fed) e funciona como proteção em dólar.",
-        },
-    },
-    "alocacao_pilares": {"Acoes": 25, "FII": 25, "ETF": 25, "Cripto": 25},
-}
-
-
-TEMPOS_GRAFICOS_EMA = {
-    "1d": {"abreviatura": "D", "rotulo": "diário"},
-    "1wk": {"abreviatura": "S", "rotulo": "semanal"},
-    "1mo": {"abreviatura": "M", "rotulo": "mensal"},
-}
-
-
-def normalizar_emas_configuradas(emas):
-    if not isinstance(emas, list):
-        raise ValueError("A configuração de EMAs deve ser uma lista.")
-
-    normalizadas = []
-    ids = set()
-    for ema in emas:
-        if not isinstance(ema, dict):
-            raise ValueError("Cada configuração de EMA deve ser um objeto.")
-
-        identificador = ema.get("id")
-        periodo = ema.get("periodo")
-        timeframe = ema.get("timeframe")
-        condicao = ema.get("condicao")
-        filtrar = ema.get("filtrar", False)
-
-        if not isinstance(identificador, str) or not re.fullmatch(
-            r"ema_[1-9]\d*", identificador
-        ):
-            raise ValueError("A configuração de EMA contém um identificador inválido.")
-        if identificador in ids:
-            raise ValueError(f"Identificador de EMA duplicado: {identificador}.")
-        if (
-            isinstance(periodo, bool)
-            or not isinstance(periodo, (int, float))
-            or not float(periodo).is_integer()
-            or not 1 <= periodo <= 1000
-        ):
-            raise ValueError(f"Período inválido para a EMA {identificador}.")
-        if timeframe not in TEMPOS_GRAFICOS_EMA:
-            raise ValueError(f"Tempo gráfico inválido para a EMA {identificador}.")
-        if condicao not in ("acima", "abaixo"):
-            raise ValueError(f"Condição inválida para a EMA {identificador}.")
-        if not isinstance(filtrar, bool):
-            raise ValueError(f"Opção de filtro inválida para a EMA {identificador}.")
-
-        ids.add(identificador)
-        normalizadas.append(
-            {
-                "id": identificador,
-                "periodo": int(periodo),
-                "timeframe": timeframe,
-                "condicao": condicao,
-                "filtrar": filtrar,
-            }
-        )
-    return normalizadas
-
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
@@ -141,6 +48,7 @@ def carregar_config():
         dados = json.load(arquivo)
     obrigatorios = (
         "geral",
+        "cache_mercado",
         "sinais_entrada",
         "legendas_status",
         "macro",
@@ -160,6 +68,14 @@ def carregar_config():
 
 
 def validar_configuracao(configuracao):
+    cache_mercado = configuracao.get("cache_mercado")
+    if not isinstance(cache_mercado, dict) or any(
+        isinstance(cache_mercado.get(chave), bool)
+        or not isinstance(cache_mercado.get(chave), int)
+        or not 1 <= cache_mercado[chave] <= 365
+        for chave in ("dias_sem_historico", "dias_historico_curto")
+    ):
+        raise ValueError("Os prazos de reavaliação de históricos devem ter entre 1 e 365 dias.")
     indicadores = configuracao["indicadores"]
     operadores = indicadores["operadores"]
     prontos = indicadores["prontos"]
@@ -575,6 +491,7 @@ def validar_configuracao(configuracao):
 
 CFG_CONFIG = carregar_config()
 CFG_GERAL = CFG_CONFIG["geral"]
+CFG_CACHE_MERCADO = CFG_CONFIG["cache_mercado"]
 CFG_LEGENDAS = CFG_CONFIG["legendas_status"]
 CFG_MACRO = CFG_CONFIG["macro"]
 CFG_ALOCACAO = CFG_CONFIG["alocacao_pilares"]
@@ -599,10 +516,6 @@ RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
 HASH_CONFIG_GERACAO = hash_config_geracao(CFG_CONFIG)
-
-
-def filtro_ativo(cfg_classe, indicador):
-    return cfg_classe.get("filtros_ativos", {}).get(indicador, True)
 
 
 def avaliar_regra(valor, regra, preco=None):
@@ -656,14 +569,6 @@ def aplicar_filtros_configuraveis(
     return df[mascara]
 
 
-def aplicar_filtros_indicadores(df, cfg_classe, regras):
-    mascara = pd.Series(True, index=df.index, dtype=bool)
-    for indicador, condicao in regras:
-        if filtro_ativo(cfg_classe, indicador):
-            mascara &= condicao
-    return df[mascara]
-
-
 def limpar_numero_br(serie):
     def converter(val):
         if pd.isna(val):
@@ -703,264 +608,6 @@ def ler_tabela_fundamentus(url, headers):
     raise ValueError(
         "Resposta do Fundamentus sem tabela de ativos com a coluna Papel."
     )
-
-
-def _obter_universo_b3_dinamico_antigo():
-    headers = HEADERS_FUNDAMENTUS
-    ativos_categorizados = []
-    acoes_conhecidas = set()
-
-    try:
-        url_acoes = "https://www.funda" + "mentus.com.br/resultado.php"
-        df_acoes = ler_tabela_fundamentus(url_acoes, headers)
-
-        df_acoes["Papel"] = df_acoes["Papel"].astype(str).str.strip()
-        acoes_conhecidas = set(df_acoes["Papel"].unique())
-        df_acoes["Liq_num"] = limpar_numero_br(df_acoes["Liq.2meses"])
-        df_acoes["DY_num"] = limpar_numero_br(df_acoes["Div.Yield"])
-        df_acoes["ROE_num"] = limpar_numero_br(df_acoes["ROE"])
-        df_acoes["Cresc_num"] = limpar_numero_br(df_acoes["Cresc. Rec.5a"])
-        df_acoes["PL_num"] = limpar_numero_br(df_acoes["P/L"])
-        df_acoes["PVP_num"] = limpar_numero_br(df_acoes["P/VP"])
-        df_acoes["Margem_num"] = limpar_numero_br(df_acoes["Mrg. Líq."])
-        col_divida = [c for c in df_acoes.columns if "Brut" in str(c)][0]
-        df_acoes["Div_PL_num"] = limpar_numero_br(df_acoes[col_divida])
-
-        # --- FILTRO ISOLADO 1: AÇÕES PAGADORAS DE DIVIDENDOS (Com teto de P/L e P/VP) ---
-        cfg_div = CONFIG_CLASSES["Dividendos"]
-        acoes_dividendos = aplicar_filtros_indicadores(
-            df_acoes,
-            cfg_div,
-            [
-                ("liquidez", df_acoes["Liq_num"] >= cfg_div["liq_min"]),
-                ("pl", df_acoes["PL_num"].between(0.1, cfg_div["pl_max"])),
-                ("pvp", df_acoes["PVP_num"].between(0.1, cfg_div["pvp_max"])),
-                (
-                    "dy",
-                    df_acoes["DY_num"].between(
-                        cfg_div["dy_min"], cfg_div["dy_max"]
-                    ),
-                ),
-                ("roe", df_acoes["ROE_num"] >= cfg_div["roe_min"]),
-                ("divida_pl", df_acoes["Div_PL_num"] <= cfg_div["div_pl_max"]),
-            ],
-        )
-        divs = (
-            acoes_dividendos.sort_values(
-                by=["DY_num", "ROE_num"], ascending=[False, False]
-            )
-            .drop_duplicates(subset=["Papel"])
-            .head(cfg_div["top_n"])
-        )
-        for _, row in divs.iterrows():
-            ativos_categorizados.append(
-                (
-                    f"{row['Papel']}.SA",
-                    "Dividendos",
-                    cfg_div["liq_min"] if filtro_ativo(cfg_div, "liquidez") else 0,
-                    f"{row['DY_num']:.1f}%",
-                    f"{row['PL_num']:.1f}",
-                    f"{row['PVP_num']:.1f}",
-                    "—",
-                    f"{row['Cresc_num']:.1f}%",
-                    f"{row['ROE_num']:.1f}%",
-                    f"{row['Margem_num']:.1f}%",
-                    f"{row['Div_PL_num']:.2f}",
-                )
-            )
-
-        # --- FILTRO ISOLADO 2: AÇÕES DE CRESCIMENTO (Com teto de P/L) ---
-        cfg_cresc = CONFIG_CLASSES["Crescimento"]
-        acoes_crescimento = aplicar_filtros_indicadores(
-            df_acoes,
-            cfg_cresc,
-            [
-                ("liquidez", df_acoes["Liq_num"] >= cfg_cresc["liq_min"]),
-                ("pl", df_acoes["PL_num"].between(0.1, cfg_cresc["pl_max"])),
-                (
-                    "crescimento_receita",
-                    df_acoes["Cresc_num"] >= cfg_cresc["cresc_min"],
-                ),
-                ("roe", df_acoes["ROE_num"] >= cfg_cresc["roe_min"]),
-                ("margem", df_acoes["Margem_num"] >= cfg_cresc["margem_min"]),
-            ],
-        )
-        cresc = (
-            acoes_crescimento.sort_values(
-                by=["ROE_num", "Cresc_num"], ascending=[False, False]
-            )
-            .drop_duplicates(subset=["Papel"])
-            .head(cfg_cresc["top_n"])
-        )
-        for _, row in cresc.iterrows():
-            ativos_categorizados.append(
-                (
-                    f"{row['Papel']}.SA",
-                    "Crescimento",
-                    cfg_cresc["liq_min"]
-                    if filtro_ativo(cfg_cresc, "liquidez")
-                    else 0,
-                    "—",
-                    f"{row['PL_num']:.1f}",
-                    f"{row['PVP_num']:.1f}",
-                    "—",
-                    f"{row['Cresc_num']:.1f}%",
-                    f"{row['ROE_num']:.1f}%",
-                    f"{row['Margem_num']:.1f}%",
-                    f"{row['Div_PL_num']:.2f}",
-                )
-            )
-
-        print(
-            f"Fundamentus Ações -> Dividendos: {len(divs)} | Crescimento: {len(cresc)}"
-        )
-    except Exception as e:
-        print(f"Erro ao buscar Ações no Fundamentus: {e}")
-
-    # --- FILTRO ISOLADO 3: FUNDOS IMOBILIÁRIOS (DY, P/VP E VACÂNCIA VIA FUNDAMENTUS) ---
-    cfg_fii = CONFIG_CLASSES["FII"]
-    fiis_adicionados = 0
-    try:
-        url_fiis = "https://www.funda" + "mentus.com.br/fii_resultado.php"
-        df_fiis = ler_tabela_fundamentus(url_fiis, headers)
-
-        if not df_fiis.empty:
-            df_fiis["Papel"] = df_fiis["Papel"].astype(str).str.strip()
-            col_liq_fii = [c for c in df_fiis.columns if "Liq" in str(c)][0]
-            col_dy_fii = [c for c in df_fiis.columns if "Yield" in str(c)][0]
-            col_pvp_fii = [c for c in df_fiis.columns if "P/VP" in str(c)][0]
-            col_vac_fii = [c for c in df_fiis.columns if "Vac" in str(c)][0]
-
-            df_fiis["Liq_num"] = limpar_numero_br(df_fiis[col_liq_fii])
-            df_fiis["DY_num"] = limpar_numero_br(df_fiis[col_dy_fii])
-            df_fiis["PVP_num"] = limpar_numero_br(df_fiis[col_pvp_fii])
-            df_fiis["Vac_num"] = limpar_numero_br(df_fiis[col_vac_fii])
-
-            fiis_filtrados = aplicar_filtros_indicadores(
-                df_fiis,
-                cfg_fii,
-                [
-                    ("liquidez", df_fiis["Liq_num"] >= cfg_fii["liq_min"]),
-                    (
-                        "dy",
-                        df_fiis["DY_num"].between(
-                            cfg_fii["dy_min"], cfg_fii["dy_max"]
-                        ),
-                    ),
-                    (
-                        "pvp",
-                        df_fiis["PVP_num"].between(
-                            cfg_fii["pvp_min"], cfg_fii["pvp_max"]
-                        ),
-                    ),
-                    ("vacancia", df_fiis["Vac_num"] <= cfg_fii["vacancia_max"]),
-                ],
-            )
-            fiis_ok = (
-                fiis_filtrados.sort_values(
-                    by=["DY_num", "Liq_num"], ascending=[False, False]
-                )
-                .drop_duplicates(subset=["Papel"])
-                .head(cfg_fii["top_n"])
-            )
-            for _, row in fiis_ok.iterrows():
-                ativos_categorizados.append(
-                    (
-                        f"{row['Papel']}.SA",
-                        "FII",
-                        cfg_fii["liq_min"]
-                        if filtro_ativo(cfg_fii, "liquidez")
-                        else 0,
-                        f"{row['DY_num']:.1f}%",
-                        "—",
-                        f"{row['PVP_num']:.2f}",
-                        f"{row['Vac_num']:.1f}%",
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                    )
-                )
-                fiis_adicionados += 1
-            print(f"Fundamentus FIIs -> Aprovados: {fiis_adicionados}")
-    except Exception as e:
-        print(f"Erro ao buscar FIIs no Fundamentus (usando fallback Brapi): {e}")
-
-    # --- FILTRO ISOLADO 4: ETFs E FALLBACK DE FIIs VIA BRAPI ---
-    cfg_etf = CONFIG_CLASSES["ETF"]
-    try:
-        url_brapi = "https://" + "brapi.dev" + "/api/quote/list"
-        resp_brapi = requests.get(url_brapi, timeout=20).json()
-
-        candidatos_fii = []
-        candidatos_etf = []
-
-        for item in resp_brapi.get("stocks", []):
-            ticker = str(item.get("stock", "")).strip()
-            nome = str(item.get("name", "")).upper()
-            tipo = str(item.get("type", "")).lower()
-            vol = item.get("volume", 0) or 0
-            preco = item.get("close", 0) or 0
-            vol_fin = vol * preco
-
-            if tipo == "fund" and ticker not in acoes_conhecidas:
-                if "FII" in nome:
-                    if (
-                        not filtro_ativo(cfg_fii, "liquidez")
-                        or vol_fin >= cfg_fii["liq_min"]
-                    ):
-                        candidatos_fii.append((vol_fin, f"{ticker}.SA"))
-                elif (
-                    not filtro_ativo(cfg_etf, "liquidez")
-                    or vol_fin >= cfg_etf["liq_min"]
-                ):
-                    candidatos_etf.append((vol_fin, f"{ticker}.SA"))
-
-        if fiis_adicionados == 0:
-            candidatos_fii.sort(key=lambda x: x[0], reverse=True)
-            for _, ticker_sa in candidatos_fii[: cfg_fii["top_n"]]:
-                ativos_categorizados.append(
-                    (
-                        ticker_sa,
-                        "FII",
-                        cfg_fii["liq_min"] if filtro_ativo(cfg_fii, "liquidez") else 0,
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                        "—",
-                    )
-                )
-            print(
-                f"Brapi Fallback FIIs -> {min(len(candidatos_fii), cfg_fii['top_n'])}"
-            )
-
-        candidatos_etf.sort(key=lambda x: x[0], reverse=True)
-        for _, ticker_sa in candidatos_etf[: cfg_etf["top_n"]]:
-            ativos_categorizados.append(
-                (
-                    ticker_sa,
-                    "ETF",
-                    cfg_etf["liq_min"] if filtro_ativo(cfg_etf, "liquidez") else 0,
-                    "—",
-                    "—",
-                    "—",
-                    "—",
-                    "—",
-                    "—",
-                    "—",
-                    "—",
-                )
-            )
-
-        print(f"Brapi -> ETFs: {min(len(candidatos_etf), cfg_etf['top_n'])}")
-    except Exception as e:
-        print(f"Erro ao buscar ETFs na brapi: {e}")
-
-    return ativos_categorizados
 
 
 def obter_universo_b3_dinamico():
@@ -1366,15 +1013,6 @@ def obter_candles_binance(simbolo, intervalo, limite=250):
     return df
 
 
-def obter_dados_yf(ticker, periodo, intervalo):
-    df = yf.download(
-        ticker, period=periodo, interval=intervalo, progress=False, auto_adjust=True
-    )
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    return df.dropna()
-
-
 def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     ticker_limpo = ticker_sa.replace(".SA", "")
 
@@ -1423,6 +1061,7 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
         interval=intervalo,
         progress=False,
         auto_adjust=True,
+        timeout=30,
     )
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
@@ -1444,7 +1083,9 @@ def caminho_cache_historico(fonte, ticker):
     return os.path.join(DIR_CACHE_MERCADO, "historicos", f"{identificador}.json")
 
 
-def ler_cache_historico(fonte, ticker, data_referencia, preco_referencia):
+def ler_cache_historico(
+    fonte, ticker, data_referencia, preco_referencia, somente_falha=False
+):
     caminho = caminho_cache_historico(fonte, ticker)
     if not os.path.exists(caminho):
         return None, "ausente"
@@ -1466,9 +1107,11 @@ def ler_cache_historico(fonte, ticker, data_referencia, preco_referencia):
         )
         if (
             cache.get("falha_ate", 0) > datetime.now(timezone.utc).timestamp()
-            and mesmo_preco
+            and (cache.get("motivo_falha") in ("sem_historico", "historico_curto") or mesmo_preco)
         ):
             return None, "falha_cacheada"
+        if somente_falha:
+            return None, "sem_falha_cacheada"
         dados = cache.get("historico")
         historico = (
             pd.read_json(StringIO(dados), orient="table")
@@ -1492,7 +1135,8 @@ def ler_cache_historico(fonte, ticker, data_referencia, preco_referencia):
 
 
 def salvar_cache_historico(
-    fonte, ticker, data_referencia, preco_referencia, historico, falha_ate=None
+    fonte, ticker, data_referencia, preco_referencia, historico, falha_ate=None,
+    motivo_falha=None,
 ):
     caminho = caminho_cache_historico(fonte, ticker)
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
@@ -1500,6 +1144,7 @@ def salvar_cache_historico(
         "data_referencia": data_referencia,
         "preco_referencia": preco_referencia,
         "falha_ate": falha_ate or 0,
+        "motivo_falha": motivo_falha,
         "historico": (
             historico.to_json(orient="table", date_format="iso")
             if historico is not None and not historico.empty
@@ -1557,9 +1202,10 @@ def obter_historico_diario_cacheado(
             data_referencia,
             preco_referencia,
             None,
-            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+            datetime.now(timezone.utc).timestamp() + CFG_CACHE_MERCADO["dias_sem_historico"] * 86400,
+            motivo_falha="sem_historico",
         )
-        print(f"Sem histórico útil para {ticker}; nova tentativa após 6 horas.")
+        print(f"{ticker}: histórico indisponível; consulta adiada por {CFG_CACHE_MERCADO['dias_sem_historico']} dias.")
         return None
     historico = mesclar_historicos(historico, atualizacao, max_barras)
     historico = historico.dropna(subset=["Close"])
@@ -1570,9 +1216,10 @@ def obter_historico_diario_cacheado(
             data_referencia,
             preco_referencia,
             None,
-            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+            datetime.now(timezone.utc).timestamp() + CFG_CACHE_MERCADO["dias_historico_curto"] * 86400,
+            motivo_falha="historico_curto",
         )
-        print(f"Histórico insuficiente para {ticker}; nova tentativa após 6 horas.")
+        print(f"{ticker}: apenas {len(historico)} de {minimo_barras} candles; reavaliação em {CFG_CACHE_MERCADO['dias_historico_curto']} dias.")
         return None
     salvar_cache_historico(
         fonte, ticker, data_referencia, preco_referencia, historico
@@ -1926,39 +1573,6 @@ def ultimo_cruzamento_srsi(k, d):
         if direcao:
             return f"{direcao}@{len(k) - 1 - indice}"
     return "sem_cruzamento"
-
-
-def obter_faixa_visual_sinal(familia, valor):
-    if valor is None:
-        return None
-    return next(
-        (
-            faixa
-            for faixa in CFG_SINAIS_ENTRADA["visualizacao_indicadores"][
-                familia
-            ]
-            if valor <= faixa["maximo"]
-        ),
-        None,
-    )
-
-
-def formatar_valor_sinal_markdown(familia, metadados, valor):
-    try:
-        numero = float(valor)
-    except (TypeError, ValueError):
-        return valor
-    if not math.isfinite(numero):
-        return valor
-
-    faixa = obter_faixa_visual_sinal(familia, numero)
-    if faixa is None:
-        return valor
-    ajuda = CFG_SINAIS_ENTRADA["mensagens"]["faixa_indicador"].format_map({**faixa, "valor": valor})
-    return (
-        f'<span title="{escape(ajuda, quote=True)}">'
-        f"{escape(faixa['icone'])} {escape(str(valor))}</span>"
-    )
 
 
 def avaliar_sinal_entrada(df_sem, df_dia, classe_id, agora=None):
@@ -2331,25 +1945,6 @@ def ler_condicoes_indicadores(valor):
     return condicoes
 
 
-def rotulo_ema(ema):
-    metadados = CFG_INDICADORES.get("EMA", CONFIG_PADRAO["indicadores"]["EMA"])
-    tempos = metadados.get("tempos_graficos", TEMPOS_GRAFICOS_EMA)
-    timeframe = tempos.get(ema["timeframe"], TEMPOS_GRAFICOS_EMA[ema["timeframe"]])
-    rotulo = metadados.get("rotulo", "EMA")
-    return f"{rotulo} {ema['periodo']} {timeframe['abreviatura']}"
-
-
-def descricao_ema(ema):
-    metadados = CFG_INDICADORES.get("EMA", CONFIG_PADRAO["indicadores"]["EMA"])
-    tempos = metadados.get("tempos_graficos", TEMPOS_GRAFICOS_EMA)
-    timeframe = tempos.get(ema["timeframe"], TEMPOS_GRAFICOS_EMA[ema["timeframe"]])
-    descricao = metadados.get("descricao", "Média móvel exponencial.")
-    return (
-        f"{descricao} Calculada com {ema['periodo']} períodos no gráfico "
-        f"{timeframe['rotulo']}. O filtro compara a cotação atual com essa média."
-    )
-
-
 def converter_valor_indicador(info, nome):
     valor = info.get(f"{nome}_num")
     if valor is not None:
@@ -2655,6 +2250,7 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     volumes_24h = {ativo[0]: ativo[1] for ativo in ativos}
     hoje_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     falhas_processamento = 0
+    historicos_validos = 0
     maior_historico = max(
         (
             cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("periodo", 20)
@@ -2683,6 +2279,7 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             )
             if df_dia is None:
                 continue
+            historicos_validos += 1
             df_sem = obter_candles_semanais_cacheados(simbolo, limite=250)
             if not df_sem.empty:
                 df_sem = df_sem.copy()
@@ -2711,9 +2308,9 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             falhas_processamento += 1
             print(f"Erro Cripto {simbolo}: {e}")
 
-    if simbolos and falhas_processamento == len(simbolos):
+    if simbolos and (falhas_processamento == len(simbolos) or not historicos_validos):
         raise RuntimeError(
-            f"Falha ao processar todos os {len(simbolos)} ativos de cripto; "
+            f"Nenhum histórico de cripto pôde ser processado entre {len(simbolos)} ativos; "
             "o painel não será atualizado com dados vazios."
         )
     return [
@@ -2844,6 +2441,11 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         print("S&P 500 fechado sem cache compatível; varredura externa ignorada.")
         return []
     simbolos = obter_constituintes_sp500()
+    # Um histórico ausente ou curto não deve causar novas consultas de fundamentos.
+    simbolos = [
+        simbolo for simbolo in simbolos
+        if ler_cache_historico("sp500", simbolo, hoje_ny, None, somente_falha=True)[1] != "falha_cacheada"
+    ]
     fundamentos = {}
     with ThreadPoolExecutor(max_workers=8) as executor:
         tarefas = [executor.submit(obter_info_acao_americana, simbolo) for simbolo in simbolos]
@@ -3013,7 +2615,8 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                         hoje_ny,
                         referencias_preco[simbolo],
                         None,
-                        datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+                        datetime.now(timezone.utc).timestamp() + CFG_CACHE_MERCADO["dias_sem_historico"] * 86400,
+                        motivo_falha="sem_historico",
                     )
                     continue
                 if tipo == "recente" and not atualizacao.empty:
@@ -3028,7 +2631,8 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                             hoje_ny,
                             referencias_preco[simbolo],
                             None,
-                            datetime.now(timezone.utc).timestamp() + 6 * 60 * 60,
+                            datetime.now(timezone.utc).timestamp() + CFG_CACHE_MERCADO["dias_historico_curto"] * 86400,
+                            motivo_falha="historico_curto",
                         )
                     else:
                         historicos[simbolo] = anterior
@@ -3041,6 +2645,11 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                     atualizacao.tail(1300),
                 )
                 historicos[simbolo] = atualizacao
+    if not any(not dados.empty for dados in historicos.values()):
+        raise RuntimeError(
+            "Nenhum histórico dos candidatos do S&P 500 está disponível; "
+            "o painel não será atualizado com dados vazios."
+        )
     for classe_id, cfg in classes:
         for candidato in candidatos_por_classe[classe_id]:
             simbolo = candidato["ticker"]
@@ -3099,15 +2708,6 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     ]
 
 
-def colunas_obrigatorias_cache_b3():
-    classes_b3 = {
-        classe_id
-        for classe_id, cfg in CONFIG_CLASSES.items()
-        if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
-    }
-    return colunas_obrigatorias_cache(classes_b3)
-
-
 def colunas_obrigatorias_cache(classes):
     colunas_indicadores = {
         identificador
@@ -3158,106 +2758,6 @@ def carregar_registros_cache_painel(classes):
     ).to_dict("records")
 
 
-def _coletar_e_alertar_b3_antigo(historico, hoje_str, hora_atual, pregao_aberto):
-    if not pregao_aberto and os.path.exists("painel_mercado.csv"):
-        try:
-            df_antigo = pd.read_csv("painel_mercado.csv")
-            if "Valuation" in df_antigo.columns:
-                valuation_legado = df_antigo["Valuation"].fillna("").astype(str)
-                for coluna, expressao in (
-                    ("PL", r"P/L:\s*([+-]?\d+(?:[.,]\d+)?)"),
-                    ("PVP", r"P/VP:\s*([+-]?\d+(?:[.,]\d+)?)"),
-                    ("Vacancia", r"Vac:\s*([+-]?\d+(?:[.,]\d+)?%?)"),
-                ):
-                    if coluna not in df_antigo.columns:
-                        df_antigo[coluna] = (
-                            valuation_legado.str.extract(
-                                expressao, flags=re.IGNORECASE, expand=False
-                            ).fillna("—")
-                        )
-                df_antigo = df_antigo.drop(columns=["Valuation"])
-
-            colunas_necessarias = colunas_obrigatorias_cache_b3()
-            if colunas_necessarias.issubset(df_antigo.columns):
-                df_b3 = df_antigo[
-                    df_antigo["Classe"].isin(["Crescimento", "Dividendos", "FII"])
-                ]
-                hash_config_valido = (
-                    "Hash_Config_Geracao" in df_antigo.columns
-                    and df_antigo["Hash_Config_Geracao"].eq(HASH_CONFIG_GERACAO).all()
-                )
-                if not df_b3.empty and hash_config_valido:
-                    print("B3 fechada: reaproveitando dados da B3 do último pregão.")
-                    df_cache = df_antigo.drop(columns=["Hash_Config_Geracao"])
-                    return df_cache[df_cache["Classe"] != "Cripto"].to_dict("records")
-                print("Cache da B3 ausente ou desatualizado; regenerando os ativos.")
-        except Exception as e:
-            print(f"Não foi possível reutilizar o cache da B3: {e}")
-
-    print("Coletando e analisando Universo Dinâmico da B3...")
-    registros = []
-    lista_completa = obter_universo_b3_dinamico()
-    print(f"Total de ativos aprovados nos fundamentos: {len(lista_completa)}")
-
-    for (
-        ticker,
-        categoria,
-        vol_minimo,
-        dy_str,
-        pl_str,
-        pvp_str,
-        vacancia_str,
-        cresc_receita_str,
-        roe_str,
-        margem_str,
-        div_pl_str,
-        _preco_referencia,
-    ) in lista_completa:
-        try:
-            df_dia = obter_dados_b3(ticker, range_brapi="2y", intervalo="1d")
-            if len(df_dia) < 60:
-                continue
-
-            vol_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
-            if vol_medio < vol_minimo:
-                continue
-
-            df_sem = obter_dados_b3(ticker, range_brapi="5y", intervalo="1wk")
-
-            nome_limpo = ticker.replace(".SA", "")
-            permitir_alerta = pregao_aberto and (
-                str(df_dia.index[-1].date()) == hoje_str
-            )
-
-            info = {
-                "classe": categoria,
-                "nome": nome_limpo,
-                "titulo": f"B3 [{categoria.upper()}]",
-                "emoji": "🇧🇷",
-                "fmt_preco": lambda v: f"R$ {v:,.2f}",
-                "extra_label": "Liquidez Média (20d)",
-                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
-                "dy": dy_str,
-                "pl": pl_str,
-                "pvp": pvp_str,
-                "vacancia": vacancia_str,
-                "roe": roe_str,
-                "cresc_receita": cresc_receita_str,
-                "margem": margem_str,
-                "div_pl": div_pl_str,
-                "liquidez": f"R$ {vol_medio / 1_000_000:,.1f}M/dia",
-            }
-            item = avaliar_ativo_mtf(
-                df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta
-            )
-            if item:
-                registros.append(item)
-        except Exception as e:
-            print(f"Erro B3 {ticker}: {e}")
-
-    return registros
-
-
 def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     classes_b3 = {
         classe_id
@@ -3283,6 +2783,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     print(f"Total de candidatos brasileiros: {len(candidatos)}")
     falhas_processamento = 0
     historicos_por_ticker = {}
+    historicos_validos = set()
 
     def numero(texto):
         if texto is None or str(texto).strip() in ("", "—", "-"):
@@ -3312,6 +2813,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             df_dia = historicos_por_ticker[ticker]
             if df_dia is None or len(df_dia) < 60:
                 continue
+            historicos_validos.add(ticker)
             df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
             ticker_limpo = ticker.replace(".SA", "")
             info = {
@@ -3349,9 +2851,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         except Exception as erro:
             falhas_processamento += 1
             print(f"Erro B3 {ticker}: {erro}")
-    if candidatos and falhas_processamento == len(candidatos):
+    if candidatos and (falhas_processamento == len(candidatos) or not historicos_validos):
         raise RuntimeError(
-            f"Falha ao processar todos os {len(candidatos)} candidatos da B3; "
+            f"Nenhum histórico da B3 pôde ser processado entre {len(candidatos)} candidatos; "
             "o painel não será atualizado com dados vazios."
         )
     return [
@@ -3364,218 +2866,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             cfg.get("ranking", []),
         )
     ]
-
-
-def descricao_filtro_tecnico(cfg_classe, classe=None):
-    regras = []
-    for ema in cfg_classe["emas"]:
-        if not ema["filtrar"]:
-            continue
-        condicao = "acima da" if ema["condicao"] == "acima" else "abaixo da"
-        regras.append(f"Cotação {condicao} {rotulo_ema(ema)}")
-
-    return f"Técnico: {' e '.join(regras)}." if regras else "Técnico: nenhum indicador selecionado."
-
-
-def descricao_filtros_fundamentais(classe, cfg_classe):
-    regras = []
-
-    if filtro_ativo(cfg_classe, "liquidez"):
-        regras.append(
-            f"Liquidez >= R$ {cfg_classe['liq_min'] / 1_000_000:g}M/dia"
-        )
-    if classe == "Crescimento":
-        if filtro_ativo(cfg_classe, "pl"):
-            regras.append(f"P/L entre 0.1 e {cfg_classe['pl_max']:g}")
-        if filtro_ativo(cfg_classe, "crescimento_receita"):
-            regras.append(
-                f"Cresc. Receita 5a >= {cfg_classe['cresc_min']:g}%"
-            )
-        if filtro_ativo(cfg_classe, "roe"):
-            regras.append(f"ROE >= {cfg_classe['roe_min']:g}%")
-        if filtro_ativo(cfg_classe, "margem"):
-            regras.append(f"Margem Líq. >= {cfg_classe['margem_min']:g}%")
-    elif classe == "Dividendos":
-        if filtro_ativo(cfg_classe, "pl"):
-            regras.append(f"P/L entre 0.1 e {cfg_classe['pl_max']:g}")
-        if filtro_ativo(cfg_classe, "pvp"):
-            regras.append(f"P/VP entre 0.1 e {cfg_classe['pvp_max']:g}")
-        if filtro_ativo(cfg_classe, "dy"):
-            regras.append(
-                f"DY {cfg_classe['dy_min']:g}%–{cfg_classe['dy_max']:g}%"
-            )
-        if filtro_ativo(cfg_classe, "roe"):
-            regras.append(f"ROE >= {cfg_classe['roe_min']:g}%")
-        if filtro_ativo(cfg_classe, "divida_pl"):
-            regras.append(f"Dív/PL <= {cfg_classe['div_pl_max']:g}")
-    elif classe == "FII":
-        if filtro_ativo(cfg_classe, "dy"):
-            regras.append(
-                f"DY {cfg_classe['dy_min']:g}%–{cfg_classe['dy_max']:g}%"
-            )
-        if filtro_ativo(cfg_classe, "pvp"):
-            regras.append(
-                f"P/VP {cfg_classe['pvp_min']:g}–{cfg_classe['pvp_max']:g}"
-            )
-        if filtro_ativo(cfg_classe, "vacancia"):
-            regras.append(f"Vacância <= {cfg_classe['vacancia_max']:g}%")
-
-    return ", ".join(regras) if regras else "Nenhum filtro fundamental selecionado"
-
-
-def _salvar_painel_e_resumo_antigo(registros, historico, hoje_str, hora_atual):
-    colunas = [
-        "Classe",
-        "Ativo",
-        "Preco",
-        "Liquidez",
-        "DY",
-        "PL",
-        "PVP",
-        "Vacancia",
-        "Cresc_Receita",
-        "ROE",
-        "Margem",
-        "Div_PL",
-        *CFG_SINAIS_ENTRADA["colunas"],
-        "Status",
-    ]
-    colunas.extend(
-        sorted(
-            {
-                ema["id"]
-                for cfg_classe in CONFIG_CLASSES.values()
-                for ema in cfg_classe["emas"]
-            }
-        )
-    )
-    df_painel = pd.DataFrame(registros, columns=colunas)
-
-    if not df_painel.empty:
-        df_painel = df_painel.sort_values(["Classe", "Ativo"])
-
-    df_export = df_painel.copy()
-    df_csv = df_export.copy()
-    df_csv["Hash_Config_Geracao"] = HASH_CONFIG_GERACAO
-    df_csv.to_csv("painel_mercado.csv", index=False)
-
-    c_cr = CONFIG_CLASSES["Crescimento"]
-    c_dv = CONFIG_CLASSES["Dividendos"]
-    c_fi = CONFIG_CLASSES["FII"]
-    c_et = CONFIG_CLASSES["ETF"]
-    c_cp = CONFIG_CLASSES["Cripto"]
-    p_acoes = CFG_ALOCACAO["Acoes"]
-    p_fii = CFG_ALOCACAO["FII"]
-    p_etf = CFG_ALOCACAO["ETF"]
-    p_cripto = CFG_ALOCACAO["Cripto"]
-    resumo_pilares = f"{p_acoes}% Ações / {p_fii}% FIIs / {p_etf}% Renda Fixa (ETFs) / {p_cripto}% Cripto"
-    dj = CFG_MACRO["decisao_juros"]
-
-    secoes = [
-        (
-            f"🚀 Ações de Crescimento (Pilar Ações — {p_acoes}%)",
-            "Crescimento",
-            f"🔍 *Filtro Aplicado:* Top {c_cr['top_n']} por ROE (desempate por crescimento da receita) | {descricao_filtros_fundamentais('Crescimento', c_cr)} | {descricao_filtro_tecnico(c_cr)}",
-            f"🧭 *Contexto de juros:* {dj['Crescimento']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
-        ),
-        (
-            f"💰 Ações Pagadoras de Dividendos (Pilar Ações — {p_acoes}%)",
-            "Dividendos",
-            f"🔍 *Filtro Aplicado:* Top {c_dv['top_n']} por DY (desempate por ROE) | {descricao_filtros_fundamentais('Dividendos', c_dv)} | {descricao_filtro_tecnico(c_dv)}",
-            f"🧭 *Contexto de juros:* {dj['Dividendos']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** (isento se vendas no mês <= **R$ 20 mil**). JCP: **15% na fonte**.",
-        ),
-        (
-            f"🏢 Fundos Imobiliários (Pilar FIIs — {p_fii}%)",
-            "FII",
-            f"🔍 *Filtro Aplicado:* Top {c_fi['top_n']} FIIs por DY (desempate por liquidez) | {descricao_filtros_fundamentais('FII', c_fi)} | {descricao_filtro_tecnico(c_fi)} No fallback da brapi, os filtros fundamentais não são verificados; liquidez e critérios técnicos selecionados são aplicados.",
-            f"🧭 *Contexto de juros:* {dj['FII']}",
-            "🧾 *Impostos (PF):* Rendimentos mensais **isentos de IR**. Venda com lucro: **20% IR** (sem isenção de R$ 20 mil).",
-        ),
-        (
-            f"📦 ETFs Renda Fixa e Índices (Pilar Renda Fixa — {p_etf}%)",
-            "ETF",
-            f"🔍 *Filtro Aplicado:* Top {c_et['top_n']} ETFs por volume | {descricao_filtros_fundamentais('ETF', c_et)} | {descricao_filtro_tecnico(c_et)}",
-            f"🧭 *Contexto de juros:* {dj['ETF']}",
-            "🧾 *Impostos (PF):* Venda com lucro: **15% IR** em ETFs de Ações (sem isenção) | **15% a 25% na fonte** em ETFs de Renda Fixa.",
-        ),
-        (
-            f"🪙 Criptomoedas Top Liquidez (Pilar Cripto — {p_cripto}%)",
-            "Cripto",
-            f"🔍 *Filtro Aplicado:* Top {c_cp['top_n']} pares USDT por volume 24h na Binance, excluindo stablecoins e tokens alavancados | {descricao_filtro_tecnico(c_cp, 'Cripto')}",
-            f"🧭 *Contexto de juros:* {dj['Cripto']}",
-            "🧾 *Impostos (PF):* Corretora Nacional: **15% IR** (isento se vendas no mês <= **R$ 35 mil**) | Exterior: **15% IR** anual.",
-        ),
-    ]
-    linhas_legenda = [
-        f"* **{item['selo']}:** {item['descricao']}\n" for item in CFG_LEGENDAS
-    ]
-    blocos_md = [
-        f"# 🏛️ Painel de Aportes Mensais (Carteira Dinâmica: {resumo_pilares})",
-        f"**Última atualização:** {hoje_str} {hora_atual} (Horário de Brasília)\n",
-        f"> 🧭 **Termômetro Macro ({CFG_MACRO['cenario_juros']}):** {CFG_MACRO['foco_alocacao']}\n",
-        *linhas_legenda,
-    ]
-    rotulos_colunas = {
-        chave: metadados.get("rotulo", chave)
-        for chave, metadados in CFG_INDICADORES.items()
-    }
-
-    for titulo, chave_classe, desc_filtro, nota_juros, nota_fiscal in secoes:
-        blocos_md.append(
-            f"\n---\n## {titulo}\n{desc_filtro}\n\n{nota_juros}\n\n{nota_fiscal}\n"
-        )
-        df_classe = df_export[df_export["Classe"] == chave_classe].drop(
-            columns=["Classe"]
-        )
-        ids_emas = {
-            ema["id"]
-            for cfg_classe in CONFIG_CLASSES.values()
-            for ema in cfg_classe["emas"]
-        }
-        ids_emas_classe = {
-            ema["id"] for ema in CONFIG_CLASSES[chave_classe]["emas"]
-        }
-        df_classe = df_classe.drop(
-            columns=list(ids_emas - ids_emas_classe), errors="ignore"
-        )
-
-        if chave_classe not in ["Dividendos", "FII"]:
-            df_classe = df_classe.drop(columns=["DY"], errors="ignore")
-        if chave_classe not in ["Crescimento", "Dividendos"]:
-            df_classe = df_classe.drop(columns=["PL"], errors="ignore")
-        if chave_classe not in ["Crescimento", "Dividendos", "FII"]:
-            df_classe = df_classe.drop(columns=["PVP"], errors="ignore")
-        if chave_classe != "FII":
-            df_classe = df_classe.drop(columns=["Vacancia"], errors="ignore")
-        if chave_classe == "Dividendos":
-            df_classe = df_classe.drop(
-                columns=["Cresc_Receita", "Margem"], errors="ignore"
-            )
-        elif chave_classe not in ["Crescimento"]:
-            df_classe = df_classe.drop(
-                columns=["Cresc_Receita", "ROE", "Margem", "Div_PL"],
-                errors="ignore",
-            )
-        if chave_classe == "Cripto":
-            df_classe = df_classe.drop(columns=["Liquidez"], errors="ignore")
-
-        rotulos_classe = {
-            ema["id"]: rotulo_ema(ema)
-            for ema in CONFIG_CLASSES[chave_classe]["emas"]
-        }
-        df_classe = df_classe.rename(columns={**rotulos_colunas, **rotulos_classe})
-
-        if df_classe.empty:
-            blocos_md.append(
-                "_Nenhum ativo desta classe dentro dos critérios técnicos e fundamentalistas no momento._\n"
-            )
-        else:
-            blocos_md.append(df_classe.to_markdown(index=False) + "\n")
-
-    with open("painel_mercado.md", "w", encoding="utf-8") as f:
-        f.write("\n".join(blocos_md))
 
 
 def metadados_indicador(classe_id, identificador, incluir_parametros=False):
@@ -3928,14 +3218,21 @@ def main():
 
 
 def buscar_taxa_bcb(url):
-    resposta = requests.get(url, timeout=20)
+    hoje = datetime.now().date()
+    resposta = requests.get(
+        url,
+        params={
+            "dataInicial": (hoje - timedelta(days=366)).strftime("%d/%m/%Y"),
+            "dataFinal": hoje.strftime("%d/%m/%Y"),
+        },
+        timeout=20,
+    )
     resposta.raise_for_status()
     observacoes = resposta.json()
     if not isinstance(observacoes, list):
         raise ValueError("Resposta inesperada da série do BCB.")
 
     dados = []
-    hoje = datetime.now().date()
     futuras = 0
     for observacao in observacoes:
         data = datetime.strptime(observacao["data"], "%d/%m/%Y").date()

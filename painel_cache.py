@@ -57,11 +57,9 @@ def ler_config(caminho):
 
 
 def hash_arquivo(caminho):
-    digest = hashlib.sha256()
-    with open(caminho, "rb") as arquivo:
-        for bloco in iter(lambda: arquivo.read(65536), b""):
-            digest.update(bloco)
-    return digest.hexdigest()
+    # Git pode converter LF para CRLF no Windows; isso não altera o conteúdo do painel.
+    dados = Path(caminho).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(dados).hexdigest()
 
 
 def painel_compativel(config, diretorio="."):

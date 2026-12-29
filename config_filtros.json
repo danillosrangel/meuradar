@@ -4,6 +4,10 @@
     "k_suavizacao": 3,
     "d_suavizacao": 3
   },
+  "cache_mercado": {
+    "dias_sem_historico": 30,
+    "dias_historico_curto": 7
+  },
   "sinais_entrada": {
     "estrutura_mensal": {
       "rsi_minimo": 45,
@@ -685,7 +689,7 @@
         "rotulo": "Selic",
         "unidade": "% a.a.",
         "fonte": "BCB SGS 432",
-        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/120?formato=json",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json",
         "valor": null,
         "data_referencia": null,
         "direcao": null

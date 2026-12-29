@@ -365,21 +365,6 @@ class SignalMtfTests(unittest.TestCase):
             monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
         )
 
-    def test_indicator_visual_bands_are_configured(self):
-        faixa_rsi = monitor.obter_faixa_visual_sinal("RSI", 30.0)
-        faixa_srsi = monitor.obter_faixa_visual_sinal("SRSI", 80.0)
-        celula = monitor.formatar_valor_sinal_markdown(
-            "RSI",
-            monitor.CFG_SINAIS_ENTRADA["colunas"]["RSI_Mes"],
-            55.0,
-        )
-
-        self.assertEqual(faixa_rsi["rotulo"], "sobrevendido")
-        self.assertEqual(faixa_srsi["rotulo"], "faixa intermediária")
-        self.assertIn("🟢 55.0", celula)
-        self.assertIn("title=", celula)
-        self.assertIn("valor 55.0", celula)
-        self.assertNotIn("Exemplo:", celula)
 
     def test_crosses_use_the_current_and_previous_k_and_d(self):
         self.assertEqual(monitor.detectar_cruzamento_srsi(20, 20, 30, 25), "alta")

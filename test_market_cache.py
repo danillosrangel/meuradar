@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import pandas as pd
@@ -39,6 +39,11 @@ class MarketCacheTests(unittest.TestCase):
         # A versão anterior ao comprovante continua reutilizável.
         self.assertTrue(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
         painel_cache.registrar_painel(monitor.CFG_CONFIG, diretorio)
+        with open(csv_painel, "rb") as arquivo:
+            conteudo = arquivo.read()
+        with open(csv_painel, "wb") as arquivo:
+            arquivo.write(conteudo.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        self.assertTrue(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
         config = copy.deepcopy(monitor.CFG_CONFIG)
         perfil = config["perfis_filtros"]["perfil_cripto"]
         perfil["indicadores_prontos"]["Preco"]["exibir"] = False
@@ -258,7 +263,8 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "obter_historico_diario_cacheado", side_effect=buscar_cache),
             patch.object(monitor, "obter_candles_binance") as candles,
         ):
-            monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
         self.assertEqual(requisicoes, [("binance_daily_1000", 1000, True)])
         candles.assert_called_once_with("BTCUSDT", "1d", limite=1000)
 
@@ -343,6 +349,91 @@ class MarketCacheTests(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    def test_missing_and_short_histories_are_not_repeated_when_price_changes(self):
+        for nome, dados in (
+            ("AUSENTE", pd.DataFrame()),
+            ("CURTO", pd.DataFrame({"Close": range(10)})),
+        ):
+            with self.subTest(ticker=nome):
+                buscar = Mock(return_value=dados)
+                self.assertIsNone(monitor.obter_historico_diario_cacheado(
+                    "b3", nome, "2026-12-29", 10, buscar, buscar
+                ))
+                self.assertIsNone(monitor.obter_historico_diario_cacheado(
+                    "b3", nome, "2026-12-30", 11, buscar, buscar
+                ))
+                buscar.assert_called_once()
+                self.assertEqual(
+                    monitor.ler_cache_historico("b3", nome, "2026-12-30", None, somente_falha=True)[1],
+                    "falha_cacheada",
+                )
+
+    def test_history_retry_period_is_configurable_and_validated(self):
+        config = copy.deepcopy(monitor.CFG_CONFIG)
+        config["cache_mercado"]["dias_sem_historico"] = 0
+        with self.assertRaises(ValueError):
+            monitor.validar_configuracao(config)
+        with patch.dict(monitor.CFG_CACHE_MERCADO, {"dias_sem_historico": 42}):
+            antes = datetime.now(timezone.utc).timestamp()
+            monitor.obter_historico_diario_cacheado(
+                "b3", "PRAZO", "2026-12-29", 10,
+                lambda: pd.DataFrame(), lambda: pd.DataFrame(),
+            )
+        with open(monitor.caminho_cache_historico("b3", "PRAZO"), encoding="utf-8") as arquivo:
+            falha_ate = json.load(arquivo)["falha_ate"]
+        self.assertGreaterEqual(falha_ate, antes + 42 * 86400)
+        self.assertLess(falha_ate, antes + 42 * 86400 + 60)
+
+    def test_history_backoff_expires_so_a_temporary_failure_can_recover(self):
+        monitor.salvar_cache_historico(
+            "b3", "TESTE", "2026-12-29", 10, None,
+            datetime.now(timezone.utc).timestamp() - 1,
+            motivo_falha="sem_historico",
+        )
+        history = pd.DataFrame(
+            {"Close": range(1, 81)},
+            index=pd.date_range("2026-01-01", periods=80),
+        )
+        buscar = Mock(return_value=history)
+        resultado = monitor.obter_historico_diario_cacheado(
+            "b3", "TESTE", "2026-12-30", 11, buscar, buscar
+        )
+        self.assertEqual(len(resultado), 80)
+        buscar.assert_called_once()
+
+    def test_sp500_skips_fundamentals_for_quarantined_history(self):
+        classe = {
+            "fonte": "acoes_sp500", "top_n": 10, "ranking": [],
+            "indicadores_prontos": {}, "indicadores_criados": [],
+        }
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {"Teste": classe}),
+            patch.object(monitor, "datetime", wraps=datetime) as relogio,
+            patch.object(monitor, "obter_constituintes_sp500", return_value=["INVALIDO"]),
+            patch.object(monitor, "ler_cache_historico", return_value=(None, "falha_cacheada")),
+            patch.object(monitor, "obter_info_acao_americana") as fundamentos,
+        ):
+            relogio.now.return_value = datetime(2026, 12, 29, 12, 0)
+            self.assertEqual(monitor.coletar_e_alertar_acoes_americanas({}, "2026-12-29", "12:00"), [])
+        fundamentos.assert_not_called()
+
+    def test_selic_uses_bcb_date_range_and_ignores_future_values(self):
+        hoje = datetime.now().date()
+        resposta = Mock()
+        resposta.json.return_value = [
+            {"data": (hoje - timedelta(days=30)).strftime("%d/%m/%Y"), "valor": "15.00"},
+            {"data": hoje.strftime("%d/%m/%Y"), "valor": "13.75"},
+            {"data": (hoje + timedelta(days=1)).strftime("%d/%m/%Y"), "valor": "10.00"},
+        ]
+        url = monitor.CFG_MACRO["indicadores_juros"]["selic"]["url"]
+        with patch.object(monitor.requests, "get", return_value=resposta) as requisicao:
+            resultado = monitor.buscar_taxa_bcb(url)
+        self.assertNotIn("/ultimos/", url)
+        self.assertEqual(requisicao.call_args.kwargs["params"]["dataFinal"], hoje.strftime("%d/%m/%Y"))
+        self.assertEqual(resultado, {
+            "valor": 13.75, "data_referencia": hoje.isoformat(), "direcao": "em queda",
+        })
+
     def test_weekly_binance_history_is_reused(self):
         history = pd.DataFrame(
             {"Close": [1.0, 2.0]},
@@ -366,7 +457,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(
                 monitor,
                 "obter_historico_diario_cacheado",
-                side_effect=NameError("classificar_oportunidade"),
+                side_effect=RuntimeError("falha simulada"),
             ),
         ):
             with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
@@ -391,8 +482,21 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(
                 monitor,
                 "obter_historico_diario_cacheado",
-                side_effect=NameError("classificar_oportunidade"),
+                side_effect=RuntimeError("falha simulada"),
             ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
+
+    def test_unavailable_histories_do_not_publish_an_empty_panel(self):
+        classe_id = next(
+            classe for classe, config in monitor.CONFIG_CLASSES.items()
+            if config.get("fonte") == "acoes_b3"
+        )
+        candidato = ("ABC.SA", classe_id, 0, "—", "—", "—", "—", "—", "—", "—", "—", 10.0)
+        with (
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=[candidato]),
+            patch.object(monitor, "obter_historico_diario_cacheado", return_value=None),
         ):
             with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
                 monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)

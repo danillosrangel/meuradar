@@ -54,31 +54,44 @@ function injetarBaseUI(paginaAtiva) {
   `;
   document.body.prepend(nav);
 }
-function dividirLinhaCsv(linha) {
-  const resultado = [];
-  let atual = "";
+function parseCsvNativo(texto) {
+  const linhas = [];
+  let linha = [];
+  let campo = "";
   let dentroAspas = false;
-  for (let i = 0; i < linha.length; i++) {
-    const char = linha[i];
-    if (char === '"') {
-      dentroAspas = !dentroAspas;
-    } else if (char === "," && !dentroAspas) {
-      resultado.push(atual.trim());
-      atual = "";
+  const terminarCampo = () => { linha.push(campo.trim()); campo = ""; };
+  const terminarLinha = () => {
+    terminarCampo();
+    if (linha.some(valor => valor !== "")) linhas.push(linha);
+    linha = [];
+  };
+  for (let i = 0; i < texto.length; i++) {
+    const caractere = texto[i];
+    if (dentroAspas) {
+      if (caractere === '"' && texto[i + 1] === '"') {
+        campo += '"';
+        i++;
+      } else if (caractere === '"') {
+        dentroAspas = false;
+      } else {
+        campo += caractere;
+      }
+    } else if (caractere === '"' && campo.trim() === "") {
+      dentroAspas = true;
+    } else if (caractere === ",") {
+      terminarCampo();
+    } else if (caractere === "\n" || caractere === "\r") {
+      terminarLinha();
+      if (caractere === "\r" && texto[i + 1] === "\n") i++;
     } else {
-      atual += char;
+      campo += caractere;
     }
   }
-  resultado.push(atual.trim());
-  return resultado;
-}
-
-function parseCsvNativo(texto) {
-  const linhas = texto.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (dentroAspas) throw new Error("CSV inválido: campo entre aspas não foi fechado.");
+  if (campo || linha.length) terminarLinha();
   if (linhas.length < 2) return [];
-  const cabecalhos = dividirLinhaCsv(linhas[0]);
-  return linhas.slice(1).map(linha => {
-    const valores = dividirLinhaCsv(linha);
+  const cabecalhos = linhas[0];
+  return linhas.slice(1).map(valores => {
     const obj = {};
     cabecalhos.forEach((col, i) => {
       obj[col] = valores[i] || "—";

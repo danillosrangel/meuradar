@@ -246,12 +246,21 @@
           "criados",
           incluirParametros
         ),
-        descricao: obterDescricaoIndicador(config, criado, criado.tipo, "criados")
+        descricao: obterDescricaoIndicador(config, criado, criado.tipo, "criados"),
+        exemplo: obterDefinicaoIndicador(config, "criados", criado.tipo).exemplo
       }
       : {
         rotulo: obterRotuloIndicador(config, classe, coluna, "prontos"),
-        descricao: obterDescricaoIndicador(config, classe, coluna, "prontos")
+        descricao: obterDescricaoIndicador(config, classe, coluna, "prontos"),
+        exemplo: obterDefinicaoIndicador(config, "prontos", coluna).exemplo
       };
+  }
+
+  function obterAjudaIndicador(metadados) {
+    return [
+      metadados.descricao || "",
+      metadados.exemplo ? `Exemplo: ${metadados.exemplo}` : ""
+    ].filter(Boolean).join(" ");
   }
 
   function obterColunasTabela(config, classeId, classe) {
@@ -1562,7 +1571,7 @@
             <button class="secondary" type="button" data-clear-order="${escaparHtml(classeId)}">Limpar ordenação</button></div>
           <table><thead><tr>${colunas.map(coluna => {
             const meta = obterMetadadosIndicador(config, classeId, coluna, true);
-            return `<th><button class="sort-button" type="button" data-sort-table="${escaparHtml(classeId)}" data-sort-column="${escaparHtml(coluna)}">${escaparHtml(meta.rotulo || coluna)} ↕</button></th>`;
+            return `<th><button class="sort-button" type="button" title="${escaparHtml(obterAjudaIndicador(meta))}" data-sort-table="${escaparHtml(classeId)}" data-sort-column="${escaparHtml(coluna)}">${escaparHtml(meta.rotulo || coluna)} ↕</button></th>`;
           }).join("")}</tr></thead><tbody data-table-body="${escaparHtml(classeId)}">
             ${linhasOrdenadas.map(linha => `<tr>${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}
           </tbody></table>`

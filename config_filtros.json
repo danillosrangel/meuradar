@@ -40,31 +40,37 @@
       "SRSI_D_Dia": {
         "rotulo": "StochRSI D Diário",
         "descricao": "Linha D do StochRSI diário, média suavizada da linha K.",
+        "exemplo": "D = 22 indica a posição suavizada de K; compare com K para identificar um cruzamento.",
         "numerico": true
       },
       "SRSI_D_Sem": {
         "rotulo": "StochRSI D Semanal",
         "descricao": "Linha D do StochRSI semanal, média suavizada da linha K.",
+        "exemplo": "D = 22 indica a posição suavizada de K na semana; compare com K semanal.",
         "numerico": true
       },
       "RSI_Mes": {
         "rotulo": "RSI Mensal",
         "descricao": "RSI mensal (14 períodos), usado na divergência de preço e momentum.",
+        "exemplo": "RSI subindo de 42 para 46 mostra melhora do momentum mensal.",
         "numerico": true
       },
       "SRSI_Mes": {
         "rotulo": "StochRSI K Mensal",
         "descricao": "Linha K do StochRSI mensal, o oscilador principal do sinal.",
+        "exemplo": "K anterior em 18 e K atual acima de D indica saída da sobrevenda com cruzamento de alta.",
         "numerico": true
       },
       "SRSI_D_Mes": {
         "rotulo": "StochRSI D Mensal",
         "descricao": "Linha D do StochRSI mensal, média suavizada da linha K.",
+        "exemplo": "Se K atual = 24 e D atual = 21, K está acima de D no mês.",
         "numerico": true
       },
       "Divergencia_Mes": {
         "rotulo": "Divergência Mensal",
-        "descricao": "Divergência altista entre preço e RSI mensal, confirmada pelo gatilho do StochRSI."
+        "descricao": "Divergência altista entre preço e RSI mensal, confirmada pelo gatilho do StochRSI.",
+        "exemplo": "Na clássica, o preço faz fundo mais baixo enquanto o RSI faz fundo mais alto."
       }
     }
   },
@@ -117,12 +123,14 @@
       "Ativo": {
         "rotulo": "Ativo",
         "descricao": "Código do ativo no mercado de origem.",
+        "exemplo": "PETR4 na B3 ou BTC na Binance.",
         "unidade": "",
         "operadores": []
       },
       "Preco": {
         "rotulo": "Preço",
         "descricao": "Cotação mais recente disponível para o ativo.",
+        "exemplo": "Uma ação cotada a R$ 38,50 aparece como 38,50.",
         "unidade_por_fonte": {
           "acoes_b3": "R$",
           "fii_b3": "R$",
@@ -143,6 +151,7 @@
       "Liquidez": {
         "rotulo": "Liquidez média 20d",
         "descricao": "Volume financeiro médio negociado por dia nos últimos 20 pregões.",
+        "exemplo": "R$ 2 milhões/dia significa que, em média, esse valor foi negociado por dia.",
         "unidade_por_fonte": {
           "acoes_b3": "R$/dia",
           "fii_b3": "R$/dia",
@@ -163,6 +172,7 @@
       "DY": {
         "rotulo": "Dividend Yield",
         "descricao": "Dividendos distribuídos em relação ao preço atual do ativo.",
+        "exemplo": "DY de 6% representa dividendos equivalentes a 6% do preço no período usado pelo provedor.",
         "unidade": "%",
         "operadores": [
           "gt",
@@ -177,6 +187,7 @@
       "PL": {
         "rotulo": "P/L",
         "descricao": "Relação entre o preço da ação e o lucro por ação.",
+        "exemplo": "P/L de 10 significa preço equivalente a 10 vezes o lucro por ação.",
         "unidade": "x",
         "operadores": [
           "gt",
@@ -191,6 +202,7 @@
       "PVP": {
         "rotulo": "P/VP",
         "descricao": "Relação entre o preço da cota e seu valor patrimonial.",
+        "exemplo": "P/VP de 0,90 significa preço equivalente a 90% do valor patrimonial.",
         "unidade": "x",
         "operadores": [
           "gt",
@@ -205,6 +217,7 @@
       "Vacancia": {
         "rotulo": "Vacância",
         "descricao": "Percentual da área imobiliária que está desocupada.",
+        "exemplo": "Vacância de 5% indica que 5% da área está desocupada.",
         "unidade": "%",
         "operadores": [
           "gt",
@@ -219,6 +232,7 @@
       "Cresc_Receita": {
         "rotulo": "Crescimento da receita",
         "descricao": "Variação da receita usada pelo provedor da classe; para B3 é a média anual de cinco anos.",
+        "exemplo": "Crescimento de 10% indica aumento da receita conforme o período reportado pelo provedor.",
         "unidade": "%",
         "operadores": [
           "gt",
@@ -233,6 +247,7 @@
       "ROE": {
         "rotulo": "ROE",
         "descricao": "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio.",
+        "exemplo": "ROE de 15% representa R$ 15 de resultado para cada R$ 100 de patrimônio líquido.",
         "unidade": "%",
         "operadores": [
           "gt",
@@ -247,6 +262,7 @@
       "Margem": {
         "rotulo": "Margem líquida",
         "descricao": "Percentual da receita que permanece como lucro líquido.",
+        "exemplo": "Margem de 12% significa R$ 12 de lucro líquido para cada R$ 100 de receita.",
         "unidade": "%",
         "operadores": [
           "gt",
@@ -261,6 +277,7 @@
       "Div_PL": {
         "rotulo": "Dívida/PL",
         "descricao": "Relação entre a dívida e o patrimônio líquido.",
+        "exemplo": "Dívida/PL de 0,50 indica R$ 0,50 de dívida para cada R$ 1 de patrimônio líquido.",
         "unidade": "x",
         "operadores": [
           "gt",
@@ -275,6 +292,7 @@
       "Volume": {
         "rotulo": "Volume negociado",
         "descricao": "Volume financeiro negociado no período de referência.",
+        "exemplo": "USDT 5 milhões/24h significa esse valor negociado nas últimas 24 horas.",
         "unidade_por_fonte": {
           "cripto_binance": "USDT/24h"
         },
@@ -291,6 +309,7 @@
       "Status": {
         "rotulo": "Status",
         "descricao": "Classificação técnica atual do ativo.",
+        "exemplo": "ENTRADA — SEMANAL indica que o gatilho semanal foi acionado.",
         "unidade": "",
         "operadores": []
       }
@@ -299,6 +318,7 @@
       "EMA": {
         "rotulo": "EMA",
         "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
+        "exemplo": "Se a EMA 200 diária vale R$ 30, a média ponderada dos últimos 200 fechamentos é R$ 30.",
         "unidade": "moeda da cotação",
         "unidade_por_fonte": {
           "acoes_b3": "R$",
@@ -335,6 +355,7 @@
         "rotulo": "RSI",
         "exibir_parametros_no_rotulo": false,
         "descricao": "Oscilador de força relativa, em escala de 0 a 100.",
+        "exemplo": "RSI de 25 está próximo da faixa baixa; isoladamente, não confirma uma compra.",
         "unidade": "0–100",
         "periodo": {
           "min": 2,
@@ -369,6 +390,7 @@
         "rotulo": "SRSI",
         "exibir_parametros_no_rotulo": false,
         "descricao": "Stochastic RSI, que aplica um oscilador ao RSI e varia de 0 a 100.",
+        "exemplo": "K em 15 indica que o RSI está próximo da parte baixa de sua faixa recente.",
         "unidade": "0–100",
         "periodo": {
           "min": 2,

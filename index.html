@@ -46,8 +46,9 @@
     }
     .filter-settings-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px; margin: 14px 0;
+      gap: 12px; margin: 14px 0; align-items: start;
     }
+    #campos-config-perfis { grid-template-columns: minmax(0, 620px); }
     .filter-settings-card h3 { font-size: 0.98rem; margin-bottom: 12px; }
     .filter-class-header, .class-management-row {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -63,15 +64,19 @@
     .filter-settings-fields { display: grid; gap: 10px; }
     .filter-settings-field { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; }
     .filter-settings-field-label { color: var(--muted); font-size: 0.72rem; }
-    .filter-indicators { display: grid; gap: 0; margin-bottom: 14px; }
+    .filter-indicators { display: grid; align-content: start; gap: 0; margin-bottom: 14px; }
     .filter-indicator-setting {
-      margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border);
+      margin: 4px 0; padding: 6px 8px; border: 1px solid var(--border);
       border-radius: 7px; background: rgba(255,255,255,0.025);
     }
     .filter-indicator-fields {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 8px 10px; margin: 6px 0 4px;
+      display: flex; flex-wrap: wrap; align-items: end;
+      gap: 6px 8px; margin: 4px 0 0;
     }
+    .filter-indicator-fields > .filter-settings-field { flex: 1 1 85px; min-width: 85px; }
+    .filter-indicator-rule { flex: 2 1 200px; min-width: 0; }
+    .filter-indicator-rule .filter-indicator-fields { margin: 0; }
+    .filter-indicator-fields > button { padding: 6px 8px; }
     .ema-indicator-fields { align-items: end; }
     .ema-remove-button { align-self: end; }
     .ema-add-button { margin-bottom: 14px; }
@@ -149,6 +154,8 @@
       (cálculos do monitor); os perfis selecionam e configuram os indicadores disponíveis.
       As classes escolhem um perfil compatível com sua fonte de dados. Os perfis concentram indicadores, regras e colunas;
       podem ser criados, editados e removidos na área de gerenciamento abaixo.
+      A liquidez configurada é calculada após a seleção inicial de candidatos de cada fonte.
+      Se o histórico não cobrir o período escolhido, a liquidez fica indisponível e um filtro ativo reprova o ativo.
       Os resultados e alertas serão atualizados na próxima execução automática do monitor.
     </p>
     <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
@@ -188,7 +195,12 @@
     const chave = grupo === "criados" ? classe.tipo : id;
     const definicao = obterDefinicaoIndicador(config, grupo || "prontos", chave);
     const unidades = definicao.unidade_por_fonte || {};
-    return unidades[classe.fonte] || definicao.unidade || "";
+    let unidade = unidades[classe.fonte] || definicao.unidade || "";
+    const estado = (classe.indicadores_prontos || {})[id];
+    if (grupo !== "criados" && estado && definicao.timeframes?.[estado.timeframe]?.unidade) {
+      unidade = unidade.replace(/\/[^/]+$/, `/${definicao.timeframes[estado.timeframe].unidade}`);
+    }
+    return unidade;
   }
 
   function obterRotuloIndicador(config, classe, id, grupo, incluirParametros = false) {
@@ -205,6 +217,9 @@
           definicao.timeframes[estado.timeframe];
         rotulo += ` ${estado.periodo || ""}${timeframe ? ` ${timeframe.abreviatura}` : ""}`;
       }
+    } else if (definicao.periodo && definicao.timeframes && estado.periodo && estado.timeframe) {
+      const timeframe = definicao.timeframes[estado.timeframe];
+      rotulo += ` ${estado.periodo}${timeframe ? ` ${timeframe.abreviatura}` : ""}`;
     }
     const unidade = obterUnidadeIndicador(config, classe, id, grupo);
     return unidade ? `${rotulo} (${unidade})` : rotulo;
@@ -213,7 +228,13 @@
   function obterDescricaoIndicador(config, classe, id, grupo) {
     const chave = grupo === "criados" ? classe.tipo : id;
     const definicao = obterDefinicaoIndicador(config, grupo || "prontos", chave);
-    if (grupo !== "criados") return definicao.descricao || "";
+    if (grupo !== "criados") {
+      const estado = (classe.indicadores_prontos || {})[id];
+      const timeframe = definicao.timeframes?.[estado?.timeframe];
+      return timeframe
+        ? `${definicao.descricao || ""} Período ${estado.periodo}; gráfico ${timeframe.rotulo}.`
+        : definicao.descricao || "";
+    }
     const timeframe = definicao.timeframes &&
       definicao.timeframes[classe.timeframe];
     return `${definicao.descricao || ""} Período ${classe.periodo}; gráfico ${timeframe ? timeframe.rotulo : classe.timeframe}.`;
@@ -374,6 +395,12 @@
   function renderizarCelulaTabela(linha, coluna, config, classeId) {
     const valor = linha[coluna] || "—";
     const valorHtml = escaparHtml(valor);
+    if (coluna === "Liquidez" && config && classeId) {
+      const estado = obterConfiguracaoClasse(config, classeId).indicadores_prontos.Liquidez;
+      if (estado && linha.Parametros_Liquidez !== `${estado.periodo}:${estado.timeframe}`) {
+        return '<td><span title="Aguardando nova varredura com o período e tempo gráfico configurados.">—</span></td>';
+      }
+    }
     const indicador = config && classeId
       ? obterConfiguracaoClasse(config, classeId).indicadores_criados
         .find(item => item.id === coluna)
@@ -955,6 +982,15 @@
     const filtro = estado.filtro || criarRegraPadrao(config, "prontos", id);
     const rotulo = obterRotuloIndicador(config, perfil, id, "prontos");
     const descricao = obterDescricaoIndicador(config, perfil, id, "prontos");
+    const parametros = metadados.periodo && metadados.timeframes
+      ? `<label class="filter-settings-field">Período
+          <input type="number" min="${metadados.periodo.min}" max="${metadados.periodo.max}" step="1" required
+            value="${estado.periodo}" data-pronto-param="periodo"></label>
+        <label class="filter-settings-field">Tempo gráfico
+          <select data-pronto-param="timeframe">${Object.entries(metadados.timeframes).map(([chave, tempo]) =>
+            `<option value="${escaparHtml(chave)}" ${chave === estado.timeframe ? "selected" : ""}>${escaparHtml(tempo.rotulo)}</option>`
+          ).join("")}</select></label>`
+      : "";
     const controles = obterOperadoresIndicador(config, "prontos", id).length
       ? `<label class="filter-indicator-option" title="${escaparHtml(descricao)}">
           <input type="checkbox" aria-label="Usar ${escaparHtml(rotulo)} como filtro"
@@ -973,6 +1009,7 @@
             ${estado.exibir !== false ? "checked" : ""}></label>
       </div>
       <div class="filter-indicator-fields">
+        ${parametros}
         <div class="filter-indicator-rule">${renderizarCamposRegra(config, "prontos", id, filtro, perfilId)}</div>
         <button class="secondary" type="button" data-remover-pronto="${escaparHtml(id)}"
           data-indicador-perfil="${escaparHtml(perfilId)}">Remover</button>
@@ -1072,6 +1109,12 @@
       const id = linha.dataset.indicadorPronto;
       const estado = perfil.indicadores_prontos[id];
       estado.exibir = linha.querySelector("[data-indicador-exibir]").checked;
+      const periodo = linha.querySelector('[data-pronto-param="periodo"]');
+      const timeframe = linha.querySelector('[data-pronto-param="timeframe"]');
+      if (periodo && timeframe) {
+        estado.periodo = Number(periodo.value);
+        estado.timeframe = timeframe.value;
+      }
       const operador = linha.querySelector("[data-regra-operador]");
       if (!operador) continue;
       estado.filtro = {
@@ -1379,6 +1422,11 @@
           exibir: true,
           filtro: criarRegraPadrao(configAtualRadar, "prontos", id)
         };
+        const definicao = obterDefinicaoIndicador(configAtualRadar, "prontos", id);
+        if (definicao.periodo && definicao.timeframes) {
+          perfil.indicadores_prontos[id].periodo = definicao.periodo.padrao;
+          perfil.indicadores_prontos[id].timeframe = Object.keys(definicao.timeframes)[0];
+        }
         if (!obterOperadoresIndicador(configAtualRadar, "prontos", id).length) {
           delete perfil.indicadores_prontos[id].filtro;
         }
@@ -1429,6 +1477,10 @@
       if (!alvo) return;
       const cartao = alvo.closest("[data-filter-profile]");
       if (cartao) sincronizarEstadoPerfil(cartao);
+      if (alvo.matches("[data-pronto-param]")) {
+        renderizarCamposConfigFiltros(configAtualRadar, true);
+        return;
+      }
       if (alvo.matches("[data-indicador-param]")) {
         const perfilId = alvo.dataset.indicadorPerfil;
         const perfil = perfisFiltrosEdicao[perfilId];

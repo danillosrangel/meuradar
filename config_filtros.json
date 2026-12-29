@@ -265,9 +265,31 @@
         ]
       },
       "Liquidez": {
-        "rotulo": "Liquidez média 20d",
-        "descricao": "Volume financeiro médio negociado por dia nos últimos 20 pregões.",
-        "exemplo": "R$ 2 milhões/dia significa que, em média, esse valor foi negociado por dia.",
+        "rotulo": "Liquidez média",
+        "descricao": "Média do volume financeiro negociado por candle no período e tempo gráfico configurados. O candle atual pode estar em formação; para B3 e EUA o volume financeiro é estimado pelo fechamento multiplicado pelo volume negociado.",
+        "exemplo": "Com período 20 e tempo diário, a média considera os últimos 20 pregões.",
+        "periodo": {
+          "min": 1,
+          "max": 1000,
+          "padrao": 20
+        },
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D",
+            "unidade": "dia"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S",
+            "unidade": "semana"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M",
+            "unidade": "mês"
+          }
+        },
         "unidade_por_fonte": {
           "acoes_b3": "R$/dia",
           "fii_b3": "R$/dia",
@@ -666,6 +688,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": false,
             "operador": "gte",
@@ -809,6 +833,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": false,
             "operador": "gte",
@@ -924,6 +950,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": false,
             "operador": "gte",
@@ -1022,6 +1050,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1094,6 +1124,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1174,6 +1206,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": false,
             "operador": "gte",
@@ -1296,6 +1330,8 @@
         },
         "Liquidez": {
           "exibir": true,
+          "periodo": 20,
+          "timeframe": "1d",
           "filtro": {
             "ativo": false,
             "operador": "gte",

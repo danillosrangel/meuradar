@@ -414,6 +414,19 @@ def validar_configuracao(configuracao):
                 )
             if not isinstance(estado.get("exibir"), bool):
                 raise ValueError(f"Opção de exibição inválida para {indicador_id}.")
+            definicao = prontos[indicador_id]
+            if "periodo" in definicao and "timeframes" in definicao:
+                periodo = estado.get("periodo")
+                limites = definicao["periodo"]
+                if (
+                    isinstance(periodo, bool)
+                    or not isinstance(periodo, int)
+                    or not limites["min"] <= periodo <= limites["max"]
+                    or estado.get("timeframe") not in definicao["timeframes"]
+                ):
+                    raise ValueError(
+                        f"Período ou tempo gráfico inválido para {perfil_id}.{indicador_id}."
+                    )
             regra = estado.get("filtro")
             if regra:
                 validar_regra(
@@ -960,7 +973,7 @@ def obter_universo_b3_dinamico():
             if cfg.get("fonte") != "acoes_b3":
                 continue
             filtradas = aplicar_filtros_configuraveis(
-                acoes, cfg, mapeamento_acoes
+                acoes, cfg, mapeamento_acoes, indicadores_ignorados=("Liquidez",)
             )
             ranking = [
                 (mapeamento_acoes[item["indicador"]], item["direcao"] != "desc")
@@ -1030,6 +1043,7 @@ def obter_universo_b3_dinamico():
                     "PVP": "PVP_num",
                     "Vacancia": "Vacancia_num",
                 },
+                indicadores_ignorados=("Liquidez",),
             )
             ranking_map = {
                 "Liquidez": "Liq_num",
@@ -1138,9 +1152,9 @@ def obter_universo_b3_dinamico():
                     "Vacancia": "Vacancia_num",
                 },
                 indicadores_ignorados=(
-                    ("DY", "PVP", "Vacancia")
+                    ("Liquidez", "DY", "PVP", "Vacancia")
                     if cfg.get("fonte") == "fii_b3"
-                    else ()
+                    else ("Liquidez",)
                 ),
             )
             grupo = grupo.sort_values("Liq_num", ascending=False).head(cfg["top_n"] * 5)
@@ -1461,11 +1475,12 @@ def obter_historico_diario_cacheado(
     buscar_recente,
     max_barras=1300,
     minimo_barras=60,
+    atualizar_volume=False,
 ):
     historico, estado = ler_cache_historico(
         fonte, ticker, data_referencia, preco_referencia
     )
-    if estado == "inalterado":
+    if estado == "inalterado" and not atualizar_volume:
         return historico
     if estado == "falha_cacheada":
         return None
@@ -2287,6 +2302,46 @@ def converter_valor_indicador(info, nome):
         return None
 
 
+def calcular_liquidez_media(df_dia, periodo, timeframe, fonte):
+    if "quote_volume" in df_dia.columns:
+        financeiro = pd.to_numeric(df_dia["quote_volume"], errors="coerce")
+    elif {"Close", "Volume"}.issubset(df_dia.columns):
+        financeiro = (
+            pd.to_numeric(df_dia["Close"], errors="coerce")
+            * pd.to_numeric(df_dia["Volume"], errors="coerce")
+        )
+    else:
+        return None
+
+    if financeiro.empty:
+        return None
+    financeiro = financeiro.where(financeiro.map(math.isfinite) & (financeiro >= 0))
+    if timeframe in ("1wk", "1mo"):
+        inicio = financeiro.index.min().normalize()
+        frequencia = (
+            "W-SUN" if fonte == "cripto_binance" else "W-FRI"
+        ) if timeframe == "1wk" else "ME"
+        grupos = financeiro.resample(frequencia)
+        financeiro = grupos.sum(min_count=1).where(grupos.count() == grupos.size())
+        if timeframe == "1wk":
+            primeiro_dia = inicio - pd.Timedelta(days=inicio.weekday())
+        else:
+            primeiro_dia = inicio.replace(day=1)
+            if fonte != "cripto_binance":
+                while primeiro_dia.weekday() >= 5:
+                    primeiro_dia += pd.Timedelta(days=1)
+        if inicio > primeiro_dia:
+            financeiro = financeiro.iloc[1:]
+    elif timeframe != "1d":
+        raise ValueError(f"Tempo gráfico inválido para liquidez: {timeframe}.")
+
+    ultimos = financeiro.tail(periodo)
+    if len(ultimos) < periodo or ultimos.isna().any():
+        return None
+    resultado = float(ultimos.mean())
+    return resultado if math.isfinite(resultado) else None
+
+
 def avaliar_ativo_mtf(
     df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
 ):
@@ -2296,6 +2351,33 @@ def avaliar_ativo_mtf(
     cfg_classe = CONFIG_CLASSES[info["classe"]]
     preco = float(df_dia["Close"].iloc[-1])
     preco_fmt = info["fmt_preco"](preco)
+    meta_liquidez = CFG_INDICADORES["prontos"]["Liquidez"]
+    config_liquidez = cfg_classe.get("indicadores_prontos", {}).get("Liquidez")
+    periodo_liquidez = (
+        config_liquidez["periodo"] if config_liquidez
+        else meta_liquidez["periodo"]["padrao"]
+    )
+    tempo_liquidez = config_liquidez["timeframe"] if config_liquidez else "1d"
+    liquidez = calcular_liquidez_media(
+        df_dia, periodo_liquidez, tempo_liquidez, cfg_classe["fonte"]
+    )
+    unidade = meta_liquidez["timeframes"][tempo_liquidez]["unidade"]
+    moeda = meta_liquidez["unidade_por_fonte"][cfg_classe["fonte"]].split("/")[0]
+    texto_liquidez = (
+        f"{moeda} {liquidez:,.2f}/{unidade}" if liquidez is not None else "—"
+    )
+    if liquidez is None:
+        print(
+            f"Liquidez indisponível para {info['nome']}: dados insuficientes "
+            f"para {periodo_liquidez} períodos em {tempo_liquidez}."
+        )
+    info = {
+        **info,
+        "liquidez_num": liquidez,
+        "liquidez": texto_liquidez,
+        "extra_label": f"Liquidez média {periodo_liquidez} {tempo_liquidez}",
+        "extra_valor": texto_liquidez,
+    }
     valores_criados, indicadores_criados_aprovados, cruzamentos = (
         calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco)
     )
@@ -2352,7 +2434,8 @@ def avaliar_ativo_mtf(
             f"*Ativo:* {info['nome']} | *Cotação:* {preco_fmt}\n"
             f"*Motivo:* {explicacao_sinal}\n"
             f"{linha_dy}{linhas_fundamentais}"
-            f"*{info['extra_label']}:* {info['extra_valor']} ✅"
+            f"*{info['extra_label']}:* {info['extra_valor']}"
+            f"{' ✅' if liquidez is not None else ''}"
         )
         enviar_telegram(msg, historico)
 
@@ -2381,6 +2464,8 @@ def avaliar_ativo_mtf(
                 if divergencia
             ]
         ),
+        "Parametros_Liquidez": f"{periodo_liquidez}:{tempo_liquidez}",
+        "_ranking": {**valores_prontos, **valores_criados},
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
         valor = valores_criados[indicador["id"]]
@@ -2418,9 +2503,22 @@ def avaliar_ativo_mtf(
     return registro
 
 
-def selecionar_registros_painel(registros, limite):
+def selecionar_registros_painel(registros, limite, ranking=()):
     rotulos = CFG_SINAIS_ENTRADA["rotulos"]
     destaques = {rotulos["compra_mtf"], rotulos["aguardando_gatilho"]}
+    if any(item["indicador"] == "Liquidez" for item in ranking):
+        registros = list(registros)
+        for item in reversed(ranking):
+            identificador = item["indicador"]
+            inverso = item["direcao"] == "desc"
+
+            def chave(registro):
+                valor = registro.get("_ranking", {}).get(identificador)
+                if not isinstance(valor, Real) or not math.isfinite(valor):
+                    return (1, 0)
+                return (0, -valor if inverso else valor)
+
+            registros.sort(key=chave)
     return [
         registro
         for indice, registro in enumerate(registros)
@@ -2445,29 +2543,37 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     volumes_24h = {ativo[0]: ativo[1] for ativo in ativos}
     hoje_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     falhas_processamento = 0
+    maior_historico = max(
+        (
+            cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("periodo", 20)
+            + 1
+        ) * {
+            "1d": 1, "1wk": 7, "1mo": 31,
+        }[
+            cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("timeframe", "1d")
+        ]
+        for _, cfg in classes
+    )
+    limite_diario = 1000 if maior_historico > 250 else 250
+    fonte_cache = "binance_daily_1000" if limite_diario == 1000 else "binance_daily"
 
     for simbolo in simbolos:
         try:
             df_dia = obter_historico_diario_cacheado(
-                "binance_daily",
+                fonte_cache,
                 simbolo,
                 hoje_utc,
                 precos[simbolo],
-                lambda: obter_candles_binance(simbolo, "1d", limite=250),
+                lambda: obter_candles_binance(simbolo, "1d", limite=limite_diario),
                 lambda: obter_candles_binance(simbolo, "1d", limite=5),
-                max_barras=250,
+                max_barras=limite_diario,
+                atualizar_volume=True,
             )
             if df_dia is None:
                 continue
             df_sem = obter_candles_semanais_cacheados(simbolo, limite=250)
             moeda = simbolo.replace("USDT", "")
-            volume_diario = (
-                df_dia["quote_volume"].astype(float)
-                if "quote_volume" in df_dia.columns
-                else df_dia["Close"] * df_dia["Volume"]
-            )
             volume = volumes_24h[simbolo]
-            liquidez_media = float(volume_diario.tail(20).mean())
             for classe_id, cfg in classes:
                 if simbolo not in simbolos[: cfg["top_n"]]:
                     continue
@@ -2477,12 +2583,8 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                     "titulo": f"CRIPTO ({moeda}/USDT)",
                     "emoji": "🪙",
                     "fmt_preco": lambda v: f"${v:,.4f}",
-                    "extra_label": "Liquidez média 20d",
-                    "extra_valor": f"US$ {liquidez_media:,.0f}/dia",
                     "dy": "—",
-                    "liquidez_num": liquidez_media,
                     "volume_num": volume,
-                    "liquidez": f"{liquidez_media:,.0f} USDT/dia",
                     "volume": f"{volume:,.0f} USDT/24h",
                 }
                 item = avaliar_ativo_mtf(
@@ -2499,7 +2601,15 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             f"Falha ao processar todos os {len(simbolos)} ativos de cripto; "
             "o painel não será atualizado com dados vazios."
         )
-    return registros
+    return [
+        registro
+        for classe_id, cfg in classes
+        for registro in selecionar_registros_painel(
+            [item for item in registros if item["Classe"] == classe_id],
+            cfg["top_n"],
+            cfg.get("ranking", []),
+        )
+    ]
 
 
 def obter_constituintes_sp500():
@@ -2707,6 +2817,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "Margem": "Margem_num",
                 "Div_PL": "Div_PL_num",
             },
+            indicadores_ignorados=("Liquidez",),
         )
         mapa_ranking = {
             "Preco": "Preco_num", "Liquidez": "Liq_num", "DY": "DY_num",
@@ -2743,9 +2854,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         cache, estado = ler_cache_historico(
             "sp500", simbolo, hoje_ny, referencias_preco[simbolo]
         )
-        if estado == "inalterado":
-            historicos[simbolo] = cache
-        elif estado == "falha_cacheada":
+        if estado == "falha_cacheada":
             historicos[simbolo] = pd.DataFrame()
         else:
             tipo = "recente" if cache is not None else "completo"
@@ -2777,6 +2886,9 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 anterior = historicos_anteriores.get(simbolo)
                 if atualizacao.empty or "Close" not in atualizacao.columns:
                     if anterior is not None:
+                        print(
+                            f"Histórico recente indisponível para {simbolo}; mantendo o cache."
+                        )
                         historicos[simbolo] = anterior
                         continue
                     historicos[simbolo] = pd.DataFrame()
@@ -2843,15 +2955,6 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "titulo": f"S&P 500 [{classe_id}]",
                 "emoji": "🇺🇸",
                 "fmt_preco": lambda valor: f"US$ {valor:,.2f}",
-                "extra_label": "Liquidez média diária",
-                "extra_valor": (
-                    f"US$ {valores['liquidez'] / 1_000_000:,.1f}M"
-                    if valores["liquidez"] is not None else "—"
-                ),
-                "liquidez": (
-                    f"US$ {valores['liquidez'] / 1_000_000:,.1f}M/dia"
-                    if valores["liquidez"] is not None else "—"
-                ),
                 "dy": f"{valores['dy']:.2f}%" if valores["dy"] is not None else "—",
                 "pl": f"{valores['pl']:.2f}" if valores["pl"] is not None else "—",
                 "pvp": f"{valores['pvp']:.2f}" if valores["pvp"] is not None else "—",
@@ -2872,7 +2975,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
             if item:
                 registros_por_classe[classe_id].append(item)
         registros_por_classe[classe_id] = selecionar_registros_painel(
-            registros_por_classe[classe_id], cfg["top_n"]
+            registros_por_classe[classe_id], cfg["top_n"], cfg.get("ranking", [])
         )
     return [
         item
@@ -2912,6 +3015,7 @@ def colunas_obrigatorias_cache(classes):
         "Status",
         "Hash_Config_Geracao",
         "Condicoes_Indicadores",
+        "Parametros_Liquidez",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
 
@@ -3062,6 +3166,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             candidatos_vistos.add(chave)
     print(f"Total de candidatos brasileiros: {len(candidatos)}")
     falhas_processamento = 0
+    historicos_por_ticker = {}
 
     def numero(texto):
         if texto is None or str(texto).strip() in ("", "—", "-"):
@@ -3078,17 +3183,19 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             buscar_historico = lambda periodo: obter_dados_b3(
                 ticker, range_brapi=periodo, intervalo="1d"
             )
-            df_dia = obter_historico_diario_cacheado(
-                "b3",
-                ticker,
-                hoje_str,
-                preco_referencia,
-                lambda: buscar_historico("5y"),
-                lambda: buscar_historico("5d"),
-            )
+            if ticker not in historicos_por_ticker:
+                historicos_por_ticker[ticker] = obter_historico_diario_cacheado(
+                    "b3",
+                    ticker,
+                    hoje_str,
+                    preco_referencia,
+                    lambda: buscar_historico("5y"),
+                    lambda: buscar_historico("5d"),
+                    atualizar_volume=True,
+                )
+            df_dia = historicos_por_ticker[ticker]
             if df_dia is None or len(df_dia) < 60:
                 continue
-            vol_medio = (df_dia["Close"] * df_dia["Volume"]).tail(20).mean()
             df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
             ticker_limpo = ticker.replace(".SA", "")
             info = {
@@ -3097,8 +3204,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "titulo": f"B3 [{categoria.upper()}]",
                 "emoji": "🇧🇷",
                 "fmt_preco": lambda valor: f"R$ {valor:,.2f}",
-                "extra_label": "Liquidez média 20d",
-                "extra_valor": f"R$ {vol_medio / 1_000_000:,.1f} milhões/dia",
                 "dy": dy_str,
                 "pl": pl_str,
                 "pvp": pvp_str,
@@ -3107,8 +3212,6 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "roe": roe_str,
                 "margem": margem_str,
                 "div_pl": divida_pl_str,
-                "liquidez": f"R$ {vol_medio / 1_000_000:,.1f}M/dia",
-                "liquidez_num": float(vol_medio),
                 "dy_num": numero(dy_str),
                 "pl_num": numero(pl_str),
                 "pvp_num": numero(pvp_str),
@@ -3142,6 +3245,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         for registro in selecionar_registros_painel(
             [item for item in registros if item["Classe"] == classe_id],
             cfg["top_n"],
+            cfg.get("ranking", []),
         )
     ]
 
@@ -3384,13 +3488,18 @@ def metadados_indicador(classe_id, identificador, incluir_parametros=False):
         )
     else:
         definicao = CFG_INDICADORES["prontos"].get(identificador, {})
-        rotulo = classe.get("indicadores_prontos", {}).get(
-            identificador, {}
-        ).get("rotulo", definicao.get("rotulo", identificador))
+        estado = classe.get("indicadores_prontos", {}).get(identificador, {})
+        rotulo = estado.get("rotulo", definicao.get("rotulo", identificador))
         unidade = definicao.get("unidade_por_fonte", {}).get(
             classe.get("fonte"), definicao.get("unidade", "")
         )
         descricao = definicao.get("descricao", "")
+        tempo = definicao.get("timeframes", {}).get(estado.get("timeframe"))
+        if tempo:
+            rotulo = f"{rotulo} {estado['periodo']} {tempo['abreviatura']}"
+            if unidade and tempo.get("unidade"):
+                unidade = f"{unidade.split('/')[0]}/{tempo['unidade']}"
+            descricao += f" Período {estado['periodo']}; gráfico {tempo['rotulo']}."
     return {
         "rotulo": f"{rotulo} ({unidade})" if unidade else rotulo,
         "descricao": descricao,
@@ -3423,6 +3532,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         *identificadores,
         *CFG_SINAIS_ENTRADA["colunas"],
         "Condicoes_Indicadores",
+        "Parametros_Liquidez",
         "Status",
     ]
     df_painel = pd.DataFrame(registros).reindex(columns=colunas)

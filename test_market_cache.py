@@ -1,8 +1,9 @@
 import os
+import copy
 import tempfile
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
@@ -21,6 +22,158 @@ class MarketCacheTests(unittest.TestCase):
     def tearDown(self):
         monitor.DIR_CACHE_MERCADO = self.original_cache_dir
         self.temp_dir.cleanup()
+
+    def test_liquidity_uses_configured_period_and_timeframe(self):
+        dias = pd.bdate_range("2026-01-05", periods=10)
+        dados = pd.DataFrame(
+            {"Close": [1.0] * 10, "Volume": range(1, 11)}, index=dias
+        )
+        self.assertEqual(monitor.calcular_liquidez_media(dados, 3, "1d", "acoes_b3"), 9.0)
+        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "acoes_b3"), 27.5)
+        self.assertIsNone(monitor.calcular_liquidez_media(dados, 3, "1wk", "acoes_b3"))
+        self.assertIsNone(monitor.calcular_liquidez_media(dados.iloc[1:], 2, "1wk", "acoes_b3"))
+
+        datas = pd.date_range("2026-01-01", "2026-03-31")
+        mensal = pd.DataFrame({"Close": 10.0, "Volume": 10.0}, index=datas)
+        self.assertEqual(
+            monitor.calcular_liquidez_media(mensal, 2, "1mo", "acoes_b3"), 2950.0
+        )
+        self.assertIsNone(
+            monitor.calcular_liquidez_media(mensal.loc["2026-01-15":"2026-02-28"], 2, "1mo", "acoes_b3")
+        )
+        mensal.loc["2026-03-10", "Volume"] = float("nan")
+        self.assertIsNone(monitor.calcular_liquidez_media(mensal, 2, "1mo", "acoes_b3"))
+
+    def test_binance_liquidity_uses_quote_volume_and_sunday_weeks(self):
+        dados = pd.DataFrame(
+            {
+                "Close": [100.0] * 14,
+                "Volume": [100.0] * 14,
+                "quote_volume": range(1, 15),
+            },
+            index=pd.date_range("2026-01-05", periods=14),
+        )
+        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "cripto_binance"), 52.5)
+        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1d", "cripto_binance"), 13.5)
+
+    def test_liquidity_filter_uses_configured_candles_even_when_hidden(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "acoes_b3"
+        )
+        classe = {
+            **monitor.CONFIG_CLASSES[classe_id],
+            "indicadores_prontos": {
+                "Liquidez": {
+                    "periodo": 2, "timeframe": "1wk", "exibir": False,
+                    "filtro": {"ativo": True, "operador": "gte", "valor": 27},
+                },
+            },
+            "indicadores_criados": [],
+        }
+        dias = pd.bdate_range("2026-01-05", periods=10)
+        diario = pd.DataFrame({"Close": 1.0, "Volume": range(1, 11)}, index=dias)
+        semanal = diario.resample("W-FRI").last()
+        info = {
+            "classe": classe_id, "nome": "TESTE", "fmt_preco": str,
+            "liquidez_num": 999999,
+        }
+
+        def sinal(*_args):
+            return ({"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
+                     "Divergencias_Baixa": {}}, "")
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+            patch.object(monitor, "avaliar_sinal_entrada", side_effect=sinal),
+        ):
+            resultado = monitor.avaliar_ativo_mtf(semanal, diario, info, {}, "2026-01-16", "12:00")
+            self.assertEqual(resultado["_ranking"]["Liquidez"], 27.5)
+            self.assertEqual(resultado["Liquidez"], "R$ 27.50/semana")
+            self.assertEqual(resultado["Parametros_Liquidez"], "2:1wk")
+            self.assertEqual(
+                monitor.metadados_indicador(classe_id, "Liquidez")["rotulo"],
+                "Liquidez média 2 S (R$/semana)",
+            )
+            classe["indicadores_prontos"]["Liquidez"]["filtro"]["valor"] = 28
+            self.assertIsNone(
+                monitor.avaliar_ativo_mtf(semanal, diario, info, {}, "2026-01-16", "12:00")
+            )
+            classe["indicadores_prontos"]["Liquidez"]["filtro"]["ativo"] = False
+            self.assertIsNotNone(
+                monitor.avaliar_ativo_mtf(semanal, diario, info, {}, "2026-01-16", "12:00")
+            )
+
+    def test_b3_does_not_apply_provider_liquidity_to_configured_filter(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "acoes_b3"
+        )
+        classe = {
+            **monitor.CONFIG_CLASSES[classe_id],
+            "indicadores_prontos": {
+                "Liquidez": {
+                    "periodo": 20, "timeframe": "1d", "exibir": True,
+                    "filtro": {"ativo": True, "operador": "gte", "valor": 1000},
+                },
+            },
+            "ranking": [],
+        }
+        acoes = pd.DataFrame([{"Papel": "TOTS3", "Cotação": "10", "Liq.2meses": "1"}])
+        resposta = Mock()
+        resposta.json.return_value = {"stocks": []}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+            patch.object(monitor, "ler_tabela_fundamentus", return_value=acoes),
+            patch.object(monitor.requests, "get", return_value=resposta),
+        ):
+            candidatos = monitor.obter_universo_b3_dinamico()
+        self.assertEqual([item[0] for item in candidatos], ["TOTS3.SA"])
+
+    def test_invalid_liquidity_period_or_timeframe_is_rejected(self):
+        for campo, valor in (
+            ("periodo", 0), ("periodo", 1001),
+            ("periodo", True), ("timeframe", "2wk"),
+        ):
+            config = copy.deepcopy(monitor.CFG_CONFIG)
+            config["perfis_filtros"]["perfil_crescimento"]["indicadores_prontos"]["Liquidez"][campo] = valor
+            with self.subTest(campo=campo, valor=valor), self.assertRaises(ValueError):
+                monitor.validar_configuracao(config)
+
+    def test_liquidity_ranking_uses_unrounded_configured_value(self):
+        rotulo = monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"]
+        registros = [
+            {"Ativo": "A", "Status": rotulo, "_ranking": {"Liquidez": 20.01}},
+            {"Ativo": "B", "Status": rotulo, "_ranking": {"Liquidez": 20.02}},
+        ]
+        resultado = monitor.selecionar_registros_painel(
+            registros, 1, [{"indicador": "Liquidez", "direcao": "desc"}]
+        )
+        self.assertEqual([item["Ativo"] for item in resultado], ["B"])
+
+    def test_monthly_crypto_liquidity_requests_enough_daily_history(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "cripto_binance"
+        )
+        classe = copy.deepcopy(monitor.CONFIG_CLASSES[classe_id])
+        classe["indicadores_prontos"]["Liquidez"].update(periodo=20, timeframe="1mo")
+        requisicoes = []
+
+        def buscar_cache(fonte, ticker, data, preco, completo, recente, **opcoes):
+            requisicoes.append((fonte, opcoes["max_barras"], opcoes["atualizar_volume"]))
+            completo()
+            return None
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+            patch.object(monitor, "obter_top_criptos_binance", return_value=[("BTCUSDT", 100, 10)]),
+            patch.object(monitor, "obter_historico_diario_cacheado", side_effect=buscar_cache),
+            patch.object(monitor, "obter_candles_binance") as candles,
+        ):
+            monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
+        self.assertEqual(requisicoes, [("binance_daily_1000", 1000, True)])
+        candles.assert_called_once_with("BTCUSDT", "1d", limite=1000)
 
     def test_unchanged_quote_reuses_cached_history(self):
         dates = pd.date_range("2026-01-01", periods=80, freq="D")
@@ -42,6 +195,24 @@ class MarketCacheTests(unittest.TestCase):
 
         self.assertEqual(len(result), 80)
         self.assertEqual(result["Close"].iloc[-1], 80)
+
+    def test_volume_is_refreshed_even_when_quote_is_unchanged(self):
+        dates = pd.date_range("2026-01-01", periods=80, freq="D")
+        history = pd.DataFrame(
+            {"Close": [12.34] * 80, "Volume": [100] * 80}, index=dates
+        )
+        monitor.salvar_cache_historico(
+            "test", "ABC", "2026-03-21", 12.34, history
+        )
+        recent = history.tail(1).copy()
+        recent["Volume"] = 200
+        result = monitor.obter_historico_diario_cacheado(
+            "test", "ABC", "2026-03-21", 12.34,
+            lambda: self.fail("Existing history should not use a full download"),
+            lambda: recent,
+            atualizar_volume=True,
+        )
+        self.assertEqual(result["Volume"].iloc[-1], 200)
 
     def test_changed_quote_fetches_recent_data_and_merges(self):
         dates = pd.date_range("2026-01-01", periods=80, freq="D")

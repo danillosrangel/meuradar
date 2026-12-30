@@ -5,7 +5,19 @@
   ],
   "ALERTAS_ESTRATEGIAS": {
     "rsi_srsi_mtf": {
-      "_revisao": "inicial_1"
+      "_revisao": "inicial_1",
+      "Crescimento:ENGI4": [
+        "6269306667"
+      ],
+      "Crescimento:ENGI11": [
+        "6269306667"
+      ],
+      "Crescimento:ALPK3": [
+        "6269306667"
+      ],
+      "FII:RBIR11": [
+        "6269306667"
+      ]
     }
   }
 }

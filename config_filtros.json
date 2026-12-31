@@ -3,7 +3,7 @@
     "rsi_periodo": 14,
     "k_suavizacao": 3,
     "d_suavizacao": 3,
-    "limite_candidatos": 100
+    "limite_candidatos": 50
   },
   "cache_mercado": {
     "dias_sem_historico": 30,
@@ -905,7 +905,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 5000000
+            "valor": 10000000
           }
         },
         "PL": {
@@ -1072,7 +1072,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 5000000
+            "valor": 10000000
           }
         },
         "DY": {
@@ -1211,7 +1211,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 1000000
+            "valor": 2000000
           }
         },
         "DY": {
@@ -1333,7 +1333,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 2000000
+            "valor": 4000000
           }
         }
       },
@@ -1429,7 +1429,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 10000000
+            "valor": 20000000
           }
         }
       },
@@ -1525,7 +1525,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 5000000
+            "valor": 10000000
           }
         },
         "PL": {
@@ -1671,7 +1671,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 5000000
+            "valor": 10000000
           }
         },
         "DY": {

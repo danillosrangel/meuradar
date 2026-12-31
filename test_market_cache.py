@@ -205,8 +205,8 @@ class MarketCacheTests(unittest.TestCase):
 
     def test_default_liquidity_filter_is_enabled_for_every_class(self):
         limites = {
-            "acoes_b3": 5_000_000, "fii_b3": 1_000_000, "etf_b3": 2_000_000,
-            "acoes_sp500": 5_000_000, "cripto_binance": 10_000_000,
+            "acoes_b3": 10_000_000, "fii_b3": 2_000_000, "etf_b3": 4_000_000,
+            "acoes_sp500": 10_000_000, "cripto_binance": 20_000_000,
         }
         for classe in monitor.CONFIG_CLASSES.values():
             estado = classe["indicadores_prontos"]["Liquidez"]
@@ -229,7 +229,7 @@ class MarketCacheTests(unittest.TestCase):
             "Volume": [500_000] * 20 + [100_000_000],
         }, index=dias)
         info = {"classe": classe_id, "nome": "TESTE", "fmt_preco": str,
-                "liquidez_num": 5_000_000, "origem_volume": "fundamentus_acoes"}
+                "liquidez_num": 10_000_000, "origem_volume": "fundamentus_acoes"}
         sinal = ({"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
                   "Divergencias_Baixa": {}}, "")
         with (
@@ -239,8 +239,8 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "avaliar_perfis_estrategia", return_value=[]),
         ):
             resultado = monitor.avaliar_ativo_mtf(diario, diario, info, {}, "2026-07-07", "12:00")
-            self.assertEqual(resultado["_ranking"]["Liquidez"], 5_000_000)
-            info["liquidez_num"] = 4_999_999
+            self.assertEqual(resultado["_ranking"]["Liquidez"], 10_000_000)
+            info["liquidez_num"] = 9_999_999
             self.assertIsNone(monitor.avaliar_ativo_mtf(diario, diario, info, {}, "2026-07-07", "12:00"))
 
     def test_total_value_uses_market_cap_for_funds_and_companies(self):
@@ -304,6 +304,16 @@ class MarketCacheTests(unittest.TestCase):
         self.assertEqual(valores, {"BTC": 1234})
         self.assertEqual(consulta.call_args.kwargs["params"]["order"], "volume_desc")
 
+    def test_crypto_market_caps_are_reused_for_the_same_utc_day(self):
+        with patch.object(
+            monitor, "consultar_valores_mercado_cripto", return_value={"BTC": 1234}
+        ) as consultar:
+            primeira = monitor.obter_valores_mercado_cripto({"BTC"})
+            segunda = monitor.obter_valores_mercado_cripto({"BTC"})
+        self.assertEqual(primeira, {"BTC": 1234})
+        self.assertEqual(segunda, primeira)
+        consultar.assert_called_once_with({"BTC"})
+
     def test_crypto_market_cap_uses_coinpaprika_for_unique_symbols(self):
         resposta = Mock()
         resposta.json.return_value = [
@@ -350,7 +360,10 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor.requests, "get", side_effect=[primeira, monitor.requests.Timeout("limite")]),
             patch.object(monitor, "obter_valores_mercado_cripto_coinpaprika", return_value={}),
         ):
-            self.assertEqual(monitor.obter_valores_mercado_cripto({"BTC", "ETH"}), {"BTC": 1234})
+            self.assertEqual(
+                monitor.consultar_valores_mercado_cripto({"BTC", "ETH"}),
+                {"BTC": 1234},
+            )
 
     def test_total_value_enrichment_uses_etf_net_assets_and_preserves_legacy_caps(self):
         classes = {
@@ -473,17 +486,23 @@ class MarketCacheTests(unittest.TestCase):
     def test_crypto_limit_applies_before_daily_histories(self):
         classe = copy.deepcopy(monitor.CONFIG_CLASSES["Cripto"])
         classe["indicadores_prontos"]["Liquidez"]["filtro"]["ativo"] = False
-        ativos = [(f"C{i:03}USDT", 105 - i, 1, 1) for i in range(105)]
+        candidatos = [(f"C{i:03}USDT", 105 - i, 1) for i in range(105)]
+        ativos = [(simbolo, volume, preco, 1) for simbolo, volume, preco in candidatos]
         with (
             patch.object(monitor, "CONFIG_CLASSES", {"Cripto": classe}),
-            patch.object(monitor, "obter_top_criptos_binance", return_value=[]),
-            patch.object(monitor, "obter_criptos_volume_semanal", return_value=ativos),
+            patch.object(monitor, "obter_top_criptos_binance", return_value=candidatos) as top,
+            patch.object(
+                monitor, "obter_criptos_volume_semanal",
+                side_effect=lambda selecionados: ativos[:len(selecionados)],
+            ) as semanal,
             patch.object(monitor, "obter_historico_diario_cacheado", return_value=None) as historico,
         ):
             with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
                 monitor.coletar_e_alertar_criptos({}, "2026-07-07", "12:00")
-        self.assertEqual(historico.call_count, 100)
-        self.assertNotIn("C100USDT", [chamada.args[1] for chamada in historico.call_args_list])
+        top.assert_called_once_with(50)
+        self.assertEqual(len(semanal.call_args.args[0]), 50)
+        self.assertEqual(historico.call_count, 50)
+        self.assertNotIn("C050USDT", [chamada.args[1] for chamada in historico.call_args_list])
 
     def test_yahoo_adjustment_preserves_original_close(self):
         dados = pd.DataFrame({
@@ -581,8 +600,8 @@ class MarketCacheTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
                 monitor.coletar_e_alertar_acoes_americanas({}, "2026-12-30", "12:00")
-        self.assertEqual(fundamentos.call_count, 100)
-        self.assertNotIn("T000", [chamada.args[0] for chamada in fundamentos.call_args_list])
+        self.assertEqual(fundamentos.call_count, 50)
+        self.assertNotIn("T054", [chamada.args[0] for chamada in fundamentos.call_args_list])
 
     def test_volume_filter_uses_provider_value_even_when_hidden(self):
         classe_id = next(
@@ -691,8 +710,8 @@ class MarketCacheTests(unittest.TestCase):
             candidatos = monitor.obter_universo_b3_dinamico()
         for classe, prefixo in (("Acao", "A"), ("FII", "F"), ("ETF", "E")):
             grupo = [item for item in candidatos if item[1] == classe]
-            self.assertEqual(len(grupo), 100)
-            self.assertFalse(any(item[0].startswith(f"{prefixo}000") for item in grupo))
+            self.assertEqual(len(grupo), 50)
+            self.assertFalse(any(item[0].startswith(f"{prefixo}050") for item in grupo))
         fii = next(item for item in candidatos if item[1] == "FII")
         self.assertEqual((fii[13], fii[14]), (5_000_000, "fundamentus_fii"))
 
@@ -801,7 +820,10 @@ class MarketCacheTests(unittest.TestCase):
                 requisicoes = []
 
                 def buscar_cache(fonte, ticker, data, preco, completo, recente, **opcoes):
-                    requisicoes.append((fonte, opcoes["max_barras"], opcoes["atualizar_volume"]))
+                    requisicoes.append((
+                        fonte, opcoes["max_barras"],
+                        opcoes.get("atualizar_volume", False),
+                    ))
                     completo()
                     return None
 
@@ -814,7 +836,7 @@ class MarketCacheTests(unittest.TestCase):
                 ):
                     with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
                         monitor.coletar_e_alertar_criptos({}, "2026-12-29", "12:00")
-                self.assertEqual(requisicoes, [("binance_daily_1000", 1000, True)])
+                self.assertEqual(requisicoes, [("binance_daily_1000", 1000, False)])
                 candles.assert_called_once_with("BTCUSDT", "1d", limite=1000)
 
     def test_unchanged_quote_reuses_cached_history(self):
@@ -837,6 +859,109 @@ class MarketCacheTests(unittest.TestCase):
 
         self.assertEqual(len(result), 80)
         self.assertEqual(result["Close"].iloc[-1], 80)
+
+    def test_b3_scan_does_not_force_daily_history_refresh(self):
+        classe_id = next(
+            chave for chave, cfg in monitor.CONFIG_CLASSES.items()
+            if cfg.get("fonte") == "acoes_b3"
+        )
+        candidato = (
+            "TEST.SA", classe_id, 10_000_000, "—", "—", "—", "—",
+            "—", "—", "—", "—", "—", 10.0, None, "fundamentus_acoes",
+        )
+        diario = pd.DataFrame(
+            {"Close": [10.0, 11.0]},
+            index=pd.date_range("2026-12-28", periods=2),
+        )
+        with (
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=[candidato]),
+            patch.object(
+                monitor, "obter_historico_diario_cacheado", return_value=diario
+            ) as cache_historico,
+            patch.object(monitor, "avaliar_ativo_mtf", return_value=None),
+        ):
+            monitor.coletar_e_alertar_b3({}, "2026-12-29", "12:00", True)
+        cache_historico.assert_called_once()
+        self.assertFalse(cache_historico.call_args.kwargs.get("atualizar_volume", False))
+
+    def test_live_strategy_results_are_reused_until_inputs_change(self):
+        datas = pd.date_range("2026-01-01", periods=100, freq="D")
+        diario = pd.DataFrame({"Close": range(1, 101)}, index=datas)
+        agora = datetime(2026, 4, 10, 12)
+        with (
+            patch.object(monitor, "_obter_agora_fonte", return_value=agora),
+            patch.object(
+                monitor, "avaliar_estrategias", wraps=monitor.avaliar_estrategias
+            ) as avaliar,
+        ):
+            primeira = monitor.avaliar_perfis_estrategia(
+                diario, diario, "acoes_b3", ticker="TESTE"
+            )
+            segunda = monitor.avaliar_perfis_estrategia(
+                diario, diario, "acoes_b3", ticker="TESTE"
+            )
+            self.assertEqual(primeira, segunda)
+            self.assertEqual(avaliar.call_count, 1)
+
+            alterado = diario.copy()
+            alterado.iloc[-1, alterado.columns.get_loc("Close")] = 102
+            monitor.avaliar_perfis_estrategia(
+                alterado, alterado, "acoes_b3", ticker="TESTE"
+            )
+            self.assertEqual(avaliar.call_count, 2)
+
+    def test_sp500_fundamentals_are_cached_until_expiration(self):
+        dados = {
+            "currentPrice": 100,
+            "dividendYield": 0.02,
+            "revenueGrowth": 0.1,
+            "returnOnEquity": 0.15,
+        }
+        with patch.object(monitor.yf, "Ticker") as ticker:
+            ticker.return_value.info = dados
+            primeira = monitor.obter_info_acao_americana("TEST")
+            segunda = monitor.obter_info_acao_americana("TEST")
+            self.assertEqual(primeira, segunda)
+            ticker.assert_called_once_with("TEST")
+
+            caminho = monitor.caminho_cache_info_acao_americana("TEST")
+            with open(caminho, "r", encoding="utf-8") as arquivo:
+                cache = json.load(arquivo)
+            cache["valido_ate"] = 0
+            with open(caminho, "w", encoding="utf-8") as arquivo:
+                json.dump(cache, arquivo)
+
+            monitor.obter_info_acao_americana("TEST")
+            self.assertEqual(ticker.call_count, 2)
+
+    def test_duplicate_assets_share_backtest_history_and_calculation(self):
+        historico = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-01-01", periods=2)
+        )
+        registros = [
+            {"Classe": "Acoes A", "Ativo": "TEST"},
+            {"Classe": "Acoes B", "Ativo": "TEST"},
+        ]
+        classes = {
+            classe: {"fonte": "acoes_b3"}
+            for classe in ("Acoes A", "Acoes B")
+        }
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(
+                monitor, "ler_cache_historico", return_value=(historico, "inalterado")
+            ) as ler_cache,
+            patch.object(
+                monitor, "calcular_backtest_ativo", return_value={"retorno": 0.1}
+            ) as calcular,
+        ):
+            monitor.adicionar_backtests(registros)
+        ler_cache.assert_called_once()
+        calcular.assert_called_once_with(historico, "acoes_b3", "TEST")
+        self.assertEqual(
+            registros[0]["Resultados_Backtest"],
+            registros[1]["Resultados_Backtest"],
+        )
 
     def test_volume_is_refreshed_even_when_quote_is_unchanged(self):
         dates = pd.date_range("2026-01-01", periods=80, freq="D")

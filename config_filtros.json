@@ -808,7 +808,7 @@
         "fonte": "BCB SGS 432",
         "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json",
         "valor": 13.75,
-        "data_referencia": "2026-12-30",
+        "data_referencia": "2026-12-31",
         "direcao": "em queda"
       },
       "fed_funds": {
@@ -822,13 +822,13 @@
         "direcao": "em alta"
       }
     },
-    "cenario_juros": "Selic: 13,75 % a.a. (dados de 30/12/2026); Fed Funds efetiva: 3,88 % a.a. (dados de 01/11/2026).",
+    "cenario_juros": "Selic: 13,75 % a.a. (dados de 31/12/2026); Fed Funds efetiva: 3,88 % a.a. (dados de 01/11/2026).",
     "foco_alocacao": "Trajetória recente: Selic em queda; Fed Funds em alta. Acompanhe esses movimentos como contexto macroeconômico; eles não alteram automaticamente os filtros.",
     "decisao_juros": {
-      "Crescimento": "Selic: 13,75 % a.a. (em queda; dados de 30/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
-      "Dividendos": "Selic: 13,75 % a.a. (em queda; dados de 30/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
-      "FII": "Selic: 13,75 % a.a. (em queda; dados de 30/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
-      "ETF": "Selic: 13,75 % a.a. (em queda; dados de 30/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Crescimento": "Selic: 13,75 % a.a. (em queda; dados de 31/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Dividendos": "Selic: 13,75 % a.a. (em queda; dados de 31/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "FII": "Selic: 13,75 % a.a. (em queda; dados de 31/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "ETF": "Selic: 13,75 % a.a. (em queda; dados de 31/12/2026). Informação macroeconômica; não é um sinal de compra isolado.",
       "Cripto": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
       "AcoesAmericanas_Crescimento": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
       "AcoesAmericanas_Dividendos": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado."

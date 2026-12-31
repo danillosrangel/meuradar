@@ -45,7 +45,8 @@ class EstrategiasTests(unittest.TestCase):
         ):
             rsi.return_value.rsi.return_value = pd.Series([39.0, 41.0])
             stoch.return_value.stochrsi_k.side_effect = [
-                pd.Series([0.20, 0.30]), pd.Series([0.15, 0.20]), pd.Series([0.20, 0.30])
+                pd.Series([0.20, 0.30]), pd.Series([0.15, 0.20]),
+                pd.Series([0.20, 0.30]), pd.Series([0.20, 0.30]),
             ]
             stoch.return_value.stochrsi_d.return_value = pd.Series([0.25, 0.25])
             resultado = estrategias.avaliar_estrategias(
@@ -64,16 +65,16 @@ class EstrategiasTests(unittest.TestCase):
             ), []
         )
 
-    def test_perfil_correlaciona_indicadores_e_candles_fechados_nos_tres_tempos(self):
+    def test_perfil_usa_candle_diario_atual_e_mantem_divergencias_fechadas(self):
         def avaliar(rsi_values=None, k_values=None, d_values=None, divergencias=None):
             rsi_values = rsi_values or (
-                [50, 52], [40, 41], [39, 41],
+                [50, 52], [40, 41], [39, 41], [38, 40],
             )
             k_values = k_values or (
-                [0.35, 0.48], [0.25, 0.30], [0.20, 0.30],
+                [0.35, 0.48], [0.25, 0.30], [0.20, 0.30], [0.18, 0.25],
             )
             d_values = d_values or (
-                [0.40, 0.40], [0.28, 0.28], [0.25, 0.25],
+                [0.40, 0.40], [0.28, 0.28], [0.25, 0.25], [0.24, 0.24],
             )
             divergencias = divergencias or {}
             requisicoes = []
@@ -98,20 +99,75 @@ class EstrategiasTests(unittest.TestCase):
                     lambda _serie, _rsi, regra: (divergencias.get(regra["tempo"], False), None),
                 )[0]
             self.assertEqual(
-                set(requisicoes), {("1mo", "fechado"), ("1wk", "fechado"), ("1d", "fechado")}
+                set(requisicoes), {
+                    ("1mo", "fechado"), ("1wk", "fechado"),
+                    ("1d", "atual"), ("1d", "fechado"),
+                }
             )
             return resultado
 
         confirmado = avaliar()
         self.assertTrue(confirmado["compra"])
         self.assertTrue(all(etapa["resultado"]["atendida"] for etapa in confirmado["etapas"]))
-        self.assertFalse(avaliar(rsi_values=([71, 72], [40, 41], [39, 41]))["compra"])
+        self.assertFalse(avaliar(
+            rsi_values=([71, 72], [40, 41], [39, 41], [38, 40])
+        )["compra"])
         self.assertTrue(avaliar(
-            rsi_values=([39, 40], [40, 41], [39, 41]),
-            k_values=([0.45, 0.48], [0.25, 0.30], [0.20, 0.30]),
-            d_values=([0.50, 0.50], [0.35, 0.35], [0.35, 0.35]),
+            rsi_values=([39, 40], [40, 41], [39, 41], [38, 40]),
+            k_values=([0.45, 0.48], [0.25, 0.30], [0.20, 0.30], [0.18, 0.25]),
+            d_values=([0.50, 0.50], [0.35, 0.35], [0.35, 0.35], [0.30, 0.32]),
             divergencias={"1mo": True, "1wk": True, "1d": True},
         )["compra"])
+
+    def test_agente_bloqueia_sinal_e_expoe_o_motivo_no_registro(self):
+        classe_id = next(
+            chave for chave, classe in monitor.CONFIG_CLASSES.items()
+            if classe["fonte"] == "acoes_b3"
+        )
+        classe = {
+            **monitor.CONFIG_CLASSES[classe_id],
+            "indicadores_prontos": {
+                "Liquidez": {
+                    "filtro": {"ativo": True, "operador": "gte", "valor": 1}
+                }
+            },
+            "indicadores_criados": [],
+        }
+        perfil = self.perfis[0]
+        resultados = [{
+            "id": perfil["id"], "compra": True, "etapas": [
+                {"resultado": {"atendida": True}},
+                {"resultado": {"atendida": True}},
+            ],
+        }]
+        info = {
+            "classe": classe_id, "nome": "TESTE", "fmt_preco": str,
+            "emoji": "📈", "liquidez_num": 5, "cresc_receita_num": -8,
+            "roe_num": 0, "margem_num": 4,
+        }
+        diario = pd.DataFrame({"Close": [10.0] * 30})
+        sinais = {"Divergencias_Baixa": {}, "Gatilhos_Ativos": [], "Status": ""}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
+            patch.object(monitor, "AGENTE", monitor.Agente()),
+            patch.object(monitor, "calcular_indicadores_criados", return_value=({}, True, {})),
+            patch.object(monitor, "avaliar_sinal_entrada", return_value=(dict(sinais), "")),
+            patch.object(monitor, "avaliar_perfis_estrategia", return_value=resultados),
+            patch.object(monitor, "configuracao_atual_para_alerta") as confirmar,
+            patch.object(monitor.TELEGRAM, "enviar") as enviar,
+        ):
+            registro = monitor.avaliar_ativo_mtf(
+                diario, diario, info, {}, "2026-12-29", "12:00",
+                permitir_alerta=False,
+            )
+        self.assertEqual(registro["Agente_Decisao"], "bloqueado")
+        self.assertEqual(registro["Status"], "⛔ BLOQUEADO PELO AGENTE")
+        self.assertIn("Receita em queda", registro["Detalhes_Status"])
+        self.assertFalse(resultados[0]["compra"])
+        self.assertFalse(json.loads(registro["Resultados_Estrategias"])[0]["compra"])
+        self.assertFalse(json.loads(registro["Agente_Analise"])["permitir"])
+        confirmar.assert_not_called()
+        enviar.assert_not_called()
 
     def test_alertas_sao_independentes_por_perfil_e_destinatario(self):
         primeiro = copy.deepcopy(self.perfis[0])
@@ -195,11 +251,30 @@ class EstrategiasTests(unittest.TestCase):
             self.assertTrue(texto_painel.endswith("📊 Abrir painel: https://painel.example/"))
 
     def test_configuracao_alterada_impede_envio(self):
-        resposta = unittest.mock.Mock()
-        resposta.json.return_value = copy.deepcopy(monitor.CFG_CONFIG)
-        resposta.json.return_value["estrategias"][0]["ativa"] = False
-        with patch.object(monitor.requests, "get", return_value=resposta):
+        filtros = unittest.mock.Mock()
+        filtros.json.return_value = copy.deepcopy(monitor.CFG_CONFIG)
+        filtros.json.return_value["estrategias"][0]["ativa"] = False
+        agente = unittest.mock.Mock()
+        agente.json.return_value = copy.deepcopy(monitor.AGENTE.config)
+        with patch.object(monitor.requests, "get", side_effect=[filtros, agente]):
             self.assertFalse(monitor.configuracao_atual_para_alerta())
+
+    def test_agente_alterado_impede_envio_de_alerta(self):
+        filtros = unittest.mock.Mock()
+        filtros.json.return_value = copy.deepcopy(monitor.CFG_CONFIG)
+        agente = unittest.mock.Mock()
+        agente.json.return_value = copy.deepcopy(monitor.AGENTE.config)
+        agente.json.return_value["politica"]["dados_ausentes_bloqueiam"] = True
+        with patch.object(monitor.requests, "get", side_effect=[filtros, agente]):
+            self.assertFalse(monitor.configuracao_atual_para_alerta())
+
+    def test_configuracao_atual_equivalente_permite_alerta(self):
+        filtros = unittest.mock.Mock()
+        filtros.json.return_value = copy.deepcopy(monitor.CFG_CONFIG)
+        agente = unittest.mock.Mock()
+        agente.json.return_value = copy.deepcopy(monitor.AGENTE.config)
+        with patch.object(monitor.requests, "get", side_effect=[filtros, agente]):
+            self.assertTrue(monitor.configuracao_atual_para_alerta())
 
 
 if __name__ == "__main__":

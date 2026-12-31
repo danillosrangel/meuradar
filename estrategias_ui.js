@@ -42,8 +42,11 @@ function renderizarResultadosEstrategias(resultados, config) {
   return ativos.map(perfil => {
     const resultado = resultados.find(item => perfil.id === item.id && perfil.revisao === item.revisao);
     if (!resultado) return `<p>${escaparEstrategia(perfil.nome)}: aguardando avaliação atualizada.</p>`;
+    const bloqueiosAgente = Array.isArray(resultado.bloqueio_agente)
+      ? resultado.bloqueio_agente : [];
     return `<details class="resultado-estrategia">
-    <summary>${resultado.compra ? "🚀" : "🔎"} ${escaparEstrategia(resultado.nome)}</summary>
+    <summary>${bloqueiosAgente.length ? "⛔" : resultado.compra ? "🚀" : "🔎"} ${escaparEstrategia(resultado.nome)}</summary>
+    ${bloqueiosAgente.length ? `<p><strong>Bloqueada pelo agente:</strong> ${escaparEstrategia(bloqueiosAgente.join(" "))}</p>` : ""}
     ${resultado.etapas.map((etapa, indice) => `<div class="etapa-estrategia">
       <strong>${etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪"}
       ${escaparEstrategia(etapa.nome)}${indice === resultado.etapas.length - 1 ? " (gatilho)" : ""}</strong>

@@ -7,7 +7,14 @@ import tempfile
 from pathlib import Path
 
 
-def hash_config_geracao(config):
+def carregar_config_agente(diretorio="."):
+    caminho = Path(diretorio) / "agente_config.json"
+    if not caminho.is_file():
+        caminho = Path(__file__).with_name("agente_config.json")
+    return ler_config(caminho)
+
+
+def hash_config_geracao(config, config_agente=None):
     dados = {
         "geral": config["geral"],
         "indicadores": config["indicadores"],
@@ -16,13 +23,14 @@ def hash_config_geracao(config):
         "sinais_entrada": config["sinais_entrada"],
         "estrategias": config["estrategias"],
         "formato_condicoes_indicadores": 2,
+        "agente": config_agente if config_agente is not None else carregar_config_agente(),
     }
     return hashlib.sha256(
         json.dumps(dados, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
 
 
-def hash_busca(config):
+def hash_busca(config, config_agente=None):
     # Exibição e textos não alteram a seleção; parâmetros, filtros e ranking alteram.
     classes = {
         chave: {k: v for k, v in classe.items() if k not in {"nome", "observacao", "impostos"}}
@@ -46,8 +54,14 @@ def hash_busca(config):
         if k not in {"mensagens", "visualizacao_indicadores", "colunas"}
     }
     sinais["colunas"] = sorted(config["sinais_entrada"]["colunas"])
-    busca = {"geral": config["geral"], "classes": classes, "perfis": perfis, "sinais": sinais,
-             "estrategias": config["estrategias"]}
+    busca = {
+        "geral": config["geral"],
+        "classes": classes,
+        "perfis": perfis,
+        "sinais": sinais,
+        "estrategias": config["estrategias"],
+        "agente": config_agente if config_agente is not None else carregar_config_agente(),
+    }
     return hashlib.sha256(
         json.dumps(busca, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
@@ -77,7 +91,9 @@ def painel_compativel(config, diretorio="."):
             with estado.open(encoding="utf-8") as arquivo:
                 anterior = json.load(arquivo)
             return (
-                anterior["hash_busca"] == hash_busca(config)
+                anterior["hash_busca"] == hash_busca(
+                    config, carregar_config_agente(diretorio)
+                )
                 and anterior["hash_csv"] == hash_arquivo(csv_painel)
                 and anterior["hash_markdown"] == hash_arquivo(markdown)
             )
@@ -92,7 +108,9 @@ def painel_compativel(config, diretorio="."):
             if "Hash_Config_Geracao" not in (linhas.fieldnames or []):
                 return False
             encontrou = False
-            hash_config = hash_config_geracao(config)
+            hash_config = hash_config_geracao(
+                config, carregar_config_agente(diretorio)
+            )
             for linha in linhas:
                 encontrou = True
                 if linha["Hash_Config_Geracao"] != hash_config:
@@ -106,7 +124,7 @@ def painel_compativel(config, diretorio="."):
 def registrar_painel(config, diretorio="."):
     diretorio = Path(diretorio)
     estado = {
-        "hash_busca": hash_busca(config),
+        "hash_busca": hash_busca(config, carregar_config_agente(diretorio)),
         "hash_csv": hash_arquivo(diretorio / "painel_mercado.csv"),
         "hash_markdown": hash_arquivo(diretorio / "painel_mercado.md"),
     }
@@ -134,8 +152,16 @@ def main():
             ler_config(sys.argv[3])
         )
         print("true" if igual else "false")
+    elif len(sys.argv) == 6 and sys.argv[1] == "comparar":
+        igual = hash_busca(
+            ler_config(sys.argv[2]), ler_config(sys.argv[4])
+        ) == hash_busca(ler_config(sys.argv[3]), ler_config(sys.argv[5]))
+        print("true" if igual else "false")
     else:
-        raise SystemExit("Uso: painel_cache.py verificar | comparar CONFIG1 CONFIG2")
+        raise SystemExit(
+            "Uso: painel_cache.py verificar | comparar CONFIG1 CONFIG2 "
+            "[AGENTE1 AGENTE2]"
+        )
 
 
 if __name__ == "__main__":

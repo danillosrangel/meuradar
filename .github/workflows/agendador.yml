@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [config_filtros.json, backtest.py, monitor_mercado.py]
+    paths: [config_filtros.json, agente.py, agente_config.json, agente.html, app.js, estrategias.py, painel_cache.py, backtest.py, monitor_mercado.py]
 
 permissions:
   contents: write
@@ -62,7 +62,7 @@ jobs:
       - name: Validar monitor e cache
         if: steps.painel.outputs.reutilizar != 'true'
         run: |
-          python -m py_compile monitor_mercado.py painel_cache.py estrategias.py backtest.py
+          python -m py_compile monitor_mercado.py painel_cache.py estrategias.py backtest.py agente.py
           python -m unittest discover -s . -p 'test_*.py'
           node --test test_csv_parser.js test_config_save.js test_backtest_ui.js test_tabela_filtros.js test_ativo_liquidez.js
 
@@ -80,7 +80,7 @@ jobs:
           git config --local user.name "github-actions[bot]"
 
           snapshot_dir="$(mktemp -d)"
-          cp alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json "$snapshot_dir/"
+          cp alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json agente_config.json "$snapshot_dir/"
 
           # A publicação usa uma cópia isolada, sem descartar arquivos alterados pela varredura.
           git fetch origin main
@@ -92,7 +92,7 @@ jobs:
             git switch --detach "origin/main"
 
             # Uma alteração concorrente dispara outra execução; não publique resultados antigos.
-            filtros_iguais="$(python painel_cache.py comparar "$snapshot_dir/config_filtros.json" config_filtros.json)"
+            filtros_iguais="$(python painel_cache.py comparar "$snapshot_dir/config_filtros.json" config_filtros.json "$snapshot_dir/agente_config.json" agente_config.json)"
             if [ "$filtros_iguais" != "true" ]; then
               echo "Os filtros mudaram durante a varredura; aguardando a próxima execução."
               exit 0

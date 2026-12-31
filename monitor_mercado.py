@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup
 from painel_cache import hash_config_geracao, hash_busca, painel_compativel, registrar_painel
 from estrategias import validar_estrategias, avaliar_estrategias
 from backtest import executar_backtest
+from agente import Agente
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
@@ -548,11 +549,12 @@ CONFIG_CLASSES = {
     for classe_id, classe in CFG_CONFIG["classes"].items()
 }
 CFG_INDICADORES = CFG_CONFIG["indicadores"]
+AGENTE = Agente()
 
 RSI_PERIODO = CFG_GERAL["rsi_periodo"]
 K_SUAVIZACAO = CFG_GERAL["k_suavizacao"]
 D_SUAVIZACAO = CFG_GERAL["d_suavizacao"]
-HASH_CONFIG_GERACAO = hash_config_geracao(CFG_CONFIG)
+HASH_CONFIG_GERACAO = hash_config_geracao(CFG_CONFIG, AGENTE.config)
 
 
 def avaliar_regra(valor, regra, preco=None):
@@ -2439,15 +2441,22 @@ def adicionar_backtests(registros):
 
 
 def configuracao_atual_para_alerta():
-    url = "https://raw.githubusercontent.com/danillosrangel/meuradar/main/config_filtros.json"
+    urls = (
+        "https://raw.githubusercontent.com/danillosrangel/meuradar/main/config_filtros.json",
+        "https://raw.githubusercontent.com/danillosrangel/meuradar/main/agente_config.json",
+    )
     try:
-        resposta = requests.get(
-            url, params={"t": datetime.now(timezone.utc).isoformat()},
-            timeout=15, headers={"Cache-Control": "no-cache"},
-        )
-        resposta.raise_for_status()
-        atual = resposta.json()
-        if hash_busca(atual) != hash_busca(CFG_CONFIG):
+        respostas = []
+        for url in urls:
+            resposta = requests.get(
+                url, params={"t": datetime.now(timezone.utc).isoformat()},
+                timeout=15, headers={"Cache-Control": "no-cache"},
+            )
+            resposta.raise_for_status()
+            respostas.append(resposta.json())
+        if hash_busca(respostas[0], respostas[1]) != hash_busca(
+            CFG_CONFIG, AGENTE.config
+        ):
             print("Alerta adiado: configuração alterada durante a varredura.")
             return False
         return True
@@ -2524,6 +2533,21 @@ def avaliar_ativo_mtf(
     divergencias_baixa = sinais_entrada.pop("Divergencias_Baixa")
     sinais_entrada.pop("Gatilhos_Ativos", None)
     resultados = avaliar_perfis_estrategia(df_sem, df_dia, cfg_classe["fonte"])
+    compra_tecnica = any(resultado["compra"] for resultado in resultados)
+    preparado_tecnico = any(
+        len(resultado["etapas"]) > 1
+        and all(
+            etapa["resultado"]["atendida"] is True
+            for etapa in resultado["etapas"][:-1]
+        )
+        for resultado in resultados
+    )
+    analise_agente = AGENTE.gerenciar_estrategias(
+        resultados,
+        cfg_classe["fonte"],
+        valores_prontos,
+        df_dia["Close"].iloc[:-1],
+    )
     perfis = {perfil["id"]: perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]}
     for resultado in resultados:
         perfil = perfis[resultado["id"]]
@@ -2538,7 +2562,8 @@ def avaliar_ativo_mtf(
                 f"{info['emoji']} SINAL DE ENTRADA [{cfg_classe.get('nome', info['classe'])}] ({hora_atual})\n"
                 f"Estratégia: {perfil['nome']}\n"
                 f"Ativo: {info['nome']} | Cotação: {preco_fmt}\n"
-                f"{perfil['mensagem']}"
+                f"{perfil['mensagem']}\n"
+                "Agente: sem bloqueio quantitativo; valide os fatores qualitativos manualmente."
             )
             enviados = set(estados.get(chave_alerta, []))
             destinatarios = {TELEGRAM.chat_id} | set(str(uid) for uid in historico.get("INSCRITOS", []))
@@ -2555,17 +2580,21 @@ def avaliar_ativo_mtf(
                         salvar_historico(historico)
     rotulos = CFG_SINAIS_ENTRADA["rotulos"]
     compra = any(resultado["compra"] for resultado in resultados)
-    preparado = any(
-        len(resultado["etapas"]) > 1
-        and all(etapa["resultado"]["atendida"] is True for etapa in resultado["etapas"][:-1])
-        for resultado in resultados
+    preparado = preparado_tecnico and analise_agente["permitir"]
+    sinal_bloqueado = (
+        not analise_agente["permitir"]
+        and (compra_tecnica or preparado_tecnico)
     )
     sinais_entrada["Status"] = (
-        rotulos["compra_mtf"] if compra
+        "⛔ BLOQUEADO PELO AGENTE" if sinal_bloqueado
+        else rotulos["compra_mtf"] if compra
         else rotulos["aguardando_gatilho"] if preparado
         else rotulos["sem_sinal"]
     )
-    sinais_entrada["Detalhes_Status"] = ""
+    sinais_entrada["Detalhes_Status"] = (
+        "Bloqueio quantitativo: " + " ".join(analise_agente["bloqueios"])
+        if sinal_bloqueado else ""
+    )
 
     registro = {
         "Classe": info["classe"],
@@ -2582,6 +2611,13 @@ def avaliar_ativo_mtf(
         "ROE": info.get("roe", "—"),
         "Margem": info.get("margem", "—"),
         "Div_PL": info.get("div_pl", "—"),
+        "Agente_Decisao": analise_agente["decisao"],
+        "Agente_Analise": json.dumps(
+            analise_agente,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        ),
         **sinais_entrada,
         "Resultados_Estrategias": json.dumps(resultados, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
         "Condicoes_Indicadores": ";".join(
@@ -3466,6 +3502,8 @@ def colunas_obrigatorias_cache(classes):
         "Condicoes_Indicadores",
         "Detalhes_Status",
         "Resultados_Estrategias",
+        "Agente_Decisao",
+        "Agente_Analise",
         "Parametros_Liquidez",
         "Versao_Liquidez",
         "Liquidez",
@@ -3515,6 +3553,8 @@ def carregar_registros_desatualizados(classes):
         registro["Status"] = "Dados desatualizados"
         registro["Detalhes_Status"] = ""
         registro["Resultados_Estrategias"] = "[]"
+        registro["Agente_Decisao"] = "dados_desatualizados"
+        registro["Agente_Analise"] = ""
     print(
         "Mercado fechado: preservando dados anteriores com liquidez compatível, "
         "marcados como desatualizados."
@@ -3785,6 +3825,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Condicoes_Indicadores",
         "Detalhes_Status",
         "Resultados_Estrategias",
+        "Agente_Decisao",
+        "Agente_Analise",
         "Resultados_Backtest",
         "Backtest_Erro",
         "Parametros_Liquidez",

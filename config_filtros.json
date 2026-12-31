@@ -143,7 +143,7 @@
                 "tipo": "SRSI_K",
                 "periodo": 14,
                 "tempo": "1d",
-                "candle": "fechado",
+                "candle": "atual",
                 "operador": "lte",
                 "valor": 45
               },
@@ -151,7 +151,7 @@
                 "tipo": "RSI",
                 "periodo": 14,
                 "tempo": "1d",
-                "candle": "fechado",
+                "candle": "atual",
                 "operador": "between",
                 "min": 30,
                 "max": 65
@@ -160,7 +160,7 @@
                 "tipo": "RSI",
                 "periodo": 14,
                 "tempo": "1d",
-                "candle": "fechado",
+                "candle": "atual",
                 "operador": "sobe"
               },
               {
@@ -171,7 +171,7 @@
                     "tipo": "SRSI_K",
                     "periodo": 14,
                     "tempo": "1d",
-                    "candle": "fechado",
+                    "candle": "atual",
                     "operador": "cruza_acima"
                   },
                   {

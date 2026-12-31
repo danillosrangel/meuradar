@@ -84,6 +84,30 @@ class MarketCacheTests(unittest.TestCase):
         )
         self.assertEqual(resultado.stdout.strip(), "false")
 
+    def test_workflow_comparison_detects_agent_policy_changed_during_scan(self):
+        anterior = os.path.join(self.temp_dir.name, "anterior.json")
+        atual = os.path.join(self.temp_dir.name, "atual.json")
+        agente_anterior = os.path.join(self.temp_dir.name, "agente-anterior.json")
+        agente_atual = os.path.join(self.temp_dir.name, "agente-atual.json")
+        with open(anterior, "w", encoding="utf-8") as arquivo:
+            json.dump(monitor.CFG_CONFIG, arquivo)
+        with open(atual, "w", encoding="utf-8") as arquivo:
+            json.dump(monitor.CFG_CONFIG, arquivo)
+        with open(agente_anterior, "w", encoding="utf-8") as arquivo:
+            json.dump(monitor.AGENTE.config, arquivo)
+        agente_modificado = copy.deepcopy(monitor.AGENTE.config)
+        agente_modificado["frequencia_varredura_minutos"] += 1
+        with open(agente_atual, "w", encoding="utf-8") as arquivo:
+            json.dump(agente_modificado, arquivo)
+        resultado = subprocess.run(
+            [
+                sys.executable, painel_cache.__file__, "comparar",
+                anterior, atual, agente_anterior, agente_atual,
+            ],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertEqual(resultado.stdout.strip(), "false")
+
     def test_main_scans_even_when_panel_is_current(self):
         with (
             patch.object(monitor, "painel_compativel", return_value=True),
@@ -139,6 +163,8 @@ class MarketCacheTests(unittest.TestCase):
                 os.chdir(anterior)
         self.assertEqual(registros[0]["Status"], "Dados desatualizados")
         self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
+        self.assertEqual(registros[0]["Agente_Decisao"], "dados_desatualizados")
+        self.assertEqual(registros[0]["Agente_Analise"], "")
 
     def test_closed_market_preserves_rows_when_config_hash_changed(self):
         anterior = os.getcwd()

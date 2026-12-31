@@ -26,6 +26,16 @@ const ativo = { Resultados_Backtest: JSON.stringify({
   versao: 2, inicio: "2020-01-01", fim: "2024-01-01", periodos: 200, resultados: [resultado]
 }) };
 
+test("identifica estratégias bloqueadas pelo agente e mostra o motivo", () => {
+  const html = contexto.renderizarResultadosEstrategias([{
+    id: "p", revisao: "1", nome: "Perfil", compra: false, etapas: [],
+    bloqueio_agente: ["Receita em queda combinada com ROE não positivo."]
+  }], { estrategias: [perfil] });
+  assert.match(html, /⛔ Perfil/);
+  assert.match(html, /Bloqueada pelo agente/);
+  assert.match(html, /Receita em queda combinada com ROE não positivo/);
+});
+
 test("apresenta resultados e valorização da simulação de acumulação", () => {
   const html = renderizar(ativo, { estrategias: [perfil] });
   assert.match(html, /Perfil/);

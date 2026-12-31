@@ -51,6 +51,7 @@ function injetarBaseUI(paginaAtiva) {
   nav.innerHTML = `
     <a href="index.html" class="${paginaAtiva === 'radar' ? 'ativo' : ''}">📡 Radar de Mercado</a>
     <a href="carteira.html" class="${paginaAtiva === 'carteira' ? 'ativo' : ''}">💼 Carteira & Pilares</a>
+    <a href="agente.html" class="${paginaAtiva === 'agente' ? 'ativo' : ''}">🧭 Agente</a>
   `;
   document.body.prepend(nav);
 }

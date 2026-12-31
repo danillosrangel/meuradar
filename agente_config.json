@@ -1,0 +1,170 @@
+{
+  "versao": 1,
+  "frequencia_varredura_minutos": 60,
+  "politica": {
+    "fontes_com_filtro_fundamental": [
+      "acoes_b3",
+      "acoes_sp500"
+    ],
+    "fontes_com_valoracao": [
+      "acoes_b3",
+      "acoes_sp500",
+      "fii_b3"
+    ],
+    "receita_em_queda_abaixo_de": 0,
+    "rentabilidade_nao_positiva_ate": 0,
+    "dados_ausentes_bloqueiam": false,
+    "fatores_qualitativos": "revisao_manual",
+    "risco_volatilidade": {
+      "janela_dias": 20,
+      "historico_dias": 252,
+      "percentil_alerta": 0.9
+    }
+  },
+  "indicadores": [
+    {
+      "id": "Cresc_Receita",
+      "nome": "Crescimento da receita",
+      "disponibilidade": "coletado em ações quando fornecido pela fonte",
+      "uso": "Queda simultânea à rentabilidade não positiva bloqueia alertas de entrada."
+    },
+    {
+      "id": "Margem",
+      "nome": "Margem",
+      "disponibilidade": "coletado em ações quando fornecido pela fonte",
+      "uso": "Contexto de rentabilidade; valor não positivo participa do filtro quantitativo."
+    },
+    {
+      "id": "ROE",
+      "nome": "Retorno sobre patrimônio (ROE)",
+      "disponibilidade": "coletado em ações quando fornecido pela fonte",
+      "uso": "Contexto de rentabilidade; valor não positivo participa do filtro quantitativo."
+    },
+    {
+      "id": "PL",
+      "nome": "Preço/lucro (P/L)",
+      "disponibilidade": "coletado quando fornecido pela fonte",
+      "uso": "Contexto de preço; isoladamente não demonstra que o ativo está barato."
+    },
+    {
+      "id": "PVP",
+      "nome": "Preço/valor patrimonial (P/VP)",
+      "disponibilidade": "coletado quando fornecido pela fonte",
+      "uso": "Contexto de preço; isoladamente não demonstra margem de segurança."
+    },
+    {
+      "id": "DY",
+      "nome": "Dividend yield",
+      "disponibilidade": "coletado em classes aplicáveis quando fornecido pela fonte",
+      "uso": "Contexto; não garante a continuidade dos proventos."
+    },
+    {
+      "id": "Div_PL",
+      "nome": "Dívida/patrimônio",
+      "disponibilidade": "coletado em ações quando fornecido pela fonte",
+      "uso": "Contexto de risco financeiro; não substitui análise de solvência."
+    },
+    {
+      "id": "Volatilidade",
+      "nome": "Volatilidade histórica de 20 pregões",
+      "disponibilidade": "calculada a partir dos preços disponíveis",
+      "uso": "Alerta relativo ao histórico do próprio ativo; não bloqueia nem presume tolerância a risco."
+    },
+    {
+      "id": "Fluxo_Caixa_Livre",
+      "nome": "Fluxo de caixa livre",
+      "disponibilidade": "não coletado",
+      "uso": "Requer revisão manual; não é estimado nem substituído por outro indicador."
+    },
+    {
+      "id": "Crescimento_Lucro",
+      "nome": "Crescimento do lucro por ação",
+      "disponibilidade": "não coletado de forma consistente",
+      "uso": "Requer revisão manual; não é inferido a partir do crescimento da receita."
+    },
+    {
+      "id": "Perfil_Investidor",
+      "nome": "Horizonte e tolerância a risco do investidor",
+      "disponibilidade": "não informado pelo sistema",
+      "uso": "Revisão manual; o agente não presume objetivos pessoais."
+    }
+  ],
+  "licoes": [
+    {
+      "id": "historias_repetidas",
+      "titulo": "As histórias de investimento se repetem",
+      "resumo": "Desconfie de estratégias apresentadas como novidade infalível ou excessivamente complexa.",
+      "aplicacao": "O agente não declara que uma estratégia é inédita nem aprova sinais apenas pela complexidade.",
+      "revisao_manual": true
+    },
+    {
+      "id": "sem_garantias",
+      "titulo": "Ações não oferecem garantias",
+      "resumo": "Nenhum indicador ou sinal elimina a possibilidade de perda.",
+      "aplicacao": "Alertas são hipóteses para avaliação, não promessa de retorno.",
+      "revisao_manual": true
+    },
+    {
+      "id": "retorno_e_risco",
+      "titulo": "Retorno elevado envolve risco",
+      "resumo": "Retornos potenciais maiores podem vir acompanhados de riscos evidentes ou ocultos.",
+      "aplicacao": "A volatilidade histórica é exibida como contexto relativo e não como medida completa de risco.",
+      "revisao_manual": true
+    },
+    {
+      "id": "fundamentos",
+      "titulo": "Fundamentos importam",
+      "resumo": "Fluxo de caixa, crescimento, rentabilidade e incerteza ajudam a avaliar uma empresa.",
+      "aplicacao": "Dados disponíveis são usados; ausência de fluxo de caixa livre e crescimento do lucro exige revisão manual.",
+      "revisao_manual": true
+    },
+    {
+      "id": "barato_nao_basta",
+      "titulo": "Um preço aparentemente baixo não basta",
+      "resumo": "Preço baixo pode refletir menor potencial de lucro ou maior risco.",
+      "aplicacao": "P/L e P/VP isolados não aprovam nem bloqueiam uma compra.",
+      "revisao_manual": true
+    },
+    {
+      "id": "preco_importa",
+      "titulo": "O preço de entrada importa",
+      "resumo": "Uma boa empresa pode ser um investimento ruim se comprada por um preço excessivo.",
+      "aplicacao": "Múltiplos disponíveis são contexto, não uma estimativa de valor justo.",
+      "revisao_manual": true
+    },
+    {
+      "id": "backtest_probabilistico",
+      "titulo": "Backtests são probabilísticos",
+      "resumo": "Simulações dependem da amostra, dos custos e do regime de mercado; o passado não garante o futuro.",
+      "aplicacao": "Resultados históricos não substituem validação fora da amostra nem são garantia de valorização.",
+      "revisao_manual": true
+    },
+    {
+      "id": "respeitar_mercado",
+      "titulo": "Respeite o mercado e desafie a própria tese",
+      "resumo": "Não presuma que o mercado está errado apenas porque um ativo parece barato.",
+      "aplicacao": "Confluências técnicas são tratadas como confirmação de cenário, não como prova de erro de preço.",
+      "revisao_manual": true
+    },
+    {
+      "id": "perfil_e_paciencia",
+      "titulo": "A estratégia deve combinar com o investidor",
+      "resumo": "Horizonte, tolerância a risco e paciência variam entre investidores.",
+      "aplicacao": "Como o perfil do usuário não é conhecido, essa validação permanece manual.",
+      "revisao_manual": true
+    },
+    {
+      "id": "sorte_curto_prazo",
+      "titulo": "Sorte influencia resultados de curto prazo",
+      "resumo": "Uma amostra curta não permite separar com segurança habilidade e acaso.",
+      "aplicacao": "Não se infere qualidade da estratégia a partir de poucos sinais ou de um período curto.",
+      "revisao_manual": true
+    }
+  ],
+  "fontes": [
+    {
+      "titulo": "José Kobori — vídeo compartilhado pelo usuário",
+      "url": "https://www.youtube.com/watch?v=CT6yw6zgex4"
+    }
+  ]
+}

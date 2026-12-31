@@ -2,11 +2,11 @@ import copy
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
-from backtest import executar_backtest
+from backtest import executar_backtest, simular_acumulacao
 import estrategias
 
 os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
@@ -77,36 +77,114 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(resultado["operacoes"]["fechadas"], 0)
         self.assertIsNone(resultado["operacoes"]["posicao_aberta"])
 
-    def test_saida_da_estrategia_atual_usa_os_indicadores_da_compra(self):
-        perfil = copy.deepcopy(monitor.CFG_CONFIG["estrategias"][0])
-        saida = monitor.perfil_saida_backtest(perfil)
-        condicoes = saida["etapas"][0]["regra"]["condicoes"]
-        self.assertEqual([(item["tipo"], item["operador"], item["tempo"]) for item in condicoes],
-                         [("SRSI_K", "cruza_abaixo", "1d"), ("RSI", "cai", "1d")])
-        self.assertTrue(all(item["periodo"] == 14 for item in condicoes))
-        perfil["etapas"][-1]["regra"]["condicoes"][0]["periodo"] = 20
-        self.assertEqual(monitor.perfil_saida_backtest(perfil)["etapas"][0]["regra"]["condicoes"][0]["periodo"], 20)
-        perfil["id"] = "outra"
-        self.assertIsNone(monitor.perfil_saida_backtest(perfil))
+    def test_acumulacao_aporta_e_compra_em_sinal_sem_vender(self):
+        dados = pd.DataFrame(
+            {"Open": [100.0] * 4, "Close": [100.0, 100.0, 100.0, 110.0]},
+            index=pd.to_datetime(["2025-01-01", "2025-01-02", "2025-02-01", "2025-02-02"]),
+        )
 
-    def test_saida_exige_cruzamento_de_baixa_e_rsi_em_queda(self):
-        saida = monitor.perfil_saida_backtest(monitor.CFG_CONFIG["estrategias"][0])
+        def avaliar(diario):
+            compra = len(diario) - 1 in (0, 2)
+            return [{
+                "id": "teste", "compra": compra,
+                "etapas": [{"resultado": {"atendida": compra}} for _ in range(3)],
+            }]
 
-        def testar(rsi_atual, k_atual):
-            with (
-                patch.object(estrategias, "RSIIndicator") as rsi,
-                patch.object(estrategias, "StochRSIIndicator") as stoch,
-            ):
-                rsi.return_value.rsi.return_value = pd.Series([50.0, rsi_atual])
-                stoch.return_value.stochrsi_k.return_value = pd.Series([0.3, k_atual])
-                stoch.return_value.stochrsi_d.return_value = pd.Series([0.25, 0.25])
-                return estrategias.avaliar_estrategias(
-                    [saida], lambda *_: pd.Series(range(100), dtype=float), None
-                )[0]["compra"]
+        resultado = executar_backtest(
+            dados, [self.perfil], avaliar,
+            acumulacao={"capital_inicial_brl": 10000, "aporte_mensal_brl": 3000},
+        )
+        acumulacao = resultado["resultados"][0]["acumulacao"]
+        self.assertEqual(resultado["versao"], 2)
+        self.assertEqual(resultado["resultados"][0]["sinais"], 2)
+        self.assertEqual(acumulacao["compras"], 2)
+        self.assertEqual(acumulacao["total_aportado_brl"], 13000)
+        self.assertEqual(acumulacao["total_investido_brl"], 13000)
+        self.assertEqual(acumulacao["caixa_final_brl"], 0)
+        self.assertAlmostEqual(acumulacao["patrimonio_final_brl"], 14300)
+        self.assertAlmostEqual(acumulacao["valorizacao_percentual"], 10)
+        self.assertEqual(resultado["resultados"][0]["operacoes"]["fechadas"], 0)
 
-        self.assertTrue(testar(49, 0.2))
-        self.assertFalse(testar(51, 0.2))
-        self.assertFalse(testar(49, 0.3))
+    def test_acumulacao_converte_cotacoes_usd_para_reais(self):
+        dados = pd.DataFrame(
+            {"Open": [100.0] * 4, "Close": [100.0, 100.0, 100.0, 110.0]},
+            index=pd.to_datetime(["2025-01-01", "2025-01-02", "2025-02-01", "2025-02-02"]),
+        )
+        cambio = pd.Series([5.0, 5.0, 6.0, 6.0], index=dados.index)
+        resultado = simular_acumulacao(
+            dados, [0, 2],
+            {"capital_inicial_brl": 10000, "aporte_mensal_brl": 3000},
+            cambio,
+        )
+        self.assertAlmostEqual(resultado["unidades"], 25)
+        self.assertAlmostEqual(resultado["valor_posicao_brl"], 16500)
+        self.assertAlmostEqual(resultado["valorizacao_brl"], 3500)
+
+    def test_acumulacao_mantem_caixa_quando_nao_compra_unidade_completa(self):
+        dados = pd.DataFrame(
+            {"Open": [100.0, 100.0], "Close": [100.0, 110.0]},
+            index=pd.date_range("2025-01-01", periods=2),
+        )
+        resultado = simular_acumulacao(
+            dados, [0], {"capital_inicial_brl": 150, "aporte_mensal_brl": 0}
+        )
+        self.assertEqual(resultado["unidades"], 1)
+        self.assertEqual(resultado["total_investido_brl"], 100)
+        self.assertEqual(resultado["caixa_final_brl"], 50)
+        self.assertEqual(resultado["patrimonio_final_brl"], 160)
+
+    def test_caixa_sem_sinal_permanece_sem_rendimento_e_cambio_usa_ultima_cotacao(self):
+        datas = pd.to_datetime(["2025-01-03", "2025-01-04", "2025-01-05", "2025-04-03"])
+        taxas = pd.Series(
+            [4.9, 5.0, 6.0],
+            index=pd.to_datetime(["2025-01-02", "2025-01-03", "2025-04-03"]),
+        )
+        with patch.object(monitor, "obter_historico_cambio_usd_brl", return_value=taxas):
+            cambio_abertura, cambio_fechamento = monitor.alinhar_cambio_backtest(
+                datas, "cripto_binance"
+            )
+        self.assertEqual(cambio_abertura.tolist(), [4.9, 5.0, 5.0, 5.0])
+        self.assertEqual(cambio_fechamento.tolist(), [5.0, 5.0, 5.0, 6.0])
+        dados = pd.DataFrame({"Open": [100.0] * 4, "Close": [100.0] * 4}, index=datas)
+        resultado = simular_acumulacao(
+            dados, [], {"capital_inicial_brl": 10000, "aporte_mensal_brl": 3000},
+            cambio_abertura, cambio_fechamento,
+        )
+        self.assertEqual(resultado["meses_com_aporte"], 3)
+        self.assertEqual(resultado["caixa_final_brl"], 19000)
+        self.assertEqual(resultado["patrimonio_final_brl"], 19000)
+        self.assertEqual(resultado["valorizacao_percentual"], 0)
+
+    def test_historico_cambial_usa_serie_diaria_do_banco_central(self):
+        resposta = Mock()
+        resposta.json.return_value = [
+            {"data": "02/01/2025", "valor": "6,1234"},
+            {"data": "03/01/2025", "valor": "6,2345"},
+        ]
+        monitor._CAMBIO_USD_BRL_CACHE = None
+        monitor._CAMBIO_USD_BRL_ERRO = None
+        try:
+            with patch.object(monitor.requests, "get", return_value=resposta) as requisicao:
+                cambio = monitor.obter_historico_cambio_usd_brl()
+            self.assertEqual(cambio.tolist(), [6.1234, 6.2345])
+            self.assertEqual(
+                cambio.index.tolist(),
+                [pd.Timestamp("2025-01-02"), pd.Timestamp("2025-01-03")],
+            )
+            self.assertEqual(
+                requisicao.call_args[0][0],
+                "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados",
+            )
+            self.assertEqual(requisicao.call_args[1]["params"]["formato"], "json")
+        finally:
+            monitor._CAMBIO_USD_BRL_CACHE = None
+            monitor._CAMBIO_USD_BRL_ERRO = None
+
+    def test_validacao_rejeita_capital_inicial_booleano(self):
+        configuracao = copy.deepcopy(monitor.CFG_CONFIG)
+        configuracao["simulacao_acumulacao"]["capital_inicial_brl"] = True
+        with self.assertRaises(ValueError):
+            monitor.validar_configuracao(configuracao)
 
     def test_candle_diario_da_binance_esta_fechado_no_backtest(self):
         config = copy.deepcopy(monitor.CFG_CONFIG)
@@ -129,6 +207,13 @@ class BacktestTests(unittest.TestCase):
             patch.object(monitor, "CFG_CONFIG", config),
             patch.object(monitor, "DIR_CACHE_MERCADO", diretorio),
             patch.object(monitor, "avaliar_perfis_estrategia", side_effect=avaliar),
+            patch.object(
+                monitor, "obter_historico_cambio_usd_brl",
+                return_value=pd.Series(
+                    [4.9, 5.0, 5.0, 5.0],
+                    index=pd.date_range("2019-12-31", periods=4),
+                ),
+            ),
         ):
             monitor.calcular_backtest_ativo(dados, "cripto_binance", "TESTE",
                                            pd.Timestamp("2025-01-01"))
@@ -155,6 +240,8 @@ class BacktestTests(unittest.TestCase):
             segundo = monitor.calcular_backtest_ativo(dados, "acoes_b3", "TESTE",
                                                       pd.Timestamp("2025-01-01"))
             self.assertEqual(primeiro, segundo)
+            self.assertEqual(primeiro["versao"], 2)
+            self.assertIn("acumulacao", primeiro["resultados"][0])
             self.assertEqual(chamada.call_count, 3)
             config["estrategias"][0]["revisao"] = "alterada"
             monitor.calcular_backtest_ativo(dados, "acoes_b3", "TESTE", pd.Timestamp("2025-01-01"))

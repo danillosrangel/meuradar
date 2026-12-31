@@ -7,6 +7,7 @@ import math
 import string
 from html import escape
 from numbers import Real
+from urllib.parse import urlencode
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 import requests
@@ -28,6 +29,16 @@ BRAPI_TOKEN = os.environ.get("BRAPI_TOKEN", "").strip()
 LINK_PAINEL = "https://danillosrangel.github" + ".io/meuradar/"
 
 
+def link_pagina_ativo(classe, ticker):
+    if (
+        not isinstance(classe, str) or not classe.strip()
+        or not isinstance(ticker, str) or not ticker.strip()
+    ):
+        raise ValueError("Classe e ticker são necessários para criar o link do ativo.")
+    parametros = urlencode({"classe": classe, "ativo": ticker})
+    return f"{LINK_PAINEL}ativo.html?{parametros}"
+
+
 ARQUIVO_CONFIG = "config_filtros.json"
 ARQUIVO_HISTORICO = "alertas_enviados.json"
 DIR_CACHE_MERCADO = os.environ.get("MEURADAR_CACHE_DIR", ".market_cache")
@@ -45,6 +56,9 @@ HEADERS_FUNDAMENTUS = {
 
 BINANCE_API_BASE_URL = "https://api." + "binance.com"
 BINANCE_DATA_API_BASE_URL = "https://data-api." + "binance.vision"
+_CAMBIO_USD_BRL_CACHE = None
+_CAMBIO_USD_BRL_ERRO = None
+
 
 def carregar_config():
     with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as arquivo:
@@ -52,6 +66,7 @@ def carregar_config():
     obrigatorios = (
         "geral",
         "cache_mercado",
+        "simulacao_acumulacao",
         "sinais_entrada",
         "legendas_status",
         "macro",
@@ -84,6 +99,20 @@ def validar_configuracao(configuracao):
         for chave in ("dias_sem_historico", "dias_historico_curto")
     ):
         raise ValueError("Os prazos de reavaliação de históricos devem ter entre 1 e 365 dias.")
+    acumulacao = configuracao.get("simulacao_acumulacao")
+    capital_inicial = (
+        acumulacao.get("capital_inicial_brl") if isinstance(acumulacao, dict) else None
+    )
+    aporte_mensal = (
+        acumulacao.get("aporte_mensal_brl") if isinstance(acumulacao, dict) else None
+    )
+    if (
+        isinstance(capital_inicial, bool) or not isinstance(capital_inicial, Real)
+        or not math.isfinite(capital_inicial) or capital_inicial <= 0
+        or isinstance(aporte_mensal, bool) or not isinstance(aporte_mensal, Real)
+        or not math.isfinite(aporte_mensal) or aporte_mensal < 0
+    ):
+        raise ValueError("O capital inicial deve ser positivo e o aporte mensal não negativo.")
     indicadores = configuracao["indicadores"]
     operadores = indicadores["operadores"]
     prontos = indicadores["prontos"]
@@ -977,7 +1006,10 @@ class Telegram:
         self.chat_id = str(chat_id)
         self.link = link
 
-    def enviar(self, mensagem, historico=None, destinatarios=None):
+    def enviar(
+        self, mensagem, historico=None, destinatarios=None, link=None,
+        rotulo_link="Abrir painel",
+    ):
         if destinatarios is None:
             destinatarios = {self.chat_id} | set(
                 str(uid) for uid in (historico or {}).get("INSCRITOS", [])
@@ -989,7 +1021,10 @@ class Telegram:
                     self.url + "/sendMessage",
                     json={
                         "chat_id": uid,
-                        "text": f"{mensagem}\n\n📊 Abrir painel: {self.link}",
+                        "text": (
+                            f"{mensagem}\n\n📊 {rotulo_link}: "
+                            f"{self.link if link is None else link}"
+                        ),
                         "disable_web_page_preview": True,
                     },
                     timeout=15,
@@ -2212,54 +2247,125 @@ def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None, perfis=None):
     )
 
 
-def perfil_saida_backtest(perfil):
-    if perfil["id"] != "rsi_srsi_mtf":
-        return None
-    gatilho = perfil["etapas"][-1]["regra"]
-    if gatilho.get("tipo") != "grupo" or gatilho.get("modo") != "e":
-        return None
-    condicoes = gatilho["condicoes"]
-    k = [item for item in condicoes if item.get("tipo") == "SRSI_K"
-         and item.get("operador") == "cruza_acima" and item.get("tempo") == "1d"]
-    rsi = [item for item in condicoes if item.get("tipo") == "RSI"
-           and item.get("operador") == "sobe" and item.get("tempo") == "1d"]
-    if len(k) != 1 or len(rsi) != 1:
-        return None
-    return {
-        "id": f"__saida_{perfil['id']}", "revisao": perfil["revisao"],
-        "nome": "Saída do backtest", "ativa": True,
-        "etapas": [{
-            "nome": "Inversão diária", "descricao": "K cruza abaixo de D e RSI cai.",
-            "exemplo": "K cruza abaixo de D enquanto o RSI diário diminui.",
-            "regra": {"tipo": "grupo", "modo": "e", "condicoes": [
-                {**k[0], "operador": "cruza_abaixo"},
-                {**rsi[0], "operador": "cai"},
-            ]},
-        }],
-    }
+def obter_historico_cambio_usd_brl():
+    global _CAMBIO_USD_BRL_CACHE, _CAMBIO_USD_BRL_ERRO
+    if _CAMBIO_USD_BRL_ERRO is not None:
+        raise RuntimeError(
+            "Falha anterior ao consultar o histórico USD/BRL."
+        ) from _CAMBIO_USD_BRL_ERRO
+    if _CAMBIO_USD_BRL_CACHE is not None:
+        return _CAMBIO_USD_BRL_CACHE.copy()
+    hoje = datetime.now(timezone.utc).date()
+    try:
+        inicio = hoje.replace(year=hoje.year - 10)
+    except ValueError:
+        inicio = hoje.replace(year=hoje.year - 10, day=28)
+    try:
+        resposta = requests.get(
+            "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados",
+            params={
+                "formato": "json",
+                "dataInicial": inicio.strftime("%d/%m/%Y"),
+                "dataFinal": hoje.strftime("%d/%m/%Y"),
+            },
+            timeout=30,
+        )
+        resposta.raise_for_status()
+        observacoes = resposta.json()
+        if not isinstance(observacoes, list) or not observacoes:
+            raise ValueError("O Banco Central não retornou o histórico USD/BRL.")
+        valores = {}
+        for item in observacoes:
+            if (
+                not isinstance(item, dict) or not isinstance(item.get("data"), str)
+                or not isinstance(item.get("valor"), str)
+            ):
+                raise ValueError("A resposta do Banco Central contém uma cotação inválida.")
+            data = pd.to_datetime(item["data"], format="%d/%m/%Y")
+            valores[pd.Timestamp(data)] = float(item["valor"].replace(",", "."))
+        cambio = pd.Series(valores, dtype=float).sort_index()
+        if (
+            cambio.empty or cambio.isna().any() or (cambio <= 0).any()
+            or not cambio.map(lambda valor: math.isfinite(float(valor))).all()
+        ):
+            raise ValueError("O histórico USD/BRL do Banco Central contém valores inválidos.")
+    except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as erro:
+        _CAMBIO_USD_BRL_ERRO = erro
+        raise
+    _CAMBIO_USD_BRL_CACHE = cambio
+    return cambio.copy()
+
+
+def alinhar_cambio_backtest(indice, fonte):
+    if fonte in {"acoes_b3", "fii_b3", "etf_b3"}:
+        cambio = pd.Series(1.0, index=indice)
+        return cambio, cambio.copy()
+    if fonte not in {"acoes_sp500", "cripto_binance"}:
+        raise ValueError(f"Fonte de cotação sem conversão configurada: {fonte}.")
+    historico = obter_historico_cambio_usd_brl()
+    observacoes = [
+        (pd.Timestamp(data).date(), float(valor))
+        for data, valor in historico.items()
+    ]
+    valores_abertura = []
+    valores_fechamento = []
+    ultima_taxa = None
+    indice_observacao = 0
+    for data in indice:
+        dia = pd.Timestamp(data).date()
+        while (
+            indice_observacao < len(observacoes)
+            and observacoes[indice_observacao][0] < dia
+        ):
+            ultima_taxa = observacoes[indice_observacao][1]
+            indice_observacao += 1
+        if ultima_taxa is None:
+            raise ValueError("Não há cotação USD/BRL anterior ao início do histórico do ativo.")
+        valores_abertura.append(ultima_taxa)
+        taxa_fechamento = ultima_taxa
+        if (
+            indice_observacao < len(observacoes)
+            and observacoes[indice_observacao][0] == dia
+        ):
+            taxa_fechamento = observacoes[indice_observacao][1]
+            ultima_taxa = taxa_fechamento
+            indice_observacao += 1
+        valores_fechamento.append(taxa_fechamento)
+    return (
+        pd.Series(valores_abertura, index=indice, dtype=float),
+        pd.Series(valores_fechamento, index=indice, dtype=float),
+    )
 
 
 def calcular_backtest_ativo(historico, fonte, identificador, agora=None):
     agora = _obter_agora_fonte(fonte, agora)
     fechamentos = obter_fechamentos_diarios_confirmados(historico["Close"], fonte, agora)
     dados = historico.loc[fechamentos.index, ["Open", "Close"]].copy()
-    perfis = [perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]]
-    perfis_saida = {
-        perfil["id"]: saida for perfil in perfis
-        if (saida := perfil_saida_backtest(perfil)) is not None
+    cambio, cambio_fechamento = alinhar_cambio_backtest(dados.index, fonte)
+    simulacao = {
+        **CFG_CONFIG["simulacao_acumulacao"],
+        "moeda_cotacao": (
+            "BRL" if fonte in {"acoes_b3", "fii_b3", "etf_b3"}
+            else "USDT" if fonte == "cripto_binance" else "USD"
+        ),
+        "incremento_unidades": 0.00000001 if fonte == "cripto_binance" else 1,
     }
+    perfis = [perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]]
     assinatura = hashlib.sha256()
     assinatura.update(pd.util.hash_pandas_object(dados, index=True).values.tobytes())
+    assinatura.update(pd.util.hash_pandas_object(cambio, index=True).values.tobytes())
+    assinatura.update(pd.util.hash_pandas_object(cambio_fechamento, index=True).values.tobytes())
     for arquivo_codigo in ("backtest.py", "estrategias.py", "monitor_mercado.py"):
         with open(os.path.join(os.path.dirname(__file__), arquivo_codigo), "rb") as arquivo:
             assinatura.update(arquivo.read())
     assinatura.update(json.dumps({
-        "versao": 1, "fonte": fonte, "perfis": perfis,
+        "versao": 2, "fonte": fonte, "perfis": perfis,
+        "simulacao_acumulacao": CFG_CONFIG["simulacao_acumulacao"],
         "sinais_entrada": CFG_SINAIS_ENTRADA,
         "suavizacao": [K_SUAVIZACAO, D_SUAVIZACAO],
     }, ensure_ascii=False, sort_keys=True).encode("utf-8"))
     chave = assinatura.hexdigest()
-    caminho = caminho_cache_historico("backtest_v1", f"{fonte}:{identificador}")
+    caminho = caminho_cache_historico("backtest_v2", f"{fonte}:{identificador}")
     if os.path.exists(caminho):
         try:
             with open(caminho, encoding="utf-8") as arquivo:
@@ -2279,12 +2385,12 @@ def calcular_backtest_ativo(historico, fonte, identificador, agora=None):
             microsecond=999999 if fonte == "cripto_binance" else 0,
         )
         return avaliar_perfis_estrategia(
-            semanal, diario, fonte, momento, perfis + list(perfis_saida.values())
+            semanal, diario, fonte, momento, perfis
         )
 
     resultado = executar_backtest(
         dados, perfis, avaliar_dia,
-        {identificador: perfil["id"] for identificador, perfil in perfis_saida.items()},
+        acumulacao=simulacao, cambio=cambio, cambio_fechamento=cambio_fechamento,
     )
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     temporario = f"{caminho}.tmp"
@@ -2325,7 +2431,9 @@ def adicionar_backtests(registros):
             registro["Resultados_Backtest"] = json.dumps(
                 resultado, ensure_ascii=False, separators=(",", ":"), allow_nan=False
             )
-        except (ValueError, KeyError, TypeError, OSError) as erro:
+        except (
+            requests.RequestException, ValueError, KeyError, TypeError, OSError, RuntimeError
+        ) as erro:
             registro["Backtest_Erro"] = f"Não foi possível calcular o backtest: {erro}"
             print(f"Backtest de {ativo} indisponível: {erro}")
 
@@ -2437,7 +2545,11 @@ def avaliar_ativo_mtf(
             pendentes = destinatarios - enviados
             if pendentes and configuracao_atual_para_alerta():
                 for uid in pendentes:
-                    if TELEGRAM.enviar(msg, destinatarios={uid}):
+                    if TELEGRAM.enviar(
+                        msg, destinatarios={uid},
+                        link=link_pagina_ativo(info["classe"], info["nome"]),
+                        rotulo_link="Abrir ativo",
+                    ):
                         enviados.add(uid)
                         estados[chave_alerta] = sorted(enviados)
                         salvar_historico(historico)

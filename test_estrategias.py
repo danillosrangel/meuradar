@@ -26,7 +26,7 @@ class EstrategiasTests(unittest.TestCase):
     def test_regras_invalidas_sao_rejeitadas(self):
         for campo, valor in (("periodo", 1), ("tempo", "2mo"), ("candle", "fechado"), ("operador", "cruza_acima")):
             perfis = copy.deepcopy(self.perfis)
-            regra = perfis[0]["etapas"][0]["regra"]["condicoes"][0]
+            regra = perfis[0]["etapas"][1]["regra"]["condicoes"][0]
             regra[campo] = valor
             if campo == "candle":
                 regra["tipo"] = "DIVERGENCIA_RSI"
@@ -52,7 +52,7 @@ class EstrategiasTests(unittest.TestCase):
                 self.perfis, serie, lambda *_: (None, None)
             )[0]
         self.assertIsNone(resultado["etapas"][0]["resultado"]["atendida"])
-        self.assertTrue(resultado["etapas"][1]["resultado"]["atendida"])
+        self.assertIsNone(resultado["etapas"][1]["resultado"]["atendida"])
         self.assertTrue(resultado["etapas"][2]["resultado"]["atendida"])
         self.assertFalse(resultado["compra"])
 
@@ -64,45 +64,54 @@ class EstrategiasTests(unittest.TestCase):
             ), []
         )
 
-    def test_limites_do_perfil_inicial_e_candle_diario_atual(self):
-        def avaliar(rsi_mensal=45, rsi_semanal=32, k_semanal=25, k_diario=45, rsi_diario=41):
+    def test_perfil_correlaciona_indicadores_e_candles_fechados_nos_tres_tempos(self):
+        def avaliar(rsi_values=None, k_values=None, d_values=None, divergencias=None):
+            rsi_values = rsi_values or (
+                [50, 52], [40, 41], [39, 41],
+            )
+            k_values = k_values or (
+                [0.35, 0.48], [0.25, 0.30], [0.20, 0.30],
+            )
+            d_values = d_values or (
+                [0.40, 0.40], [0.28, 0.28], [0.25, 0.25],
+            )
+            divergencias = divergencias or {}
             requisicoes = []
 
             def serie(tempo, candle):
                 requisicoes.append((tempo, candle))
-                return pd.Series(range(100), dtype=float)
+                return pd.Series(range(100), dtype=float, name=tempo)
 
             with (
                 patch.object(estrategias, "RSIIndicator") as rsi,
                 patch.object(estrategias, "StochRSIIndicator") as stoch,
             ):
-                rsi.return_value.rsi.side_effect = [
-                    pd.Series([44.0, rsi_mensal]),
-                    pd.Series([40.0, rsi_semanal]),
-                    pd.Series([40.0, rsi_diario]),
-                ]
+                rsi.return_value.rsi.side_effect = [pd.Series(valores) for valores in rsi_values]
                 stoch.return_value.stochrsi_k.side_effect = [
-                    pd.Series([0.1, 0.1]),
-                    pd.Series([0.1, k_semanal / 100]),
-                    pd.Series([0.1, k_diario / 100]),
+                    pd.Series(valores) for valores in k_values
                 ]
                 stoch.return_value.stochrsi_d.side_effect = [
-                    pd.Series([0.2, 0.2]), pd.Series([0.2, 0.2]), pd.Series([0.2, 0.2])
+                    pd.Series(valores) for valores in d_values
                 ]
                 resultado = estrategias.avaliar_estrategias(
-                    self.perfis, serie, lambda *_: (False, None)
+                    self.perfis, serie,
+                    lambda _serie, _rsi, regra: (divergencias.get(regra["tempo"], False), None),
                 )[0]
-            self.assertEqual(requisicoes, [("1mo", "fechado"), ("1wk", "fechado"), ("1d", "atual")])
-            return resultado["compra"]
+            self.assertEqual(
+                set(requisicoes), {("1mo", "fechado"), ("1wk", "fechado"), ("1d", "fechado")}
+            )
+            return resultado
 
-        self.assertTrue(avaliar())
-        self.assertTrue(avaliar(rsi_semanal=50))
-        for valores in (
-            {"rsi_mensal": 44.9}, {"rsi_semanal": 31.9}, {"rsi_semanal": 50.1},
-            {"k_semanal": 25.1}, {"k_diario": 45.1}, {"rsi_diario": 40},
-        ):
-            with self.subTest(valores=valores):
-                self.assertFalse(avaliar(**valores))
+        confirmado = avaliar()
+        self.assertTrue(confirmado["compra"])
+        self.assertTrue(all(etapa["resultado"]["atendida"] for etapa in confirmado["etapas"]))
+        self.assertFalse(avaliar(rsi_values=([71, 72], [40, 41], [39, 41]))["compra"])
+        self.assertTrue(avaliar(
+            rsi_values=([39, 40], [40, 41], [39, 41]),
+            k_values=([0.45, 0.48], [0.25, 0.30], [0.20, 0.30]),
+            d_values=([0.50, 0.50], [0.35, 0.35], [0.35, 0.35]),
+            divergencias={"1mo": True, "1wk": True, "1d": True},
+        )["compra"])
 
     def test_alertas_sao_independentes_por_perfil_e_destinatario(self):
         primeiro = copy.deepcopy(self.perfis[0])
@@ -138,6 +147,11 @@ class EstrategiasTests(unittest.TestCase):
             avaliar()
             self.assertEqual(enviar.call_count, 2)
             self.assertTrue(all(primeiro["nome"] in chamada.args[0] for chamada in enviar.call_args_list))
+            self.assertTrue(all(
+                chamada.kwargs["link"] == monitor.link_pagina_ativo(classe_id, "TESTE")
+                and chamada.kwargs["rotulo_link"] == "Abrir ativo"
+                for chamada in enviar.call_args_list
+            ))
             resultados[1]["compra"] = True
             avaliar()
             self.assertEqual(enviar.call_count, 4)
@@ -151,7 +165,7 @@ class EstrategiasTests(unittest.TestCase):
             avaliar()
             tentativas = {}
 
-            def entrega(_mensagem, destinatarios):
+            def entrega(_mensagem, destinatarios, **_kwargs):
                 uid = next(iter(destinatarios))
                 tentativas[uid] = tentativas.get(uid, 0) + 1
                 return uid != "1" or tentativas[uid] > 1
@@ -161,6 +175,24 @@ class EstrategiasTests(unittest.TestCase):
             avaliar()
             avaliar()
             self.assertEqual(tentativas, {"0": 1, "1": 2})
+
+    def test_telegram_usa_link_do_ativo_e_preserva_link_padrao_do_painel(self):
+        resposta = unittest.mock.Mock(status_code=200)
+        resposta.json.return_value = {"ok": True}
+        telegram = monitor.Telegram("token", "0", "https://painel.example/")
+        with patch.object(monitor.requests, "post", return_value=resposta) as enviar:
+            self.assertTrue(telegram.enviar(
+                "Alerta", destinatarios={"1"},
+                link="https://painel.example/ativo.html?classe=Cripto&ativo=BTC",
+                rotulo_link="Abrir ativo",
+            ))
+            texto_ativo = enviar.call_args[1]["json"]["text"]
+            self.assertTrue(texto_ativo.endswith(
+                "📊 Abrir ativo: https://painel.example/ativo.html?classe=Cripto&ativo=BTC"
+            ))
+            self.assertTrue(telegram.enviar("Mensagem geral", destinatarios={"1"}))
+            texto_painel = enviar.call_args[1]["json"]["text"]
+            self.assertTrue(texto_painel.endswith("📊 Abrir painel: https://painel.example/"))
 
     def test_configuracao_alterada_impede_envio(self):
         resposta = unittest.mock.Mock()

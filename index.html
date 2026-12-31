@@ -104,7 +104,7 @@
       display: block; margin-bottom: 8px; color: var(--muted); font-size: 0.82rem;
     }
     .filter-indicators-header, .filter-indicator-row {
-      display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px;
+      display: grid; grid-template-columns: minmax(0, 1fr) 56px 90px;
       gap: 6px; align-items: center;
     }
     .filter-indicators-header {
@@ -182,8 +182,9 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. Os perfis concentram indicadores, regras e colunas;
-      podem ser criados, editados e removidos na área de gerenciamento abaixo.
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra os indicadores com filtros ativos;
+      a opção Exibir no relatório controla as colunas do relatório Markdown.
+      Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
       A liquidez configurada é calculada após a seleção inicial de candidatos de cada fonte.
       Se o histórico não cobrir o período escolhido, a liquidez fica indisponível e um filtro ativo reprova o ativo.
       Os resultados e alertas serão atualizados na próxima execução automática do monitor.
@@ -323,14 +324,12 @@
     const configuracao = obterConfiguracaoClasse(config, classeId, classe);
     return [
       "Ativo",
-      ...(classe.fonte === "fii_b3" ? ["Tipo_FII"] : []),
       ...Object.entries(configuracao.indicadores_prontos || {})
-        .filter(([, estado]) => estado.exibir)
+        .filter(([, estado]) => estado.filtro?.ativo)
         .map(([id]) => id),
       ...(configuracao.indicadores_criados || [])
-        .filter(indicador => indicador.exibir)
-        .map(indicador => indicador.id),
-      "Status"
+        .filter(indicador => indicador.filtro?.ativo)
+        .map(indicador => indicador.id)
     ];
   }
   function carregarPreferenciasTabelas() {
@@ -709,7 +708,7 @@
         <span class="filter-indicator-name" title="${escaparHtml(descricao)}">${escaparHtml(rotulo)}</span>
         ${controles}
         <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
-          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} no relatório Markdown"
             data-indicador-exibir data-regra-perfil="${escaparHtml(perfilId)}"
             data-regra-grupo="prontos" data-regra-indicador="${escaparHtml(id)}"
             ${estado.exibir !== false ? "checked" : ""}></label>
@@ -745,7 +744,7 @@
                 data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
                 ${filtro.ativo ? "checked" : ""}></label>`}
         <label class="filter-indicator-option" title="${escaparHtml(descricao)}">
-          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} na tabela"
+          <input type="checkbox" aria-label="Exibir ${escaparHtml(rotulo)} no relatório Markdown"
             data-indicador-exibir data-regra-perfil="${escaparHtml(perfilId)}"
             data-regra-grupo="criados" data-regra-indicador="${escaparHtml(indicador.id)}"
             ${indicador.exibir !== false ? "checked" : ""}></label>
@@ -922,7 +921,7 @@
       <div class="filter-indicator-group">
         <h4>Indicadores prontos</h4>
         <div class="filter-indicators">
-          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir</span></div>
+          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir no relatório</span></div>
           ${indicadoresProntos || '<span class="filter-no-rules">Nenhum indicador pronto neste perfil.</span>'}
         </div>
         <label class="filter-settings-field">Adicionar indicador pronto
@@ -938,7 +937,7 @@
       <div class="filter-indicator-group">
         <h4>Indicadores calculados</h4>
         <div class="filter-indicators">
-          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir</span></div>
+          <div class="filter-indicators-header"><span>Indicador</span><span>Filtrar</span><span>Exibir no relatório</span></div>
           ${calculadosPredefinidos}${indicadoresCriados || (calculadosPredefinidos ? "" : '<span class="filter-no-rules">Nenhum indicador calculado neste perfil.</span>')}
         </div>
         <label class="filter-settings-field">Adicionar indicador calculado
@@ -1393,17 +1392,6 @@
 
   function renderizarTabelas(config, ativos) {
     const container = document.getElementById("tabelas-container");
-    const tipoFiiAusente = Object.entries(config.classes || {}).some(
-      ([classeId, classe]) => classe.fonte === "fii_b3" && ativos.some(
-        linha => linha.Classe === classeId &&
-          (!linha.Tipo_FII || linha.Tipo_FII === "—")
-      )
-    );
-    const dadosDesatualizados = tipoFiiAusente;
-    if (dadosDesatualizados) {
-      container.innerHTML = '<div class="empty-msg">Aguardando a próxima varredura para atualizar os dados da tabela.</div>';
-      return;
-    }
     const linhasPainel = normalizarLinhasPainel(ativos);
     const colunasOrdenacao = (classeId, classe) =>
       obterColunasTabela(config, classeId, classe);

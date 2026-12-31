@@ -2754,6 +2754,96 @@ def obter_valor_total_b3(ticker):
         return None
 
 
+def extrair_patrimonio_etf_etfsbrasil(html):
+    soup = BeautifulSoup(html, "lxml")
+    texto_rotulo = soup.find(string="Patrimônio líquido (R$ MM)")
+    rotulo = texto_rotulo.parent if texto_rotulo else None
+    valor = rotulo.find_next_sibling("div") if rotulo else None
+    if valor is None:
+        raise ValueError("Página sem patrimônio líquido do ETF.")
+    patrimonio_milhoes = limpar_numero_br(
+        pd.Series([valor.get_text(strip=True)])
+    ).iloc[0]
+    if not math.isfinite(patrimonio_milhoes) or patrimonio_milhoes <= 0:
+        raise ValueError("Patrimônio líquido do ETF inválido.")
+    return float(patrimonio_milhoes * 1_000_000)
+
+
+def obter_valor_total_etf_etfsbrasil(ticker):
+    if not isinstance(ticker, str) or not re.fullmatch(r"[A-Z0-9]{4,6}", ticker):
+        print(f"Ticker inválido para consulta de patrimônio do ETF: {ticker!r}.")
+        return None
+    try:
+        resposta = requests.get(
+            f"https://www.etfsbrasil.com.br/etfs/{ticker.lower()}",
+            headers={"User-Agent": HEADERS_FUNDAMENTUS["User-Agent"]},
+            timeout=20,
+        )
+        resposta.raise_for_status()
+        resposta.encoding = resposta.apparent_encoding
+        return extrair_patrimonio_etf_etfsbrasil(resposta.text)
+    except (requests.RequestException, ValueError, TypeError) as erro:
+        print(f"Patrimônio líquido do ETF indisponível para {ticker}: {erro}")
+        return None
+
+
+def obter_valores_patrimonio_etfs_brasil(tickers):
+    procurados = set(tickers)
+    if not procurados:
+        return {}
+    data_referencia = datetime.now(timezone.utc).date().isoformat()
+    caminho = os.path.join(DIR_CACHE_MERCADO, "patrimonio_etfs_brasil.json")
+    valores = {}
+    if os.path.exists(caminho):
+        try:
+            with open(caminho, "r", encoding="utf-8") as arquivo:
+                cache = json.load(arquivo)
+            if cache.get("data_referencia") == data_referencia:
+                dados_cache = cache.get("valores")
+                if not isinstance(dados_cache, dict):
+                    raise ValueError("Lista de patrimônios inválida.")
+                valores = {
+                    ticker: float(valor)
+                    for ticker, valor in dados_cache.items()
+                    if isinstance(ticker, str)
+                    and isinstance(valor, Real)
+                    and not isinstance(valor, bool)
+                    and math.isfinite(valor)
+                    and valor > 0
+                }
+        except (OSError, ValueError, TypeError, AttributeError) as erro:
+            print(f"Cache de patrimônio de ETFs inválido: {erro}")
+
+    faltantes = procurados.difference(valores)
+    if faltantes:
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            tarefas = {
+                executor.submit(obter_valor_total_etf_etfsbrasil, ticker): ticker
+                for ticker in faltantes
+            }
+            for tarefa in as_completed(tarefas):
+                ticker = tarefas[tarefa]
+                valor = tarefa.result()
+                if (
+                    isinstance(valor, Real)
+                    and not isinstance(valor, bool)
+                    and math.isfinite(valor)
+                    and valor > 0
+                ):
+                    valores[ticker] = float(valor)
+        if valores:
+            os.makedirs(os.path.dirname(caminho), exist_ok=True)
+            temporario = f"{caminho}.tmp"
+            with open(temporario, "w", encoding="utf-8") as arquivo:
+                json.dump(
+                    {"data_referencia": data_referencia, "valores": valores},
+                    arquivo,
+                    separators=(",", ":"),
+                )
+            os.replace(temporario, caminho)
+    return {ticker: valores[ticker] for ticker in procurados if ticker in valores}
+
+
 def obter_valores_mercado_cripto_coinpaprika(simbolos):
     procurados = set(simbolos)
     if not procurados:
@@ -2846,8 +2936,13 @@ def obter_valores_mercado_cripto(simbolos):
 
 
 def adicionar_valores_totais(registros):
-    fontes_b3 = ("acoes_b3", "fii_b3", "etf_b3")
+    fontes_yahoo_b3 = ("acoes_b3", "fii_b3")
     b3 = set()
+    etfs = {
+        registro["Ativo"]
+        for registro in registros
+        if CONFIG_CLASSES[registro["Classe"]]["fonte"] == "etf_b3"
+    }
     criptos = {
         registro["Ativo"]
         for registro in registros
@@ -2866,7 +2961,7 @@ def adicionar_valores_totais(registros):
             if isinstance(legado, Real) and math.isfinite(legado) and legado > 0:
                 registro["Valor_Total"] = legado
                 valido = True
-        if fonte in fontes_b3:
+        if fonte in fontes_yahoo_b3:
             if not valido:
                 b3.add(registro["Ativo"])
 
@@ -2879,10 +2974,11 @@ def adicionar_valores_totais(registros):
             }
             for tarefa in as_completed(tarefas):
                 valores_b3[tarefas[tarefa]] = tarefa.result()
+    valores_etfs = obter_valores_patrimonio_etfs_brasil(etfs)
     valores_cripto = obter_valores_mercado_cripto(criptos)
     for registro in registros:
         fonte = CONFIG_CLASSES[registro["Classe"]]["fonte"]
-        if fonte in fontes_b3:
+        if fonte in fontes_yahoo_b3:
             if registro["Ativo"] in valores_b3 and valores_b3[registro["Ativo"]] is not None:
                 registro["Valor_Total"] = valores_b3[registro["Ativo"]]
             elif not (
@@ -2891,6 +2987,8 @@ def adicionar_valores_totais(registros):
                 and registro["Valor_Total"] > 0
             ):
                 registro["Valor_Total"] = None
+        elif fonte == "etf_b3":
+            registro["Valor_Total"] = valores_etfs.get(registro["Ativo"])
         elif fonte == "cripto_binance":
             if registro["Ativo"] in valores_cripto:
                 registro["Valor_Total"] = valores_cripto[registro["Ativo"]]
@@ -3428,10 +3526,15 @@ def metadados_indicador(classe_id, identificador, incluir_parametros=False):
     classe = CONFIG_CLASSES[classe_id]
     if identificador == "Valor_Total":
         fonte = classe.get("fonte")
-        if fonte in ("fii_b3", "etf_b3"):
+        if fonte == "etf_b3":
+            return {
+                "rotulo": "Patrimônio líquido (AUM)",
+                "descricao": "Patrimônio líquido total do ETF, atualizado diariamente pela ETFs Brasil.",
+            }
+        if fonte == "fii_b3":
             return {
                 "rotulo": "Capitalização de mercado",
-                "descricao": "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte.",
+                "descricao": "Capitalização de mercado informada pela fonte.",
             }
         if fonte == "cripto_binance":
             return {

@@ -291,15 +291,17 @@
   function obterMetadadosIndicador(config, classeId, coluna, incluirParametros = false) {
     if (coluna === "Valor_Total") {
       const fonte = config.classes[classeId].fonte;
-      const fundo = ["fii_b3", "etf_b3"].includes(fonte);
+      const etf = fonte === "etf_b3";
       const cripto = fonte === "cripto_binance";
       return {
-        rotulo: "Capitalização de mercado",
-        descricao: fundo
-          ? "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte."
-          : cripto
-            ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
-            : "Capitalização de mercado informada pela fonte.",
+        rotulo: etf ? "Patrimônio líquido (AUM)" : "Capitalização de mercado",
+        descricao: etf
+          ? "Patrimônio líquido total do ETF, atualizado diariamente pela ETFs Brasil."
+          : fonte === "fii_b3"
+            ? "Capitalização de mercado informada pela fonte."
+            : cripto
+              ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
+              : "Capitalização de mercado informada pela fonte.",
         numerico: true
       };
     }

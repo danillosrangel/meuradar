@@ -135,15 +135,17 @@ function obterLiquidezExibicao(linha, config, classeId) {
 
 function obterValorTotalExibicao(linha, config, classeId) {
   const fonte = config.classes[classeId].fonte;
-  const fundo = fonte === "fii_b3" || fonte === "etf_b3";
+  const etf = fonte === "etf_b3";
   const cripto = fonte === "cripto_binance";
   const moeda = cripto || fonte === "acoes_sp500" ? "US$" : "R$";
-  const rotulo = "Capitalização de mercado";
-  const descricao = fundo
-    ? "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte."
-    : cripto
-      ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
-      : "Capitalização de mercado informada pela fonte.";
+  const rotulo = etf ? "Patrimônio líquido (AUM)" : "Capitalização de mercado";
+  const descricao = etf
+    ? "Patrimônio líquido total do ETF, atualizado diariamente pela ETFs Brasil."
+    : fonte === "fii_b3"
+      ? "Capitalização de mercado informada pela fonte."
+      : cripto
+        ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
+        : "Capitalização de mercado informada pela fonte.";
   const valor = linha.Valor_Total !== undefined
     ? linha.Valor_Total
     : linha.Valor_Mercado;

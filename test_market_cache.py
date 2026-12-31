@@ -201,6 +201,41 @@ class MarketCacheTests(unittest.TestCase):
         self.assertIsNone(monitor.valor_total_yahoo("OUTRO11.SA", dados, "BRL"))
         self.assertIsNone(monitor.valor_total_yahoo("TEST11.SA", dados, "USD"))
 
+    def test_etf_net_assets_are_converted_from_millions_to_brl(self):
+        html = (
+            '<div class="info__label">Patrimônio líquido (R$ MM)</div>'
+            '<div class="info__value">16.363,86</div>'
+        )
+        self.assertEqual(
+            monitor.extrair_patrimonio_etf_etfsbrasil(html),
+            16_363_860_000,
+        )
+
+    def test_etf_indicator_metadata_identifies_net_assets(self):
+        with patch.object(
+            monitor, "CONFIG_CLASSES", {"ETF": {"fonte": "etf_b3"}}
+        ):
+            metadados = monitor.metadados_indicador("ETF", "Valor_Total")
+        self.assertEqual(metadados["rotulo"], "Patrimônio líquido (AUM)")
+        self.assertIn("ETFs Brasil", metadados["descricao"])
+
+    def test_etf_net_assets_are_cached_for_the_day(self):
+        with patch.object(
+            monitor,
+            "obter_valor_total_etf_etfsbrasil",
+            side_effect={"BOVA11": 1000, "SPXR11": 2000}.get,
+        ) as obter:
+            primeira = monitor.obter_valores_patrimonio_etfs_brasil(
+                {"BOVA11", "SPXR11"}
+            )
+            segunda = monitor.obter_valores_patrimonio_etfs_brasil({"BOVA11"})
+        self.assertEqual(primeira, {"BOVA11": 1000, "SPXR11": 2000})
+        self.assertEqual(segunda, {"BOVA11": 1000})
+        self.assertCountEqual(
+            [chamada.args[0] for chamada in obter.call_args_list],
+            ["BOVA11", "SPXR11"],
+        )
+
     def test_crypto_market_cap_requires_exact_binance_pair_and_unambiguous_coin(self):
         resposta = Mock()
         resposta.json.return_value = {"tickers": [
@@ -266,7 +301,7 @@ class MarketCacheTests(unittest.TestCase):
         ):
             self.assertEqual(monitor.obter_valores_mercado_cripto({"BTC", "ETH"}), {"BTC": 1234})
 
-    def test_total_value_enrichment_uses_market_cap_for_funds_and_preserves_legacy_caps(self):
+    def test_total_value_enrichment_uses_etf_net_assets_and_preserves_legacy_caps(self):
         classes = {
             "B3": {"fonte": "acoes_b3"}, "FII": {"fonte": "fii_b3"},
             "ETF": {"fonte": "etf_b3"},
@@ -291,11 +326,16 @@ class MarketCacheTests(unittest.TestCase):
                 monitor, "obter_valor_total_b3",
                 side_effect=lambda ticker: valores_b3[ticker],
             ) as yahoo,
+            patch.object(
+                monitor, "obter_valores_patrimonio_etfs_brasil",
+                return_value={"ETF11": 5000},
+            ) as patrimonio_etfs,
             patch.object(monitor, "obter_valores_mercado_cripto", return_value={"BTC": 6000}),
         ):
             monitor.adicionar_valores_totais(registros)
         self.assertEqual([item.get("Valor_Total") for item in registros], [2000, 4000, 5000, 800, 1000, 6000])
-        self.assertEqual(yahoo.call_count, 3)
+        self.assertEqual(yahoo.call_count, 2)
+        patrimonio_etfs.assert_called_once_with({"ETF11"})
 
     def test_weekly_crypto_volume_uses_batches_and_retries_incomplete_response(self):
         ativos = [(f"C{i:03}USDT", i, 1) for i in range(101)]

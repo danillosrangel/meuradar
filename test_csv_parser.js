@@ -37,7 +37,7 @@ test("formata liquidez, identifica estimativa e rejeita dados antigos", () => {
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Parametros_Liquidez: "20:1d" }, config, "FII").disponivel, false);
 });
 
-test("formata capitalização de mercado conforme a classe", () => {
+test("formata tamanho do ativo conforme a classe", () => {
   const config = { classes: {
     FII: { fonte: "fii_b3" }, ETF: { fonte: "etf_b3" },
     Cripto: { fonte: "cripto_binance" }, B3: { fonte: "acoes_b3" }
@@ -47,7 +47,11 @@ test("formata capitalização de mercado conforme a classe", () => {
     "R$ 1.234.567,89");
   assert.equal(fii.rotulo, "Capitalização de mercado");
   assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "ETF").rotulo,
-    "Capitalização de mercado");
+    "Patrimônio líquido (AUM)");
+  assert.match(
+    contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "ETF").descricao,
+    /ETFs Brasil/
+  );
   assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "Cripto").texto,
     "US$ 1.234.567,89");
   assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "B3").rotulo,

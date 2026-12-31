@@ -112,3 +112,13 @@ test("sem filtros ativos mantém ativo e liquidez", () => {
   assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
     ["Ativo", "Liquidez", "Valor_Total", "Status"]);
 });
+
+test("cabeçalho do ETF identifica patrimônio líquido", () => {
+  const { contexto } = ambiente();
+  const config = configuracao();
+  config.classes.ETF = { ...config.classes.FII, nome: "ETFs", fonte: "etf_b3" };
+  const metadados = contexto.obterMetadadosIndicador(config, "ETF", "Valor_Total");
+  assert.equal(metadados.rotulo, "Patrimônio líquido (AUM)");
+  assert.match(metadados.descricao, /ETFs Brasil/);
+  assert.equal(metadados.numerico, true);
+});

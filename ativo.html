@@ -11,9 +11,10 @@
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
     .ativo-grid .card { min-width: 0; }
-    .grafico { min-height: 500px; }
-    .tradingview-widget-container { height: 100%; min-height: 470px; }
-    .tradingview-widget-container__widget { height: 100%; min-height: 470px; }
+    .grafico { align-self: start; }
+    .grafico-area { height: clamp(400px, 60vh, 700px); }
+    .tradingview-widget-container { width: 100%; height: 100%; }
+    .tradingview-widget-container__widget { width: 100%; height: 100%; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin-top: 12px; }
     dt { color: var(--muted); } dd { margin: 0; }
     .etapa-estrategia { margin: 12px 0; }
@@ -34,8 +35,10 @@
     <section class="card grafico">
       <h2>Gráfico</h2>
       <p><a id="link-grafico" target="_blank" rel="noopener noreferrer">Abrir gráfico no TradingView</a></p>
-      <div class="tradingview-widget-container" id="grafico">
-        <div class="tradingview-widget-container__widget"></div>
+      <div class="grafico-area">
+        <div class="tradingview-widget-container" id="grafico">
+          <div class="tradingview-widget-container__widget"></div>
+        </div>
       </div>
     </section>
     <section class="card"><h2>Informações do ativo</h2><dl id="informacoes"></dl></section>

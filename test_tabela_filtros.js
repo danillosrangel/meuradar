@@ -73,15 +73,16 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   const config = configuracao();
   const ativos = [
     { Classe: "FII", Ativo: "B", ROE: "10", rsi_1: "20", Preco: "1",
-      Liquidez: "R$ 1,000.50/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "2" },
+      Liquidez: "R$ 1,000.50/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "3", Valor_Mercado: "10000000" },
     { Classe: "FII", Ativo: "A", ROE: "5", rsi_1: "30", Preco: "2",
-      Liquidez: "R$ 50.00/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "2" }
+      Liquidez: "R$ 50.00/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "3", Valor_Mercado: "2000000" }
   ];
   contexto.renderizarTabelas(config, ativos);
   const cabecalho = container.innerHTML.match(/<thead>[\s\S]*?<\/thead>/)[0];
   assert.deepEqual([...cabecalho.matchAll(/data-sort-column="([^"]+)"/g)].map(item => item[1]),
-    ["Ativo", "Liquidez", "ROE", "rsi_1"]);
+    ["Ativo", "Liquidez", "Valor_Mercado", "ROE", "rsi_1"]);
   assert.match(container.innerHTML, /≈ R\$ 1\.000,50\/dia/);
+  assert.match(container.innerHTML, /R\$ 10\.000\.000,00/);
   assert.match(container.innerHTML, /data-ativo-url="ativo\.html\?classe=FII&amp;ativo=B"/);
   assert.match(container.innerHTML, /<a href="ativo\.html\?classe=FII&amp;ativo=B">B<\/a>/);
   assert.ok(container.innerHTML.indexOf(">B</a>") < container.innerHTML.indexOf(">A</a>"));
@@ -90,6 +91,8 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
   assert.match(corpo.innerHTML, /data-ativo-url="ativo\.html\?classe=FII&amp;ativo=A"/);
   container.onclick({ target: new Elemento("Liquidez") });
+  assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
+  container.onclick({ target: new Elemento("Valor_Mercado") });
   assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
 });
 
@@ -103,8 +106,8 @@ test("sem filtros ativos mantém ativo e liquidez", () => {
     indicador.filtro.ativo = false;
   }
   assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
-    ["Ativo", "Liquidez"]);
+    ["Ativo", "Liquidez", "Valor_Mercado"]);
   config.perfis_filtros.p.indicadores_prontos.Liquidez.filtro.ativo = true;
   assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
-    ["Ativo", "Liquidez"]);
+    ["Ativo", "Liquidez", "Valor_Mercado"]);
 });

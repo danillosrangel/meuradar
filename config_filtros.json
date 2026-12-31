@@ -433,7 +433,7 @@
       "Liquidez": {
         "rotulo": "Liquidez média",
         "categoria": "calculado",
-        "descricao": "Média do volume financeiro por período configurado, na moeda do mercado. O período atual pode estar em formação. Na Binance usa o volume financeiro informado; na B3 e nos EUA é estimado pelo fechamento não ajustado multiplicado pela quantidade negociada.",
+        "descricao": "Média do volume financeiro nos períodos fechados, na moeda do mercado. Na Binance usa o volume financeiro informado; na B3 e nos EUA é estimado pelo fechamento não ajustado multiplicado pela quantidade negociada.",
         "exemplo": "Com período 20 e tempo diário, a média considera os últimos 20 pregões.",
         "periodo": {
           "min": 1,
@@ -858,7 +858,7 @@
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 5000000
           }
@@ -1027,7 +1027,7 @@
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 5000000
           }
@@ -1168,7 +1168,7 @@
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 1000000
           }
@@ -1496,7 +1496,7 @@
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 5000000
           }
@@ -1644,7 +1644,7 @@
           "periodo": 20,
           "timeframe": "1d",
           "filtro": {
-            "ativo": false,
+            "ativo": true,
             "operador": "gte",
             "valor": 5000000
           }

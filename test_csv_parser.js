@@ -29,10 +29,19 @@ test("formata liquidez, identifica estimativa e rejeita dados antigos", () => {
     indicadores: { prontos: { Liquidez: { periodo: { padrao: 20 }, timeframes: { "1wk": { unidade: "semana" } },
       unidade_por_fonte: { fii_b3: "R$/dia", cripto_binance: "USDT/dia" } } } }
   };
-  const linha = { Liquidez: "R$ 1,234,567.89/semana", Parametros_Liquidez: "2:1wk", Versao_Liquidez: "2" };
+  const linha = { Liquidez: "R$ 1,234,567.89/semana", Parametros_Liquidez: "2:1wk", Versao_Liquidez: "3" };
   assert.equal(contexto.obterLiquidezExibicao(linha, config, "FII").texto, "≈ R$ 1.234.567,89/semana");
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Liquidez: "USDT 99.50/semana" }, config, "Cripto").texto,
     "USDT 99,50/semana");
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Versao_Liquidez: "" }, config, "FII").disponivel, false);
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Parametros_Liquidez: "20:1d" }, config, "FII").disponivel, false);
+});
+
+test("formata valor de mercado em moeda local e informa ausência", () => {
+  const config = { classes: { FII: { fonte: "fii_b3" }, Cripto: { fonte: "cripto_binance" } } };
+  assert.equal(contexto.obterValorMercadoExibicao({ Valor_Mercado: "1234567.89" }, config, "FII").texto,
+    "R$ 1.234.567,89");
+  assert.equal(contexto.obterValorMercadoExibicao({ Valor_Mercado: "1234567.89" }, config, "Cripto").texto,
+    "US$ 1.234.567,89");
+  assert.equal(contexto.obterValorMercadoExibicao({}, config, "FII").texto, "—");
 });

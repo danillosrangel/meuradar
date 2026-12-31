@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radar de Mercado — Monitoramento Técnico & Fundamentalista</title>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
   <script src="estrategias_ui.js"></script>
 
   <style>
@@ -182,7 +182,7 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra a liquidez e os indicadores com filtros ativos;
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra a liquidez, o valor de mercado e os indicadores com filtros ativos;
       a opção Exibir no relatório controla as colunas do relatório Markdown.
       Na liquidez, ≈ indica uma estimativa; as unidades são da moeda e do período de cada mercado.
       Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
@@ -288,6 +288,13 @@
   }
 
   function obterMetadadosIndicador(config, classeId, coluna, incluirParametros = false) {
+    if (coluna === "Valor_Mercado") {
+      return {
+        rotulo: "Valor de mercado",
+        descricao: "Capitalização informada pela fonte; para fundos não representa patrimônio líquido.",
+        numerico: true
+      };
+    }
     const metadadoSinal = config.sinais_entrada &&
       config.sinais_entrada.colunas &&
       config.sinais_entrada.colunas[coluna];
@@ -336,6 +343,7 @@
     return [
       "Ativo",
       "Liquidez",
+      "Valor_Mercado",
       ...Object.entries(configuracao.indicadores_prontos || {})
         .filter(([id, estado]) => id !== "Liquidez" && estado.filtro?.ativo)
         .map(([id]) => id),
@@ -451,6 +459,10 @@
   }
 
   function obterNumeroDaCelula(coluna, valor, config) {
+    if (coluna === "Valor_Mercado") {
+      const numero = Number(valor);
+      return Number.isFinite(numero) && numero > 0 ? numero : null;
+    }
     const operadoresProntos =
       obterDefinicaoIndicador(config, "prontos", coluna).operadores || [];
     const definidoComoNumerico = Boolean(operadoresProntos.length) ||
@@ -506,6 +518,10 @@
     if (coluna === "Liquidez" && config && classeId) {
       const liquidez = obterLiquidezExibicao(linha, config, classeId);
       return `<td><span title="${escaparHtml(liquidez.descricao)}">${escaparHtml(liquidez.texto)}</span></td>`;
+    }
+    if (coluna === "Valor_Mercado" && config && classeId) {
+      const valorMercado = obterValorMercadoExibicao(linha, config, classeId);
+      return `<td><span title="${escaparHtml(valorMercado.descricao)}">${escaparHtml(valorMercado.texto)}</span></td>`;
     }
     const indicador = config && classeId
       ? obterConfiguracaoClasse(config, classeId).indicadores_criados
@@ -1442,7 +1458,7 @@
           }).join("")}</tr></thead><tbody data-table-body="${escaparHtml(classeId)}">
             ${linhasOrdenadas.map(linha => `<tr data-ativo-url="${escaparHtml(urlAtivo(linha))}">${colunas.map(coluna => renderizarCelulaTabela(linha, coluna, config, classeId)).join("")}</tr>`).join("")}
           </tbody></table>`
-        : '<div class="empty-msg">Nenhum ativo desta classe foi aprovado pelos critérios atuais.</div>';
+        : '<div class="empty-msg">Nenhum ativo aprovado ou aguardando nova varredura desta classe.</div>';
       return `<div class="section" data-table-class="${escaparHtml(classeId)}">
         <div class="section-header"><h2>${escaparHtml(classe.nome || classeId)}</h2>
           <div class="filter-highlight"><strong>🔎 Regras vigentes</strong>

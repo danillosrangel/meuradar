@@ -112,8 +112,8 @@ function obterLiquidezExibicao(linha, config, classeId) {
   const estimada = classe.fonte !== "cripto_binance";
   const descricao = `Média de ${periodo} períodos; ${estimada
     ? "estimativa por fechamento não ajustado × quantidade negociada"
-    : "volume financeiro negociado informado pela Binance"}. O período atual pode estar em formação.`;
-  if (Number(linha.Versao_Liquidez) !== 2 ||
+    : "volume financeiro negociado informado pela Binance"}. Considera somente períodos fechados.`;
+  if (Number(linha.Versao_Liquidez) !== 3 ||
       linha.Parametros_Liquidez !== `${periodo}:${timeframe}`) {
     return { texto: "—", descricao: "Aguardando nova varredura para atualizar a liquidez.", disponivel: false };
   }
@@ -132,6 +132,28 @@ function obterLiquidezExibicao(linha, config, classeId) {
   }
   const valor = numero.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return { texto: `${estimada ? "≈ " : ""}${moeda} ${valor}/${unidadeTempo}`, descricao, disponivel: true };
+}
+
+function obterValorMercadoExibicao(linha, config, classeId) {
+  const fonte = config.classes[classeId].fonte;
+  const cripto = fonte === "cripto_binance";
+  const moeda = cripto || fonte === "acoes_sp500" ? "US$" : "R$";
+  const descricao = cripto
+    ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
+    : "Valor de mercado informado pelo Yahoo Finance; não é patrimônio líquido do fundo.";
+  if (linha.Valor_Mercado === undefined || linha.Valor_Mercado === "" ||
+      linha.Valor_Mercado === "—" || linha.Valor_Mercado === null) {
+    return { texto: "—", descricao: `Valor de mercado indisponível. ${descricao}` };
+  }
+  const numero = Number(linha.Valor_Mercado);
+  if (!Number.isFinite(numero) || numero <= 0) {
+    console.error("Valor de mercado inválido:", linha.Valor_Mercado);
+    return { texto: "—", descricao: `Valor de mercado inválido. ${descricao}` };
+  }
+  return {
+    texto: `${moeda} ${numero.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    descricao
+  };
 }
 
 async function carregarDadosRadar() {

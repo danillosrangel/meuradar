@@ -15,7 +15,7 @@ async function renderizar(versao) {
   };
   const ativo = {
     Classe: "FII", Ativo: "TEST11", Preco: "10", Liquidez: "R$ 1,234.50/dia",
-    Parametros_Liquidez: "fundamentus_fii", Versao_Liquidez: versao, Valor_Mercado: "12345678"
+    Parametros_Liquidez: "fundamentus_fii", Versao_Liquidez: versao, Valor_Total: "12345678"
   };
   const contexto = vm.createContext({
     console, URLSearchParams, location: { search: "?classe=FII&ativo=TEST11" },
@@ -44,5 +44,6 @@ test("página do ativo apresenta a liquidez mesmo sem indicador configurado", as
   const pagina = await renderizar("4");
   assert.match(pagina.indicadores, /R\$ 1\.234,50\/dia/);
   assert.match(pagina.informacoes, /R\$ 12\.345\.678,00/);
+  assert.match(pagina.informacoes, /Patrimônio total \(AUM\)/);
   assert.match((await renderizar("")).indicadores, /Aguardando nova varredura/);
 });

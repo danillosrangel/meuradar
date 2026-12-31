@@ -785,10 +785,6 @@ def obter_universo_b3_dinamico():
                 limpar_numero_br(fiis[col_preco])
                 if col_preco else float("nan")
             )
-            fiis["Valor_Mercado_num"] = (
-                limpar_numero_br(fiis["Valor de Mercado"])
-                if "Valor de Mercado" in fiis else float("nan")
-            )
             fiis = fiis.loc[
                 (fiis["Preco_num"] > 0) & (fiis["Liq_num"] > 0)
             ].sort_values("Liq_num", ascending=False).drop_duplicates("Papel").head(
@@ -829,7 +825,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
                     formatar_tipo_fii(linha.get("Segmento")),
                     float(linha["Preco_num"]),
-                    float(linha["Valor_Mercado_num"]) if pd.notna(linha["Valor_Mercado_num"]) else None,
+                    None,
                     "fundamentus_fii",
                 ))
             fiis_disponiveis.add(classe_id)
@@ -888,7 +884,7 @@ def obter_universo_b3_dinamico():
                     "Preco_num": preco,
                     "Liq_num": volume_financeiro,
                     "Volume_num": volume,
-                    "Valor_Mercado_num": item.get("market_cap"),
+                    "Valor_Total_num": None,
                 })
 
         if not candidatos:
@@ -950,7 +946,7 @@ def obter_universo_b3_dinamico():
                     f"{linha['ticker']}.SA", classe_id, float(linha["Liq_num"]), "—", "—", "—",
                     "—", "—", "—", "—", "—",
                     "Não informado" if cfg.get("fonte") == "fii_b3" else "—",
-                    float(linha["Preco_num"]), linha["Valor_Mercado_num"], "brapi",
+                    float(linha["Preco_num"]), linha["Valor_Total_num"], "brapi",
                 ))
     except Exception as erro:
         raise RuntimeError(f"Erro ao buscar ETFs e FIIs na brapi: {erro}") from erro
@@ -2464,7 +2460,7 @@ def avaliar_ativo_mtf(
         "Vacancia": info.get("vacancia", "—"),
         "Tipo_FII": info.get("tipo_fii", "—"),
         "Liquidez": info.get("liquidez", "—"),
-        "Valor_Mercado": info.get("valor_mercado_num"),
+        "Valor_Total": info.get("valor_total_num"),
         "Cresc_Receita": info.get("cresc_receita", "—"),
         "ROE": info.get("roe", "—"),
         "Margem": info.get("margem", "—"),
@@ -2736,20 +2732,21 @@ def obter_numero_yahoo(dados, *chaves):
     return None
 
 
-def valor_mercado_yahoo(ticker, dados, moeda):
+def valor_total_yahoo(ticker, dados, moeda, fonte):
     if dados.get("symbol") != ticker or dados.get("currency") != moeda:
-        print(f"Valor de mercado indisponível para {ticker}: símbolo ou moeda não confirmados no Yahoo.")
+        print(f"Valor total indisponível para {ticker}: símbolo ou moeda não confirmados no Yahoo.")
         return None
-    valor = obter_numero_yahoo(dados, "marketCap")
+    metricas = ("totalAssets",) if fonte in ("fii_b3", "etf_b3") else ("marketCap",)
+    valor = obter_numero_yahoo(dados, *metricas)
     return valor if valor is not None and math.isfinite(valor) and valor > 0 else None
 
 
-def obter_valor_mercado_b3(ticker):
+def obter_valor_total_b3(ticker, fonte):
     try:
         dados = yf.Ticker(ticker).info
-        return valor_mercado_yahoo(ticker, dados, "BRL")
+        return valor_total_yahoo(ticker, dados, "BRL", fonte)
     except (OSError, ValueError, TypeError, KeyError, yf.exceptions.YFException) as erro:
-        print(f"Valor de mercado Yahoo indisponível para {ticker}: {erro}")
+        print(f"Valor total Yahoo indisponível para {ticker}: {erro}")
         return None
 
 
@@ -2804,39 +2801,57 @@ def obter_valores_mercado_cripto(simbolos):
     }
 
 
-def adicionar_valores_mercado(registros):
-    b3 = {
-        registro["Ativo"]
-        for registro in registros
-        if CONFIG_CLASSES[registro["Classe"]]["fonte"] in ("acoes_b3", "fii_b3", "etf_b3")
-        and not (
-            isinstance(registro.get("Valor_Mercado"), Real)
-            and math.isfinite(registro["Valor_Mercado"])
-            and registro["Valor_Mercado"] > 0
-        )
-    }
+def adicionar_valores_totais(registros):
+    fontes_b3 = ("acoes_b3", "fii_b3", "etf_b3")
+    fontes_fundos = ("fii_b3", "etf_b3")
+    b3 = set()
     criptos = {
         registro["Ativo"]
         for registro in registros
         if CONFIG_CLASSES[registro["Classe"]]["fonte"] == "cripto_binance"
     }
+    for registro in registros:
+        fonte = CONFIG_CLASSES[registro["Classe"]]["fonte"]
+        valor = registro.get("Valor_Total")
+        valido = (
+            isinstance(valor, Real)
+            and math.isfinite(valor)
+            and valor > 0
+        )
+        if fonte not in fontes_fundos and not valido:
+            legado = registro.get("Valor_Mercado")
+            if isinstance(legado, Real) and math.isfinite(legado) and legado > 0:
+                registro["Valor_Total"] = legado
+                valido = True
+        if fonte in fontes_b3:
+            if fonte in fontes_fundos or not valido:
+                b3.add((registro["Ativo"], fonte))
+
     valores_b3 = {}
     if b3:
         with ThreadPoolExecutor(max_workers=8) as executor:
             tarefas = {
-                executor.submit(obter_valor_mercado_b3, f"{ticker}.SA"): ticker
-                for ticker in b3
+                executor.submit(obter_valor_total_b3, f"{ticker}.SA", fonte): (ticker, fonte)
+                for ticker, fonte in b3
             }
             for tarefa in as_completed(tarefas):
                 valores_b3[tarefas[tarefa]] = tarefa.result()
     valores_cripto = obter_valores_mercado_cripto(criptos)
     for registro in registros:
         fonte = CONFIG_CLASSES[registro["Classe"]]["fonte"]
-        if fonte in ("acoes_b3", "fii_b3", "etf_b3"):
-            if registro["Ativo"] in valores_b3:
-                registro["Valor_Mercado"] = valores_b3[registro["Ativo"]]
+        if fonte in fontes_b3:
+            chave = (registro["Ativo"], fonte)
+            if chave in valores_b3 and valores_b3[chave] is not None:
+                registro["Valor_Total"] = valores_b3[chave]
+            elif fonte in fontes_fundos and not (
+                isinstance(registro.get("Valor_Total"), Real)
+                and math.isfinite(registro["Valor_Total"])
+                and registro["Valor_Total"] > 0
+            ):
+                registro["Valor_Total"] = None
         elif fonte == "cripto_binance":
-            registro["Valor_Mercado"] = valores_cripto.get(registro["Ativo"])
+            if registro["Ativo"] in valores_cripto:
+                registro["Valor_Total"] = valores_cripto[registro["Ativo"]]
 
 
 def obter_cotacoes_sp500_lote(simbolos):
@@ -2977,7 +2992,9 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 ),
                 "Div_PL_num": divida_pl,
                 "Vacancia_num": None,
-                "Valor_Mercado_num": valor_mercado_yahoo(simbolo, cotacoes[simbolo], "USD"),
+                "Valor_Total_num": valor_total_yahoo(
+                    simbolo, cotacoes[simbolo], "USD", "acoes_sp500"
+                ),
             })
         if not linhas:
             candidatos_por_classe[classe_id] = []
@@ -3135,7 +3152,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "roe": candidato.get("ROE_num"),
                 "margem": candidato.get("Margem_num"),
                 "div_pl": candidato.get("Div_PL_num"),
-                "valor_mercado": candidato.get("Valor_Mercado_num"),
+                "valor_total": candidato.get("Valor_Total_num"),
             }
             info = {
                 "classe": classe_id,
@@ -3200,7 +3217,7 @@ def colunas_obrigatorias_cache(classes):
         "Parametros_Liquidez",
         "Versao_Liquidez",
         "Liquidez",
-        "Valor_Mercado",
+        "Valor_Total",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
 
@@ -3286,7 +3303,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     for (
         ticker, categoria, liquidez, dy_str, pl_str, pvp_str,
         vacancia_str, crescimento_str, roe_str, margem_str, divida_pl_str,
-        tipo_fii, preco_referencia, valor_mercado, origem_volume,
+        tipo_fii, preco_referencia, valor_total, origem_volume,
     ) in candidatos:
         try:
             buscar_historico = lambda periodo: obter_dados_b3(
@@ -3321,7 +3338,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "vacancia": vacancia_str,
                 "tipo_fii": tipo_fii,
                 "liquidez_num": liquidez,
-                "valor_mercado_num": valor_mercado,
+                "valor_total_num": valor_total,
                 "origem_volume": origem_volume,
                 "cresc_receita": crescimento_str,
                 "roe": roe_str,
@@ -3367,6 +3384,22 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
 
 def metadados_indicador(classe_id, identificador, incluir_parametros=False):
     classe = CONFIG_CLASSES[classe_id]
+    if identificador == "Valor_Total":
+        fonte = classe.get("fonte")
+        if fonte in ("fii_b3", "etf_b3"):
+            return {
+                "rotulo": "Patrimônio total (AUM)",
+                "descricao": "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado.",
+            }
+        if fonte == "cripto_binance":
+            return {
+                "rotulo": "Capitalização de mercado",
+                "descricao": "Capitalização em dólares informada pela CoinGecko para o par da Binance.",
+            }
+        return {
+            "rotulo": "Capitalização de mercado",
+            "descricao": "Capitalização de mercado informada pela fonte.",
+        }
     criado = next(
         (
             item for item in classe.get("indicadores_criados", [])
@@ -3483,8 +3516,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
                 identificadores.append(indicador["id"])
     if "Liquidez" not in identificadores:
         identificadores.append("Liquidez")
-    if "Valor_Mercado" not in identificadores:
-        identificadores.append("Valor_Mercado")
+    if "Valor_Total" not in identificadores:
+        identificadores.append("Valor_Total")
     colunas = [
         "Classe",
         "Ativo",
@@ -3578,6 +3611,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
                     if classe.get("fonte") == "fii_b3"
                     else []
                 ),
+                "Valor_Total",
                 *indicadores_visiveis,
                 "Status",
             ]
@@ -3620,7 +3654,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
             coluna: metadados_indicador(
                 classe_id, coluna, incluir_parametros=True
             )["rotulo"]
-            for coluna in indicadores_visiveis
+            for coluna in ["Valor_Total", *indicadores_visiveis]
         }
         rotulos_colunas_classe.update(
             {
@@ -3672,7 +3706,7 @@ def main():
     salvar_historico(historico)
 
     registros = dados_cripto + dados_b3 + dados_americanas
-    adicionar_valores_mercado(registros)
+    adicionar_valores_totais(registros)
     adicionar_backtests(registros)
     salvar_painel_e_resumo(
         registros,

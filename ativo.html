@@ -67,10 +67,10 @@
         document.getElementById("estado").textContent = ativo.Status === "Dados desatualizados" || !atualizados
           ? "Dados desatualizados; aguardando nova varredura." : "Dados da última varredura.";
         const linha = (nome, valor, descricao = "") => `<dt>${escaparEstrategia(nome)}</dt><dd${descricao ? ` title="${escaparEstrategia(descricao)}"` : ""}>${escaparEstrategia(valor || "—")}</dd>`;
-        const valorMercado = obterValorMercadoExibicao(ativo, config, classeId);
+        const valorTotal = obterValorTotalExibicao(ativo, config, classeId);
         document.getElementById("informacoes").innerHTML =
           linha("Classe", classe.nome) + linha("Cotação", ativo.Preco) +
-          linha("Valor de mercado", valorMercado.texto, valorMercado.descricao) +
+          linha(valorTotal.rotulo, valorTotal.texto, valorTotal.descricao) +
           linha("Tipo de fundo", ativo.Tipo_FII) +
           linha("Status", !perfisAtivos.length ? "Sem estratégia ativa"
             : atualizados ? ativo.Status : "Aguardando avaliação atualizada");

@@ -133,24 +133,35 @@ function obterLiquidezExibicao(linha, config, classeId) {
   return { texto: `${fonte.estimada ? "≈ " : ""}${moeda} ${valor}/dia`, descricao, disponivel: true };
 }
 
-function obterValorMercadoExibicao(linha, config, classeId) {
+function obterValorTotalExibicao(linha, config, classeId) {
   const fonte = config.classes[classeId].fonte;
+  const fundo = fonte === "fii_b3" || fonte === "etf_b3";
   const cripto = fonte === "cripto_binance";
   const moeda = cripto || fonte === "acoes_sp500" ? "US$" : "R$";
-  const descricao = cripto
-    ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
-    : "Valor de mercado informado pela fonte; não é patrimônio líquido do fundo.";
-  if (linha.Valor_Mercado === undefined || linha.Valor_Mercado === "" ||
-      linha.Valor_Mercado === "—" || linha.Valor_Mercado === null) {
-    return { texto: "—", descricao: `Valor de mercado indisponível. ${descricao}` };
+  const rotulo = fundo ? "Patrimônio total (AUM)" : "Capitalização de mercado";
+  const descricao = fundo
+    ? "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado."
+    : cripto
+      ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
+      : "Capitalização de mercado informada pela fonte.";
+  const valor = linha.Valor_Total !== undefined
+    ? linha.Valor_Total
+    : fundo ? undefined : linha.Valor_Mercado;
+  if (valor === undefined || valor === "" || valor === "—" || valor === null) {
+    return {
+      texto: "—",
+      rotulo,
+      descricao: `${rotulo} indisponível. ${descricao}`
+    };
   }
-  const numero = Number(linha.Valor_Mercado);
+  const numero = Number(valor);
   if (!Number.isFinite(numero) || numero <= 0) {
-    console.error("Valor de mercado inválido:", linha.Valor_Mercado);
-    return { texto: "—", descricao: `Valor de mercado inválido. ${descricao}` };
+    console.error("Valor total inválido:", valor);
+    return { texto: "—", rotulo, descricao: `Valor total inválido. ${descricao}` };
   }
   return {
     texto: `${moeda} ${numero.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    rotulo,
     descricao
   };
 }

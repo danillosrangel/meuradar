@@ -37,11 +37,21 @@ test("formata liquidez, identifica estimativa e rejeita dados antigos", () => {
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Parametros_Liquidez: "20:1d" }, config, "FII").disponivel, false);
 });
 
-test("formata valor de mercado em moeda local e informa ausência", () => {
-  const config = { classes: { FII: { fonte: "fii_b3" }, Cripto: { fonte: "cripto_binance" } } };
-  assert.equal(contexto.obterValorMercadoExibicao({ Valor_Mercado: "1234567.89" }, config, "FII").texto,
+test("formata tamanho total conforme a classe e não confunde patrimônio com capitalização", () => {
+  const config = { classes: {
+    FII: { fonte: "fii_b3" }, ETF: { fonte: "etf_b3" },
+    Cripto: { fonte: "cripto_binance" }, B3: { fonte: "acoes_b3" }
+  } };
+  const fii = contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "FII");
+  assert.equal(fii.texto,
     "R$ 1.234.567,89");
-  assert.equal(contexto.obterValorMercadoExibicao({ Valor_Mercado: "1234567.89" }, config, "Cripto").texto,
+  assert.equal(fii.rotulo, "Patrimônio total (AUM)");
+  assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "ETF").rotulo,
+    "Patrimônio total (AUM)");
+  assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "Cripto").texto,
     "US$ 1.234.567,89");
-  assert.equal(contexto.obterValorMercadoExibicao({}, config, "FII").texto, "—");
+  assert.equal(contexto.obterValorTotalExibicao({ Valor_Total: "1234567.89" }, config, "B3").rotulo,
+    "Capitalização de mercado");
+  assert.equal(contexto.obterValorTotalExibicao({ Valor_Mercado: "1234567.89" }, config, "FII").texto, "—");
+  assert.equal(contexto.obterValorTotalExibicao({}, config, "FII").texto, "—");
 });

@@ -94,7 +94,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "salvar_historico"),
             patch.object(monitor, "salvar_painel_e_resumo"),
             patch.object(monitor, "registrar_painel"),
-            patch.object(monitor, "adicionar_valores_mercado"),
+            patch.object(monitor, "adicionar_valores_totais"),
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[]) as cripto,
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]) as b3,
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]) as americanas,
@@ -119,7 +119,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "adicionar_backtests"),
             patch.object(monitor, "salvar_painel_e_resumo", side_effect=lambda *args: etapas.append("painel")),
             patch.object(monitor, "registrar_painel", side_effect=lambda *args: etapas.append("estado")),
-            patch.object(monitor, "adicionar_valores_mercado"),
+            patch.object(monitor, "adicionar_valores_totais"),
         ):
             monitor.main()
         self.assertEqual(etapas, ["painel", "estado"])
@@ -192,12 +192,15 @@ class MarketCacheTests(unittest.TestCase):
             info["liquidez_num"] = 4_999_999
             self.assertIsNone(monitor.avaliar_ativo_mtf(diario, diario, info, {}, "2026-07-07", "12:00"))
 
-    def test_market_cap_requires_the_correct_symbol_currency_and_metric(self):
+    def test_total_value_uses_assets_for_funds_and_market_cap_for_companies(self):
         dados = {"symbol": "TEST11.SA", "currency": "BRL", "marketCap": 5000000, "totalAssets": 9000000}
-        self.assertEqual(monitor.valor_mercado_yahoo("TEST11.SA", dados, "BRL"), 5000000)
-        self.assertIsNone(monitor.valor_mercado_yahoo("OUTRO11.SA", dados, "BRL"))
-        self.assertIsNone(monitor.valor_mercado_yahoo("TEST11.SA", {**dados, "marketCap": None}, "BRL"))
-        self.assertIsNone(monitor.valor_mercado_yahoo("TEST11.SA", dados, "USD"))
+        self.assertEqual(monitor.valor_total_yahoo("TEST11.SA", dados, "BRL", "acoes_b3"), 5000000)
+        self.assertEqual(monitor.valor_total_yahoo("TEST11.SA", dados, "BRL", "fii_b3"), 9000000)
+        self.assertEqual(monitor.valor_total_yahoo("TEST11.SA", dados, "BRL", "etf_b3"), 9000000)
+        sem_ativos = {**dados, "totalAssets": None}
+        self.assertIsNone(monitor.valor_total_yahoo("TEST11.SA", sem_ativos, "BRL", "fii_b3"))
+        self.assertIsNone(monitor.valor_total_yahoo("OUTRO11.SA", dados, "BRL", "fii_b3"))
+        self.assertIsNone(monitor.valor_total_yahoo("TEST11.SA", dados, "USD", "fii_b3"))
 
     def test_crypto_market_cap_requires_exact_binance_pair_and_unambiguous_coin(self):
         resposta = Mock()
@@ -229,25 +232,37 @@ class MarketCacheTests(unittest.TestCase):
         with patch.object(monitor.requests, "get", side_effect=[primeira, monitor.requests.Timeout("limite")]):
             self.assertEqual(monitor.obter_valores_mercado_cripto({"BTC", "ETH"}), {})
 
-    def test_market_cap_enrichment_preserves_results_when_source_is_unavailable(self):
+    def test_total_value_enrichment_uses_assets_for_funds_and_preserves_legacy_caps(self):
         classes = {
             "B3": {"fonte": "acoes_b3"}, "FII": {"fonte": "fii_b3"},
+            "ETF": {"fonte": "etf_b3"},
             "EUA": {"fonte": "acoes_sp500"}, "Cripto": {"fonte": "cripto_binance"},
         }
         registros = [
             {"Classe": "B3", "Ativo": "ABC3"},
             {"Classe": "FII", "Ativo": "FUND11", "Valor_Mercado": 3000},
+            {"Classe": "ETF", "Ativo": "ETF11"},
+            {"Classe": "FII", "Ativo": "SEM_AUM11", "Valor_Mercado": 800},
             {"Classe": "EUA", "Ativo": "TEST", "Valor_Mercado": 1000},
             {"Classe": "Cripto", "Ativo": "BTC"},
         ]
+        valores_b3 = {
+            ("ABC3.SA", "acoes_b3"): 2000,
+            ("FUND11.SA", "fii_b3"): 4000,
+            ("ETF11.SA", "etf_b3"): 5000,
+            ("SEM_AUM11.SA", "fii_b3"): None,
+        }
         with (
             patch.object(monitor, "CONFIG_CLASSES", classes),
-            patch.object(monitor, "obter_valor_mercado_b3", side_effect=lambda ticker: 2000 if ticker == "ABC3.SA" else None) as yahoo,
-            patch.object(monitor, "obter_valores_mercado_cripto", return_value={}),
+            patch.object(
+                monitor, "obter_valor_total_b3",
+                side_effect=lambda ticker, fonte: valores_b3[(ticker, fonte)],
+            ) as yahoo,
+            patch.object(monitor, "obter_valores_mercado_cripto", return_value={"BTC": 6000}),
         ):
-            monitor.adicionar_valores_mercado(registros)
-        self.assertEqual([item["Valor_Mercado"] for item in registros], [2000, 3000, 1000, None])
-        yahoo.assert_called_once_with("ABC3.SA")
+            monitor.adicionar_valores_totais(registros)
+        self.assertEqual([item.get("Valor_Total") for item in registros], [2000, 4000, 5000, None, 1000, 6000])
+        self.assertEqual(yahoo.call_count, 4)
 
     def test_weekly_crypto_volume_uses_batches_and_retries_incomplete_response(self):
         ativos = [(f"C{i:03}USDT", i, 1) for i in range(101)]
@@ -413,7 +428,7 @@ class MarketCacheTests(unittest.TestCase):
         historico = avaliar.call_args.args[1]
         self.assertEqual(historico["Close"].tolist(), [50.0, 60.0])
         self.assertEqual(historico["Close_Liquidez"].tolist(), [100.0, 120.0])
-        self.assertEqual(registros[0]["Valor_Mercado"], 123456)
+        self.assertEqual(registros[0]["Valor_Total"], 123456)
 
     def test_sp500_limits_candidates_before_fundamentals(self):
         simbolos = [f"T{i:03}" for i in range(105)]
@@ -555,7 +570,7 @@ class MarketCacheTests(unittest.TestCase):
             self.assertEqual(len(grupo), 100)
             self.assertFalse(any(item[0].startswith(f"{prefixo}000") for item in grupo))
         fii = next(item for item in candidatos if item[1] == "FII")
-        self.assertEqual((fii[13], fii[14]), (5_000_000, "fundamentus_fii"))
+        self.assertEqual((fii[13], fii[14]), (None, "fundamentus_fii"))
 
     def test_etf_candidates_are_available_to_each_class_for_the_same_source(self):
         base = next(cfg for cfg in monitor.CONFIG_CLASSES.values() if cfg["fonte"] == "etf_b3")

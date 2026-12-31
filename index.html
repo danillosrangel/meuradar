@@ -182,8 +182,8 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra o volume financeiro, o valor de mercado, os indicadores com filtros ativos e o status;
-      a opção Exibir no relatório controla as colunas do relatório Markdown.
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra o volume financeiro, o tamanho total do ativo, os indicadores com filtros ativos e o status;
+      a opção Exibir no relatório controla as colunas dos indicadores; o tamanho total e o status também são apresentados.
       No volume financeiro, ≈ indica uma estimativa; as unidades são da moeda de cada mercado.
       Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
       A seleção inicial usa os dados disponíveis em cada fonte e limita os candidatos por mercado antes dos demais filtros.
@@ -289,10 +289,17 @@
   }
 
   function obterMetadadosIndicador(config, classeId, coluna, incluirParametros = false) {
-    if (coluna === "Valor_Mercado") {
+    if (coluna === "Valor_Total") {
+      const fonte = config.classes[classeId].fonte;
+      const fundo = ["fii_b3", "etf_b3"].includes(fonte);
+      const cripto = fonte === "cripto_binance";
       return {
-        rotulo: "Valor de mercado",
-        descricao: "Capitalização informada pela fonte; para fundos não representa patrimônio líquido.",
+        rotulo: fundo ? "Patrimônio total (AUM)" : "Capitalização de mercado",
+        descricao: fundo
+          ? "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado."
+          : cripto
+            ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
+            : "Capitalização de mercado informada pela fonte.",
         numerico: true
       };
     }
@@ -344,7 +351,7 @@
     return [
       "Ativo",
       "Liquidez",
-      "Valor_Mercado",
+      "Valor_Total",
       ...Object.entries(configuracao.indicadores_prontos || {})
         .filter(([id, estado]) => id !== "Liquidez" && estado.filtro?.ativo)
         .map(([id]) => id),
@@ -461,7 +468,7 @@
   }
 
   function obterNumeroDaCelula(coluna, valor, config) {
-    if (coluna === "Valor_Mercado") {
+    if (coluna === "Valor_Total") {
       const numero = Number(valor);
       return Number.isFinite(numero) && numero > 0 ? numero : null;
     }
@@ -521,9 +528,9 @@
       const liquidez = obterLiquidezExibicao(linha, config, classeId);
       return `<td><span title="${escaparHtml(liquidez.descricao)}">${escaparHtml(liquidez.texto)}</span></td>`;
     }
-    if (coluna === "Valor_Mercado" && config && classeId) {
-      const valorMercado = obterValorMercadoExibicao(linha, config, classeId);
-      return `<td><span title="${escaparHtml(valorMercado.descricao)}">${escaparHtml(valorMercado.texto)}</span></td>`;
+    if (coluna === "Valor_Total" && config && classeId) {
+      const tamanho = obterValorTotalExibicao(linha, config, classeId);
+      return `<td><span title="${escaparHtml(tamanho.descricao)}">${escaparHtml(tamanho.texto)}</span></td>`;
     }
     const indicador = config && classeId
       ? obterConfiguracaoClasse(config, classeId).indicadores_criados

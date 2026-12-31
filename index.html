@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radar de Mercado — Monitoramento Técnico & Fundamentalista</title>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
   <script src="estrategias_ui.js"></script>
 
   <style>
@@ -182,12 +182,13 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra a liquidez, o valor de mercado e os indicadores com filtros ativos;
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra o volume financeiro, o valor de mercado e os indicadores com filtros ativos;
       a opção Exibir no relatório controla as colunas do relatório Markdown.
-      Na liquidez, ≈ indica uma estimativa; as unidades são da moeda e do período de cada mercado.
+      No volume financeiro, ≈ indica uma estimativa; as unidades são da moeda de cada mercado.
       Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
-      A liquidez configurada é calculada após a seleção inicial de candidatos de cada fonte.
-      Se o histórico não cobrir o período escolhido, a liquidez fica indisponível e um filtro ativo reprova o ativo.
+      A seleção inicial usa os dados disponíveis em cada fonte e limita os candidatos por mercado antes dos demais filtros.
+      Ações B3 e FIIs usam o Fundamentus; ETFs usam preço e volume da Brapi; ações americanas usam preço e volume médio do Yahoo;
+      criptos usam o volume financeiro dos últimos sete dias dividido por sete. As janelas não são equivalentes.
       Os resultados e alertas serão atualizados na próxima execução automática do monitor.
     </p>
     <form id="form-config-filtros" onsubmit="salvarFiltrosPainel(event)">
@@ -210,7 +211,7 @@
   </details>
   <div class="legenda-box" id="legenda-box"></div>
   <p>✅ atendido · ❌ não atendido · ⚪ histórico insuficiente. Abra os detalhes de cada estratégia para ver as condições.</p>
-  <p>Liquidez: ≈ valor estimado · — dados indisponíveis ou aguardando nova varredura.</p>
+  <p>Volume financeiro: ≈ valor estimado · — dados indisponíveis ou aguardando nova varredura.</p>
   <div id="tabelas-container"></div>
 
 <script>
@@ -306,7 +307,7 @@
         ...classe,
         indicadores_prontos: {
           ...classe.indicadores_prontos,
-          Liquidez: { periodo: config.indicadores.prontos.Liquidez.periodo.padrao, timeframe: "1d" }
+          Liquidez: {}
         }
       };
     }

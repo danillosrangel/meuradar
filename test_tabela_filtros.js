@@ -37,7 +37,7 @@ function configuracao() {
     perfis_filtros: { p: {
       nome: "Perfil",
       indicadores_prontos: {
-        Liquidez: { periodo: 20, timeframe: "1d", exibir: false, filtro: { ativo: false } },
+        Liquidez: { exibir: false, filtro: { ativo: false } },
         ROE: { exibir: false, filtro: { ativo: true, operador: "gte", valor: 5 } },
         Preco: { exibir: true, filtro: { ativo: false } },
         PVP: { exibir: true }
@@ -53,8 +53,7 @@ function configuracao() {
       prontos: {
         ROE: { rotulo: "ROE", operadores: ["gte"] },
         Liquidez: {
-          rotulo: "Liquidez", periodo: { padrao: 20 },
-          timeframes: { "1d": { unidade: "dia", abreviatura: "D" } },
+          rotulo: "Volume financeiro diário",
           unidade_por_fonte: { fii_b3: "R$/dia" }, operadores: ["gte"]
         }
       },
@@ -73,9 +72,9 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   const config = configuracao();
   const ativos = [
     { Classe: "FII", Ativo: "B", ROE: "10", rsi_1: "20", Preco: "1",
-      Liquidez: "R$ 1,000.50/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "3", Valor_Mercado: "10000000" },
+      Liquidez: "R$ 1,000.50/dia", Parametros_Liquidez: "brapi", Versao_Liquidez: "4", Valor_Mercado: "10000000" },
     { Classe: "FII", Ativo: "A", ROE: "5", rsi_1: "30", Preco: "2",
-      Liquidez: "R$ 50.00/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "3", Valor_Mercado: "2000000" }
+      Liquidez: "R$ 50.00/dia", Parametros_Liquidez: "brapi", Versao_Liquidez: "4", Valor_Mercado: "2000000" }
   ];
   contexto.renderizarTabelas(config, ativos);
   const cabecalho = container.innerHTML.match(/<thead>[\s\S]*?<\/thead>/)[0];

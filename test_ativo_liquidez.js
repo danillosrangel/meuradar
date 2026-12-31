@@ -9,14 +9,13 @@ async function renderizar(versao) {
     classes: { FII: { nome: "Fundos", fonte: "fii_b3", perfil_filtro: "p" } },
     perfis_filtros: { p: { indicadores_prontos: {}, indicadores_criados: [] } },
     indicadores: { prontos: { Liquidez: {
-      rotulo: "Liquidez média", periodo: { padrao: 20 },
-      timeframes: { "1d": { unidade: "dia" } }, unidade_por_fonte: { fii_b3: "R$/dia" }
+      rotulo: "Volume financeiro diário", unidade_por_fonte: { fii_b3: "R$/dia" }
     } }, criados: {} },
     estrategias: []
   };
   const ativo = {
     Classe: "FII", Ativo: "TEST11", Preco: "10", Liquidez: "R$ 1,234.50/dia",
-    Parametros_Liquidez: "20:1d", Versao_Liquidez: versao, Valor_Mercado: "12345678"
+    Parametros_Liquidez: "fundamentus_fii", Versao_Liquidez: versao, Valor_Mercado: "12345678"
   };
   const contexto = vm.createContext({
     console, URLSearchParams, location: { search: "?classe=FII&ativo=TEST11" },
@@ -42,8 +41,8 @@ async function renderizar(versao) {
 }
 
 test("página do ativo apresenta a liquidez mesmo sem indicador configurado", async () => {
-  const pagina = await renderizar("3");
-  assert.match(pagina.indicadores, /≈ R\$ 1\.234,50\/dia/);
+  const pagina = await renderizar("4");
+  assert.match(pagina.indicadores, /R\$ 1\.234,50\/dia/);
   assert.match(pagina.informacoes, /R\$ 12\.345\.678,00/);
   assert.match((await renderizar("")).indicadores, /Aguardando nova varredura/);
 });

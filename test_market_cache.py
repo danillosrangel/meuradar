@@ -132,7 +132,7 @@ class MarketCacheTests(unittest.TestCase):
                 pd.DataFrame([{
                     "Classe": "FII", "Ativo": "TESTE", "Status": "🚀 GATILHO ATIVO",
                     "Resultados_Estrategias": '[{"compra":true}]',
-                    "Hash_Config_Geracao": monitor.HASH_CONFIG_GERACAO, "Versao_Liquidez": 3,
+                    "Hash_Config_Geracao": monitor.HASH_CONFIG_GERACAO, "Versao_Liquidez": 4,
                 }]).to_csv("painel_mercado.csv", index=False)
                 registros = monitor.carregar_registros_desatualizados({"FII"})
             finally:
@@ -159,32 +159,11 @@ class MarketCacheTests(unittest.TestCase):
         }
         for classe in monitor.CONFIG_CLASSES.values():
             estado = classe["indicadores_prontos"]["Liquidez"]
-            self.assertEqual((estado["periodo"], estado["timeframe"]), (20, "1d"))
             self.assertEqual(estado["filtro"], {
                 "ativo": True, "operador": "gte", "valor": limites[classe["fonte"]]
             })
 
-    def test_daily_liquidity_uses_twenty_closed_periods_in_each_market(self):
-        for fonte in ("acoes_b3", "fii_b3", "etf_b3", "acoes_sp500"):
-            dias = pd.bdate_range(end="2026-07-07", periods=21)
-            dados = pd.DataFrame({
-                "Close_Liquidez": [10.0] * 21,
-                "Volume": [100.0] * 20 + [1000000.0],
-            }, index=dias)
-            agora = datetime(2026, 7, 7, 12)
-            with self.subTest(fonte=fonte):
-                self.assertEqual(monitor.calcular_liquidez_media(dados, 20, "1d", fonte, agora), 1000)
-                self.assertIsNone(monitor.calcular_liquidez_media(dados.iloc[1:], 20, "1d", fonte, agora))
-        datas = pd.date_range(end="2026-07-07 23:59:59.999", periods=21)
-        cripto = pd.DataFrame({"quote_volume": [1000.0] * 20 + [1_000_000.0]}, index=datas)
-        self.assertEqual(monitor.calcular_liquidez_media(
-            cripto, 20, "1d", "cripto_binance", datetime(2026, 7, 7, 12, tzinfo=timezone.utc)
-        ), 1000)
-        self.assertIsNone(monitor.calcular_liquidez_media(
-            cripto.iloc[1:], 20, "1d", "cripto_binance", datetime(2026, 7, 7, 12, tzinfo=timezone.utc)
-        ))
-
-    def test_equity_filter_uses_twenty_closed_days_at_the_configured_threshold(self):
+    def test_equity_filter_uses_source_volume_at_the_configured_threshold(self):
         classe_id = next(chave for chave, cfg in monitor.CONFIG_CLASSES.items() if cfg["fonte"] == "acoes_b3")
         classe = {
             **monitor.CONFIG_CLASSES[classe_id],
@@ -198,7 +177,8 @@ class MarketCacheTests(unittest.TestCase):
             "Close": [10.0] * 21, "Close_Liquidez": [10.0] * 21,
             "Volume": [500_000] * 20 + [100_000_000],
         }, index=dias)
-        info = {"classe": classe_id, "nome": "TESTE", "fmt_preco": str}
+        info = {"classe": classe_id, "nome": "TESTE", "fmt_preco": str,
+                "liquidez_num": 5_000_000, "origem_volume": "fundamentus_acoes"}
         sinal = ({"Status": monitor.CFG_SINAIS_ENTRADA["rotulos"]["sem_sinal"],
                   "Divergencias_Baixa": {}}, "")
         with (
@@ -209,9 +189,8 @@ class MarketCacheTests(unittest.TestCase):
         ):
             resultado = monitor.avaliar_ativo_mtf(diario, diario, info, {}, "2026-07-07", "12:00")
             self.assertEqual(resultado["_ranking"]["Liquidez"], 5_000_000)
-            abaixo = diario.copy()
-            abaixo.iloc[:-1, abaixo.columns.get_loc("Volume")] = 499_999
-            self.assertIsNone(monitor.avaliar_ativo_mtf(diario, abaixo, info, {}, "2026-07-07", "12:00"))
+            info["liquidez_num"] = 4_999_999
+            self.assertIsNone(monitor.avaliar_ativo_mtf(diario, diario, info, {}, "2026-07-07", "12:00"))
 
     def test_market_cap_requires_the_correct_symbol_currency_and_metric(self):
         dados = {"symbol": "TEST11.SA", "currency": "BRL", "marketCap": 5000000, "totalAssets": 9000000}
@@ -257,17 +236,71 @@ class MarketCacheTests(unittest.TestCase):
         }
         registros = [
             {"Classe": "B3", "Ativo": "ABC3"},
-            {"Classe": "FII", "Ativo": "FUND11"},
+            {"Classe": "FII", "Ativo": "FUND11", "Valor_Mercado": 3000},
             {"Classe": "EUA", "Ativo": "TEST", "Valor_Mercado": 1000},
             {"Classe": "Cripto", "Ativo": "BTC"},
         ]
         with (
             patch.object(monitor, "CONFIG_CLASSES", classes),
-            patch.object(monitor, "obter_valor_mercado_b3", side_effect=lambda ticker: 2000 if ticker == "ABC3.SA" else None),
+            patch.object(monitor, "obter_valor_mercado_b3", side_effect=lambda ticker: 2000 if ticker == "ABC3.SA" else None) as yahoo,
             patch.object(monitor, "obter_valores_mercado_cripto", return_value={}),
         ):
             monitor.adicionar_valores_mercado(registros)
-        self.assertEqual([item["Valor_Mercado"] for item in registros], [2000, None, 1000, None])
+        self.assertEqual([item["Valor_Mercado"] for item in registros], [2000, 3000, 1000, None])
+        yahoo.assert_called_once_with("ABC3.SA")
+
+    def test_weekly_crypto_volume_uses_batches_and_retries_incomplete_response(self):
+        ativos = [(f"C{i:03}USDT", i, 1) for i in range(101)]
+        ativos[0] = ("\u5e01\u5b89\u4eba\u751fUSDT", 0, 1)
+        volumes = {simbolo: volume for simbolo, volume, _ in ativos}
+        chamadas = []
+
+        def consultar(_url, params, timeout):
+            simbolos = json.loads(params["symbols"])
+            self.assertNotIn(" ", params["symbols"])
+            self.assertNotIn("\\u", params["symbols"])
+            self.assertEqual(params["windowSize"], "7d")
+            chamadas.append(simbolos)
+            resposta = Mock()
+            dados = [{"symbol": s, "quoteVolume": str(volumes[s] * 7)} for s in simbolos]
+            resposta.json.return_value = dados[:-1] if len(chamadas) == 1 else dados
+            return resposta
+
+        with patch.object(monitor.requests, "get", side_effect=consultar):
+            resultado = monitor.obter_criptos_volume_semanal(ativos)
+        self.assertEqual([len(lote) for lote in chamadas], [100, 100, 1])
+        self.assertEqual(len(resultado), 101)
+        self.assertEqual(resultado[0], ("C100USDT", 100, 1, 100))
+        self.assertEqual(resultado[-1], (ativos[0][0], 0, 1, 0))
+
+    def test_weekly_crypto_volume_fails_on_incomplete_batches(self):
+        resposta = Mock()
+        resposta.json.return_value = []
+        with patch.object(monitor.requests, "get", return_value=resposta):
+            with self.assertRaisesRegex(RuntimeError, "volume semanal"):
+                monitor.obter_criptos_volume_semanal([("BTCUSDT", 100, 1)])
+
+    def test_us_quotes_are_batched_and_validate_symbol_currency_and_volume(self):
+        simbolos = [f"T{i:03}" for i in range(101)]
+        cliente = Mock()
+
+        def consultar(**opcoes):
+            lote = opcoes["params"]["symbols"].split(",")
+            resposta = Mock()
+            resposta.json.return_value = {"quoteResponse": {"result": [
+                {"symbol": s, "currency": "USD", "regularMarketPrice": 10,
+                 "averageDailyVolume3Month": 100}
+                for s in lote if s != "T001"
+            ] + [{"symbol": "T001", "currency": "BRL", "regularMarketPrice": 10,
+                  "averageDailyVolume3Month": 100}]}}
+            return resposta
+
+        cliente.get.side_effect = consultar
+        with patch.object(monitor, "YfData", return_value=cliente):
+            cotacoes = monitor.obter_cotacoes_sp500_lote(simbolos)
+        self.assertEqual(cliente.get.call_count, 2)
+        self.assertEqual(len(cotacoes), 100)
+        self.assertNotIn("T001", cotacoes)
 
     def test_crypto_24h_volume_does_not_exclude_candidates_before_twenty_day_filter(self):
         resposta = Mock()
@@ -282,59 +315,38 @@ class MarketCacheTests(unittest.TestCase):
     def test_crypto_liquidity_filter_runs_before_weekly_history(self):
         classe = copy.deepcopy(monitor.CONFIG_CLASSES["Cripto"])
         datas = pd.date_range(end="2026-07-07 23:59:59.999", periods=21)
-        agora = datetime(2026, 7, 7, 12, tzinfo=timezone.utc)
         historico = {"ALERTAS_ESTRATEGIAS": {"p": {"Cripto:BTC": ["1"]}}}
         diario = pd.DataFrame({
             "Close": [1.0] * 21, "quote_volume": [9_000_000.0] * 20 + [100_000_000.0],
         }, index=datas)
         with (
             patch.object(monitor, "CONFIG_CLASSES", {"Cripto": classe}),
-            patch.object(monitor, "_obter_agora_fonte", return_value=agora),
             patch.object(monitor, "obter_top_criptos_binance", return_value=[("BTCUSDT", 100, 1)]),
-            patch.object(monitor, "obter_historico_diario_cacheado", return_value=diario),
+            patch.object(monitor, "obter_criptos_volume_semanal", return_value=[("BTCUSDT", 9_000_000, 1, 100)]),
+            patch.object(monitor, "obter_historico_diario_cacheado", return_value=diario) as historico_diario,
             patch.object(monitor, "obter_candles_semanais_cacheados") as semanal,
         ):
             self.assertEqual(monitor.coletar_e_alertar_criptos(historico, "2026-07-07", "12:00"), [])
         semanal.assert_not_called()
+        historico_diario.assert_not_called()
         self.assertNotIn("Cripto:BTC", historico["ALERTAS_ESTRATEGIAS"]["p"])
 
-    def test_liquidity_uses_configured_period_and_timeframe(self):
-        dias = pd.bdate_range("2026-01-05", periods=10)
-        dados = pd.DataFrame(
-            {"Close": [1.0] * 10, "Close_Liquidez": [1.0] * 10, "Volume": range(1, 11)}, index=dias
-        )
-        self.assertEqual(monitor.calcular_liquidez_media(dados, 3, "1d", "acoes_b3"), 9.0)
-        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "acoes_b3"), 27.5)
-        self.assertIsNone(monitor.calcular_liquidez_media(dados, 3, "1wk", "acoes_b3"))
-        self.assertIsNone(monitor.calcular_liquidez_media(dados.iloc[1:], 2, "1wk", "acoes_b3"))
+    def test_crypto_limit_applies_before_daily_histories(self):
+        classe = copy.deepcopy(monitor.CONFIG_CLASSES["Cripto"])
+        classe["indicadores_prontos"]["Liquidez"]["filtro"]["ativo"] = False
+        ativos = [(f"C{i:03}USDT", 105 - i, 1, 1) for i in range(105)]
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {"Cripto": classe}),
+            patch.object(monitor, "obter_top_criptos_binance", return_value=[]),
+            patch.object(monitor, "obter_criptos_volume_semanal", return_value=ativos),
+            patch.object(monitor, "obter_historico_diario_cacheado", return_value=None) as historico,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_criptos({}, "2026-07-07", "12:00")
+        self.assertEqual(historico.call_count, 100)
+        self.assertNotIn("C100USDT", [chamada.args[1] for chamada in historico.call_args_list])
 
-        datas = pd.date_range("2026-01-01", "2026-03-31")
-        mensal = pd.DataFrame({"Close": 10.0, "Close_Liquidez": 10.0, "Volume": 10.0}, index=datas)
-        self.assertEqual(
-            monitor.calcular_liquidez_media(mensal, 2, "1mo", "acoes_b3"), 2950.0
-        )
-        self.assertIsNone(
-            monitor.calcular_liquidez_media(mensal.loc["2026-01-15":"2026-02-28"], 2, "1mo", "acoes_b3")
-        )
-        mensal.loc["2026-03-10", "Volume"] = float("nan")
-        self.assertIsNone(monitor.calcular_liquidez_media(mensal, 2, "1mo", "acoes_b3"))
-
-    def test_binance_liquidity_uses_quote_volume_and_sunday_weeks(self):
-        dados = pd.DataFrame(
-            {
-                "Close": [100.0] * 14,
-                "Volume": [100.0] * 14,
-                "quote_volume": range(1, 15),
-            },
-            index=pd.date_range("2026-01-05", periods=14),
-        )
-        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "cripto_binance"), 52.5)
-        self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1d", "cripto_binance"), 13.5)
-        self.assertIsNone(monitor.calcular_liquidez_media(
-            dados.drop(columns="quote_volume"), 2, "1d", "cripto_binance"
-        ))
-
-    def test_yahoo_liquidity_uses_unadjusted_close_in_all_stock_markets(self):
+    def test_yahoo_adjustment_preserves_original_close(self):
         dados = pd.DataFrame({
             "Open": [100.0, 120.0], "High": [110.0, 130.0], "Low": [90.0, 110.0],
             "Close": [100.0, 120.0], "Adj Close": [50.0, 60.0], "Volume": [10, 20],
@@ -342,15 +354,7 @@ class MarketCacheTests(unittest.TestCase):
         ajustado = monitor.ajustar_historico_yahoo(dados)
         self.assertEqual(ajustado["Close"].tolist(), [50.0, 60.0])
         self.assertEqual(ajustado["Open"].tolist(), [50.0, 60.0])
-        for fonte in ("acoes_b3", "fii_b3", "etf_b3", "acoes_sp500"):
-            with self.subTest(fonte=fonte):
-                self.assertEqual(monitor.calcular_liquidez_media(ajustado, 2, "1d", fonte), 1700)
-                self.assertIsNone(monitor.calcular_liquidez_media(
-                    ajustado.drop(columns="Close_Liquidez"), 2, "1d", fonte
-                ))
-        invalido = ajustado.copy()
-        invalido.loc[invalido.index[-1], ["Close_Liquidez", "Volume"]] = [-120, -20]
-        self.assertIsNone(monitor.calcular_liquidez_media(invalido, 2, "1d", "acoes_b3"))
+        self.assertEqual(ajustado["Close_Liquidez"].tolist(), [100.0, 120.0])
 
     def test_b3_yahoo_download_preserves_unadjusted_prices_for_liquidity(self):
         dias = pd.date_range("2026-01-05", periods=2)
@@ -364,7 +368,7 @@ class MarketCacheTests(unittest.TestCase):
             historico = monitor.obter_dados_b3("TEST3.SA", "5d", "1d")
         self.assertFalse(download.call_args.kwargs["auto_adjust"])
         self.assertEqual(historico["Close"].tolist(), [50.0, 60.0])
-        self.assertEqual(monitor.calcular_liquidez_media(historico, 2, "1d", "acoes_b3"), 1700)
+        self.assertEqual(historico["Close_Liquidez"].tolist(), [100.0, 120.0])
 
     def test_sp500_batch_preserves_unadjusted_prices_for_liquidity(self):
         dias = pd.date_range("2026-12-28", periods=2)
@@ -387,6 +391,10 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "CONFIG_CLASSES", {"EUA": classe}),
             patch.object(monitor, "datetime", DataFixa),
             patch.object(monitor, "obter_constituintes_sp500", return_value=["TEST"]),
+            patch.object(monitor, "obter_cotacoes_sp500_lote", return_value={"TEST": {
+                "symbol": "TEST", "currency": "USD", "marketCap": 123456,
+                "regularMarketPrice": 120, "averageDailyVolume3Month": 100,
+            }}),
             patch.object(monitor, "obter_info_acao_americana", return_value=("TEST", {
                 "currentPrice": 120, "symbol": "TEST", "currency": "USD", "marketCap": 123456,
             })),
@@ -404,10 +412,40 @@ class MarketCacheTests(unittest.TestCase):
         self.assertTrue(all(call.args[0] == "sp500_liquidez_v2" for call in cache.call_args_list))
         historico = avaliar.call_args.args[1]
         self.assertEqual(historico["Close"].tolist(), [50.0, 60.0])
-        self.assertEqual(monitor.calcular_liquidez_media(historico, 2, "1d", "acoes_sp500"), 1700)
+        self.assertEqual(historico["Close_Liquidez"].tolist(), [100.0, 120.0])
         self.assertEqual(registros[0]["Valor_Mercado"], 123456)
 
-    def test_liquidity_filter_uses_configured_candles_even_when_hidden(self):
+    def test_sp500_limits_candidates_before_fundamentals(self):
+        simbolos = [f"T{i:03}" for i in range(105)]
+        cotacoes = {
+            simbolo: {"symbol": simbolo, "currency": "USD", "regularMarketPrice": 1,
+                      "averageDailyVolume3Month": i + 1}
+            for i, simbolo in enumerate(simbolos)
+        }
+        classe = {"fonte": "acoes_sp500", "top_n": 10, "ranking": [],
+                  "indicadores_prontos": {}, "indicadores_criados": []}
+
+        class DataFixa(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 30, 12, tzinfo=tz)
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {"EUA": classe}),
+            patch.object(monitor, "datetime", DataFixa),
+            patch.object(monitor, "obter_constituintes_sp500", return_value=simbolos),
+            patch.object(monitor, "obter_cotacoes_sp500_lote", return_value=cotacoes),
+            patch.object(monitor, "obter_info_acao_americana", side_effect=lambda s: (s, {})) as fundamentos,
+            patch.object(monitor, "ler_cache_historico", return_value=(None, "ausente")),
+            patch.object(monitor, "salvar_cache_historico"),
+            patch.object(monitor.yf, "download", return_value=pd.DataFrame()),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "painel não será atualizado"):
+                monitor.coletar_e_alertar_acoes_americanas({}, "2026-12-30", "12:00")
+        self.assertEqual(fundamentos.call_count, 100)
+        self.assertNotIn("T000", [chamada.args[0] for chamada in fundamentos.call_args_list])
+
+    def test_volume_filter_uses_provider_value_even_when_hidden(self):
         classe_id = next(
             chave for chave, cfg in monitor.CONFIG_CLASSES.items()
             if cfg.get("fonte") == "acoes_b3"
@@ -416,7 +454,7 @@ class MarketCacheTests(unittest.TestCase):
             **monitor.CONFIG_CLASSES[classe_id],
             "indicadores_prontos": {
                 "Liquidez": {
-                    "periodo": 2, "timeframe": "1wk", "exibir": False,
+                    "exibir": False,
                     "filtro": {"ativo": True, "operador": "gte", "valor": 27},
                 },
             },
@@ -427,7 +465,7 @@ class MarketCacheTests(unittest.TestCase):
         semanal = diario.resample("W-FRI").last()
         info = {
             "classe": classe_id, "nome": "TESTE", "fmt_preco": str,
-            "liquidez_num": 999999,
+            "liquidez_num": 27.5, "origem_volume": "fundamentus_acoes",
         }
 
         def sinal(*_args):
@@ -440,11 +478,11 @@ class MarketCacheTests(unittest.TestCase):
         ):
             resultado = monitor.avaliar_ativo_mtf(semanal, diario, info, {}, "2026-01-16", "12:00")
             self.assertEqual(resultado["_ranking"]["Liquidez"], 27.5)
-            self.assertEqual(resultado["Liquidez"], "R$ 27.50/semana")
-            self.assertEqual(resultado["Parametros_Liquidez"], "2:1wk")
+            self.assertEqual(resultado["Liquidez"], "R$ 27.50/dia")
+            self.assertEqual(resultado["Parametros_Liquidez"], "fundamentus_acoes")
             self.assertEqual(
                 monitor.metadados_indicador(classe_id, "Liquidez")["rotulo"],
-                "Liquidez média 2 S (R$/semana)",
+                "Volume financeiro diário (R$/dia)",
             )
             classe["indicadores_prontos"]["Liquidez"]["filtro"]["valor"] = 28
             self.assertIsNone(
@@ -455,7 +493,7 @@ class MarketCacheTests(unittest.TestCase):
                 monitor.avaliar_ativo_mtf(semanal, diario, info, {}, "2026-01-16", "12:00")
             )
 
-    def test_b3_does_not_apply_provider_liquidity_to_configured_filter(self):
+    def test_b3_applies_provider_volume_before_fetching_history(self):
         classe_id = next(
             chave for chave, cfg in monitor.CONFIG_CLASSES.items()
             if cfg.get("fonte") == "acoes_b3"
@@ -470,7 +508,11 @@ class MarketCacheTests(unittest.TestCase):
             },
             "ranking": [],
         }
-        acoes = pd.DataFrame([{"Papel": "TOTS3", "Cotação": "10", "Liq.2meses": "0"}])
+        acoes = pd.DataFrame([
+            {"Papel": "ZERO3", "Cotação": "10", "Liq.2meses": "0"},
+            {"Papel": "BAIX3", "Cotação": "10", "Liq.2meses": "999"},
+            {"Papel": "TOTS3", "Cotação": "10", "Liq.2meses": "1000"},
+        ])
         resposta = Mock()
         resposta.json.return_value = {"stocks": []}
         with (
@@ -480,6 +522,59 @@ class MarketCacheTests(unittest.TestCase):
         ):
             candidatos = monitor.obter_universo_b3_dinamico()
         self.assertEqual([item[0] for item in candidatos], ["TOTS3.SA"])
+
+    def test_b3_preselects_at_most_one_hundred_per_market(self):
+        bases = {cfg["fonte"]: cfg for cfg in monitor.CONFIG_CLASSES.values()}
+        classes = {
+            nome: {**bases[fonte], "indicadores_prontos": {}, "ranking": []}
+            for nome, fonte in (("Acao", "acoes_b3"), ("FII", "fii_b3"), ("ETF", "etf_b3"))
+        }
+        acoes = pd.DataFrame([
+            {"Papel": f"A{i:03}3", "Cotação": "10", "Liq.2meses": str(i + 1)}
+            for i in range(105)
+        ])
+        fiis = pd.DataFrame([
+            {"Papel": f"F{i:03}11", "Cotação": "10", "Liquidez": str(i + 1),
+             "Dividend Yield": "1", "P/VP": "1", "Vacância": "0", "Valor de Mercado": "5000000"}
+            for i in range(105)
+        ])
+        fundos = [
+            {"stock": f"E{i:03}11", "type": "fund", "subType": "etf", "close": 10, "volume": i + 1}
+            for i in range(105)
+        ]
+        resposta = Mock()
+        resposta.json.return_value = {"stocks": fundos}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "ler_tabela_fundamentus", side_effect=lambda url, _: fiis if "fii_" in url else acoes),
+            patch.object(monitor.requests, "get", return_value=resposta),
+        ):
+            candidatos = monitor.obter_universo_b3_dinamico()
+        for classe, prefixo in (("Acao", "A"), ("FII", "F"), ("ETF", "E")):
+            grupo = [item for item in candidatos if item[1] == classe]
+            self.assertEqual(len(grupo), 100)
+            self.assertFalse(any(item[0].startswith(f"{prefixo}000") for item in grupo))
+        fii = next(item for item in candidatos if item[1] == "FII")
+        self.assertEqual((fii[13], fii[14]), (5_000_000, "fundamentus_fii"))
+
+    def test_etf_candidates_are_available_to_each_class_for_the_same_source(self):
+        base = next(cfg for cfg in monitor.CONFIG_CLASSES.values() if cfg["fonte"] == "etf_b3")
+        classes = {
+            nome: {**base, "indicadores_prontos": {}, "ranking": []}
+            for nome in ("ETF1", "ETF2")
+        }
+        acoes = pd.DataFrame([{"Papel": "ABC3", "Cotação": "10", "Liq.2meses": "1"}])
+        resposta = Mock()
+        resposta.json.return_value = {"stocks": [
+            {"stock": "TEST11", "type": "fund", "subType": "etf", "close": 10, "volume": 100}
+        ]}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "ler_tabela_fundamentus", return_value=acoes),
+            patch.object(monitor.requests, "get", return_value=resposta),
+        ):
+            candidatos = monitor.obter_universo_b3_dinamico()
+        self.assertEqual({item[1] for item in candidatos}, {"ETF1", "ETF2"})
 
     def test_fii_universe_includes_type_from_fundamentus_segment(self):
         classe_id = next(
@@ -506,7 +601,7 @@ class MarketCacheTests(unittest.TestCase):
         trxf11 = next(item for item in candidatos if item[0] == "TRXF11.SA")
         self.assertEqual(trxf11[11], "Híbrido — Multicategoria")
 
-    def test_fii_candidate_does_not_require_provider_liquidity(self):
+    def test_fii_candidate_requires_provider_volume_for_preselection(self):
         classe_id = next(chave for chave, cfg in monitor.CONFIG_CLASSES.items() if cfg["fonte"] == "fii_b3")
         fiis = pd.DataFrame([{
             "Papel": "TEST11", "Cotação": "10", "Dividend Yield": "1",
@@ -521,7 +616,7 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor.requests, "get", return_value=resposta),
         ):
             candidatos = monitor.obter_universo_b3_dinamico()
-        self.assertIn("TEST11.SA", [item[0] for item in candidatos])
+        self.assertNotIn("TEST11.SA", [item[0] for item in candidatos])
 
     def test_fii_type_classification_handles_fund_categories(self):
         casos = {
@@ -535,14 +630,11 @@ class MarketCacheTests(unittest.TestCase):
             with self.subTest(segmento=segmento):
                 self.assertEqual(monitor.formatar_tipo_fii(segmento), esperado)
 
-    def test_invalid_liquidity_period_or_timeframe_is_rejected(self):
-        for campo, valor in (
-            ("periodo", 0), ("periodo", 1001),
-            ("periodo", True), ("timeframe", "2wk"),
-        ):
+    def test_invalid_candidate_limit_is_rejected(self):
+        for valor in (0, -1, True, 2.5):
             config = copy.deepcopy(monitor.CFG_CONFIG)
-            config["perfis_filtros"]["perfil_crescimento"]["indicadores_prontos"]["Liquidez"][campo] = valor
-            with self.subTest(campo=campo, valor=valor), self.assertRaises(ValueError):
+            config["geral"]["limite_candidatos"] = valor
+            with self.subTest(valor=valor), self.assertRaises(ValueError):
                 monitor.validar_configuracao(config)
 
     def test_liquidity_ranking_uses_unrounded_configured_value(self):
@@ -561,7 +653,7 @@ class MarketCacheTests(unittest.TestCase):
             chave for chave, cfg in monitor.CONFIG_CLASSES.items()
             if cfg.get("fonte") == "cripto_binance"
         )
-        for caso in ("liquidez", "osciladores"):
+        for caso in ("osciladores",):
             with self.subTest(caso=caso):
                 classe = copy.deepcopy(monitor.CONFIG_CLASSES[classe_id])
                 if caso == "liquidez":
@@ -577,6 +669,7 @@ class MarketCacheTests(unittest.TestCase):
                 with (
                     patch.object(monitor, "CONFIG_CLASSES", {classe_id: classe}),
                     patch.object(monitor, "obter_top_criptos_binance", return_value=[("BTCUSDT", 100, 10)]),
+                    patch.object(monitor, "obter_criptos_volume_semanal", return_value=[("BTCUSDT", 20_000_000, 10, 100)]),
                     patch.object(monitor, "obter_historico_diario_cacheado", side_effect=buscar_cache),
                     patch.object(monitor, "obter_candles_binance") as candles,
                 ):
@@ -771,6 +864,7 @@ class MarketCacheTests(unittest.TestCase):
                 "obter_top_criptos_binance",
                 return_value=[("BTCUSDT", 1000.0, 50000.0)],
             ),
+            patch.object(monitor, "obter_criptos_volume_semanal", return_value=[("BTCUSDT", 20_000_000, 50000, 1000)]),
             patch.object(
                 monitor,
                 "obter_historico_diario_cacheado",
@@ -788,7 +882,7 @@ class MarketCacheTests(unittest.TestCase):
         )
         candidato = (
             "ABC.SA", classe_id, 1000, "—", "—", "—", "—",
-            "—", "—", "—", "—", "—", 100.0,
+            "—", "—", "—", "—", "—", 100.0, None, "fundamentus_acoes",
         )
         with (
             patch.object(
@@ -812,7 +906,7 @@ class MarketCacheTests(unittest.TestCase):
         )
         candidato = (
             "ABC.SA", classe_id, 0, "—", "—", "—", "—",
-            "—", "—", "—", "—", "—", 10.0,
+            "—", "—", "—", "—", "—", 10.0, None, "fundamentus_acoes",
         )
         with (
             patch.object(monitor, "obter_universo_b3_dinamico", return_value=[candidato]),
@@ -836,7 +930,7 @@ class MarketCacheTests(unittest.TestCase):
         }
         candidatos = [
             (f"{ticker}.SA", classe_id, 0, "—", "—", "—", "—",
-             "—", "—", "—", "—", "—", 10.0)
+             "—", "—", "—", "—", "—", 10.0, None, "fundamentus_acoes")
             for ticker in statuses
         ]
         historico = pd.DataFrame(

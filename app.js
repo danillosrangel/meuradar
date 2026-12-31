@@ -103,25 +103,24 @@ function parseCsvNativo(texto) {
 function obterLiquidezExibicao(linha, config, classeId) {
   const classe = config.classes[classeId];
   const definicao = config.indicadores.prontos.Liquidez;
-  const perfil = config.perfis_filtros[classe.perfil_filtro];
-  const estado = perfil.indicadores_prontos?.Liquidez;
-  const periodo = estado?.periodo ?? definicao.periodo.padrao;
-  const timeframe = estado?.timeframe ?? "1d";
-  const unidadeTempo = definicao.timeframes[timeframe].unidade;
   const moeda = definicao.unidade_por_fonte[classe.fonte].split("/")[0];
-  const estimada = classe.fonte !== "cripto_binance";
-  const descricao = `Média de ${periodo} períodos; ${estimada
-    ? "estimativa por fechamento não ajustado × quantidade negociada"
-    : "volume financeiro negociado informado pela Binance"}. Considera somente períodos fechados.`;
-  if (Number(linha.Versao_Liquidez) !== 3 ||
-      linha.Parametros_Liquidez !== `${periodo}:${timeframe}`) {
-    return { texto: "—", descricao: "Aguardando nova varredura para atualizar a liquidez.", disponivel: false };
+  const fontes = {
+    fundamentus_acoes: { classes: ["acoes_b3"], descricao: "Volume financeiro médio diário dos últimos dois meses, informado pelo Fundamentus.", estimada: false },
+    fundamentus_fii: { classes: ["fii_b3"], descricao: "Liquidez financeira informada pelo Fundamentus para o fundo.", estimada: false },
+    brapi: { classes: ["fii_b3", "etf_b3"], descricao: "Estimativa: preço × volume informado pela Brapi; pode incluir um pregão em andamento.", estimada: true },
+    yahoo_3m: { classes: ["acoes_sp500"], descricao: "Estimativa: preço atual × quantidade média diária dos últimos três meses, pelo Yahoo Finance.", estimada: true },
+    binance_7d: { classes: ["cripto_binance"], descricao: "Volume financeiro dos últimos sete dias corridos dividido por sete, informado pela Binance.", estimada: false }
+  };
+  const fonte = fontes[linha.Parametros_Liquidez];
+  if (Number(linha.Versao_Liquidez) !== 4 || !fonte || !fonte.classes.includes(classe.fonte)) {
+    return { texto: "—", descricao: "Aguardando nova varredura para atualizar o volume financeiro.", disponivel: false };
   }
+  const descricao = fonte.descricao;
   if (!linha.Liquidez || linha.Liquidez === "—") {
-    return { texto: "—", descricao: `Liquidez indisponível. ${descricao}`, disponivel: false };
+    return { texto: "—", descricao: `Volume financeiro indisponível. ${descricao}`, disponivel: false };
   }
-  const partes = /^(R\$|US\$|USDT) ([\d,]+(?:\.\d+)?)\/(dia|semana|mês)$/.exec(linha.Liquidez);
-  if (!partes || partes[1] !== moeda || partes[3] !== unidadeTempo) {
+  const partes = /^(R\$|US\$|USDT) ([\d,]+(?:\.\d+)?)\/dia$/.exec(linha.Liquidez);
+  if (!partes || partes[1] !== moeda) {
     console.error("Liquidez em formato ou unidade inválida:", linha.Liquidez);
     return { texto: "—", descricao: "Valor ou unidade de liquidez inválido; aguarde nova varredura.", disponivel: false };
   }
@@ -131,7 +130,7 @@ function obterLiquidezExibicao(linha, config, classeId) {
     return { texto: "—", descricao: "Valor de liquidez inválido; aguarde nova varredura.", disponivel: false };
   }
   const valor = numero.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return { texto: `${estimada ? "≈ " : ""}${moeda} ${valor}/${unidadeTempo}`, descricao, disponivel: true };
+  return { texto: `${fonte.estimada ? "≈ " : ""}${moeda} ${valor}/dia`, descricao, disponivel: true };
 }
 
 function obterValorMercadoExibicao(linha, config, classeId) {
@@ -140,7 +139,7 @@ function obterValorMercadoExibicao(linha, config, classeId) {
   const moeda = cripto || fonte === "acoes_sp500" ? "US$" : "R$";
   const descricao = cripto
     ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
-    : "Valor de mercado informado pelo Yahoo Finance; não é patrimônio líquido do fundo.";
+    : "Valor de mercado informado pela fonte; não é patrimônio líquido do fundo.";
   if (linha.Valor_Mercado === undefined || linha.Valor_Mercado === "" ||
       linha.Valor_Mercado === "—" || linha.Valor_Mercado === null) {
     return { texto: "—", descricao: `Valor de mercado indisponível. ${descricao}` };

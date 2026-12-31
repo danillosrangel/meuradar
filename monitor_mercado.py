@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 import requests
 import yfinance as yf
+from yfinance.data import YfData
 import pandas as pd
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -72,6 +73,9 @@ def carregar_config():
 
 def validar_configuracao(configuracao):
     validar_estrategias(configuracao["estrategias"])
+    limite = configuracao["geral"].get("limite_candidatos")
+    if isinstance(limite, bool) or not isinstance(limite, int) or limite < 1:
+        raise ValueError("O limite de candidatos por mercado deve ser um inteiro positivo.")
     cache_mercado = configuracao.get("cache_mercado")
     if not isinstance(cache_mercado, dict) or any(
         isinstance(cache_mercado.get(chave), bool)
@@ -655,14 +659,15 @@ def obter_universo_b3_dinamico():
     ativos = []
     acoes_conhecidas = set()
     cotacoes_brapi = {}
+    fiis_disponiveis = set()
 
     def aplicar_cotacoes_recentes():
         return [
-            ativo[:-1] + (
+            ativo[:12] + (
                 cotacoes_brapi.get(
                     ativo[0].replace(".SA", "")
                 ),
-            )
+            ) + ativo[13:]
             for ativo in ativos
         ]
 
@@ -681,6 +686,10 @@ def obter_universo_b3_dinamico():
     try:
         url = "https://www.funda" + "mentus.com.br/resultado.php"
         acoes = ler_tabela_fundamentus(url, headers)
+        if "Liq.2meses" not in acoes and any(
+            cfg.get("fonte") == "acoes_b3" for cfg in CONFIG_CLASSES.values()
+        ):
+            raise ValueError("Fundamentus não informou o volume financeiro das ações.")
         acoes["Papel"] = acoes["Papel"].astype(str).str.strip()
         acoes_conhecidas = set(acoes["Papel"].unique())
         colunas = {
@@ -706,13 +715,17 @@ def obter_universo_b3_dinamico():
             if coluna_divida
             else float("nan")
         )
-        acoes = acoes.loc[acoes["Preco_num"] > 0].copy()
+        acoes = acoes.loc[
+            (acoes["Preco_num"] > 0) & (acoes["Liq_num"] > 0)
+        ].sort_values("Liq_num", ascending=False).drop_duplicates("Papel").head(
+            CFG_CONFIG["geral"]["limite_candidatos"]
+        ).copy()
 
         for classe_id, cfg in CONFIG_CLASSES.items():
             if cfg.get("fonte") != "acoes_b3":
                 continue
             filtradas = aplicar_filtros_configuraveis(
-                acoes, cfg, mapeamento_acoes, indicadores_ignorados=("Liquidez",)
+                acoes, cfg, mapeamento_acoes
             )
             ranking = [
                 (mapeamento_acoes[item["indicador"]], item["direcao"] != "desc")
@@ -730,7 +743,7 @@ def obter_universo_b3_dinamico():
                 ativos.append((
                     f"{linha['Papel']}.SA",
                     classe_id,
-                    0,
+                    float(linha["Liq_num"]),
                     f"{linha['DY_num']:.1f}%" if pd.notna(linha["DY_num"]) else "—",
                     f"{linha['PL_num']:.1f}" if pd.notna(linha["PL_num"]) else "—",
                     f"{linha['PVP_num']:.2f}" if pd.notna(linha["PVP_num"]) else "—",
@@ -740,11 +753,11 @@ def obter_universo_b3_dinamico():
                     f"{linha['Margem_num']:.1f}%" if pd.notna(linha["Margem_num"]) else "—",
                     f"{linha['Div_PL_num']:.2f}" if pd.notna(linha["Div_PL_num"]) else "—",
                     "—",
-                    float(linha["Preco_num"]),
+                    float(linha["Preco_num"]), None, "fundamentus_acoes",
                 ))
             print(f"Fundamentus {classe_id} -> candidatos: {len(filtradas)}")
     except Exception as erro:
-        print(f"Erro ao buscar ações brasileiras no Fundamentus: {erro}")
+        raise RuntimeError(f"Erro ao buscar ações brasileiras no Fundamentus: {erro}") from erro
 
     for classe_id, cfg in CONFIG_CLASSES.items():
         if cfg.get("fonte") != "fii_b3":
@@ -756,6 +769,8 @@ def obter_universo_b3_dinamico():
                 continue
             fiis["Papel"] = fiis["Papel"].astype(str).str.strip()
             col_liq = next((c for c in fiis.columns if "Liq" in str(c)), None)
+            if col_liq is None:
+                raise ValueError("Fundamentus não informou o volume financeiro dos FIIs.")
             col_dy = next(c for c in fiis.columns if "Yield" in str(c))
             col_pvp = next(c for c in fiis.columns if "P/VP" in str(c))
             col_vac = next(c for c in fiis.columns if "Vac" in str(c))
@@ -770,7 +785,15 @@ def obter_universo_b3_dinamico():
                 limpar_numero_br(fiis[col_preco])
                 if col_preco else float("nan")
             )
-            fiis = fiis.loc[fiis["Preco_num"] > 0].copy()
+            fiis["Valor_Mercado_num"] = (
+                limpar_numero_br(fiis["Valor de Mercado"])
+                if "Valor de Mercado" in fiis else float("nan")
+            )
+            fiis = fiis.loc[
+                (fiis["Preco_num"] > 0) & (fiis["Liq_num"] > 0)
+            ].sort_values("Liq_num", ascending=False).drop_duplicates("Papel").head(
+                CFG_CONFIG["geral"]["limite_candidatos"]
+            ).copy()
             fiis = aplicar_filtros_configuraveis(
                 fiis,
                 cfg,
@@ -781,7 +804,6 @@ def obter_universo_b3_dinamico():
                     "PVP": "PVP_num",
                     "Vacancia": "Vacancia_num",
                 },
-                indicadores_ignorados=("Liquidez",),
             )
             ranking_map = {
                 "Liquidez": "Liq_num",
@@ -802,22 +824,37 @@ def obter_universo_b3_dinamico():
                 )
             for _, linha in fiis.drop_duplicates("Papel").iterrows():
                 ativos.append((
-                    f"{linha['Papel']}.SA", classe_id, 0,
+                    f"{linha['Papel']}.SA", classe_id, float(linha["Liq_num"]),
                     f"{linha['DY_num']:.1f}%", "—", f"{linha['PVP_num']:.2f}",
                     f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
                     formatar_tipo_fii(linha.get("Segmento")),
                     float(linha["Preco_num"]),
+                    float(linha["Valor_Mercado_num"]) if pd.notna(linha["Valor_Mercado_num"]) else None,
+                    "fundamentus_fii",
                 ))
+            fiis_disponiveis.add(classe_id)
         except Exception as erro:
             print(f"Erro ao buscar FIIs no Fundamentus: {erro}")
 
     try:
         url = "https://" + "brapi.dev" + "/api/quote/list"
-        resposta = requests.get(url, timeout=20)
-        resposta.raise_for_status()
-        dados = resposta.json()
+        itens_brapi = []
+        for tipo_brapi in ("stock", "fund"):
+            pagina = 1
+            while True:
+                resposta = requests.get(
+                    url, params={"type": tipo_brapi, "limit": 2000, "page": pagina}, timeout=20
+                )
+                resposta.raise_for_status()
+                dados = resposta.json()
+                if not isinstance(dados, dict) or not isinstance(dados.get("stocks"), list):
+                    raise ValueError(f"Lista Brapi inválida para {tipo_brapi}.")
+                itens_brapi.extend(dados["stocks"])
+                if not dados.get("hasNextPage"):
+                    break
+                pagina += 1
         candidatos = []
-        for item in dados.get("stocks", []):
+        for item in itens_brapi:
             ticker = str(item.get("stock", "")).strip()
             nome = str(item.get("name", "")).upper()
             tipo = str(item.get("type", "")).lower()
@@ -838,23 +875,21 @@ def obter_universo_b3_dinamico():
                 continue
             if not math.isfinite(preco) or preco <= 0:
                 continue
-            fonte_candidata = "fii_b3" if "FII" in nome else "etf_b3"
-            classe = next(
-                (
-                    chave for chave, cfg in CONFIG_CLASSES.items()
-                    if cfg.get("fonte") == fonte_candidata
-                ),
-                None,
-            )
-            if not classe or classe not in CONFIG_CLASSES:
+            subtipo = str(item.get("subType", "")).lower()
+            fonte_candidata = "fii_b3" if subtipo == "fii" or "FII" in nome else "etf_b3"
+            if subtipo and subtipo not in ("fii", "etf"):
                 continue
-            candidatos.append({
-                "ticker": ticker,
-                "Classe": classe,
-                "Preco_num": preco,
-                "Liq_num": volume_financeiro,
-                "Volume_num": volume,
-            })
+            for classe, cfg in CONFIG_CLASSES.items():
+                if cfg.get("fonte") != fonte_candidata or classe in fiis_disponiveis:
+                    continue
+                candidatos.append({
+                    "ticker": ticker,
+                    "Classe": classe,
+                    "Preco_num": preco,
+                    "Liq_num": volume_financeiro,
+                    "Volume_num": volume,
+                    "Valor_Mercado_num": item.get("market_cap"),
+                })
 
         if not candidatos:
             return aplicar_cotacoes_recentes()
@@ -887,6 +922,11 @@ def obter_universo_b3_dinamico():
             grupo["Margem_num"] = float("nan")
             grupo["Div_PL_num"] = float("nan")
             grupo["PL_num"] = float("nan")
+            grupo = grupo.loc[
+                grupo["Liq_num"].map(math.isfinite) & (grupo["Liq_num"] > 0)
+            ].sort_values("Liq_num", ascending=False).drop_duplicates("ticker").head(
+                CFG_CONFIG["geral"]["limite_candidatos"]
+            )
             grupo = aplicar_filtros_configuraveis(
                 grupo,
                 cfg,
@@ -899,21 +939,21 @@ def obter_universo_b3_dinamico():
                     "Vacancia": "Vacancia_num",
                 },
                 indicadores_ignorados=(
-                    ("Liquidez", "DY", "PVP", "Vacancia")
+                    ("DY", "PVP", "Vacancia")
                     if cfg.get("fonte") == "fii_b3"
-                    else ("Liquidez",)
+                    else ()
                 ),
             )
             grupo = grupo.sort_values("Liq_num", ascending=False)
             for _, linha in grupo.iterrows():
                 ativos.append((
-                    f"{linha['ticker']}.SA", classe_id, 0, "—", "—", "—",
+                    f"{linha['ticker']}.SA", classe_id, float(linha["Liq_num"]), "—", "—", "—",
                     "—", "—", "—", "—", "—",
                     "Não informado" if cfg.get("fonte") == "fii_b3" else "—",
-                    float(linha["Preco_num"]),
+                    float(linha["Preco_num"]), linha["Valor_Mercado_num"], "brapi",
                 ))
     except Exception as erro:
-        print(f"Erro ao buscar ETFs e FIIs na brapi: {erro}")
+        raise RuntimeError(f"Erro ao buscar ETFs e FIIs na brapi: {erro}") from erro
 
     return aplicar_cotacoes_recentes()
 
@@ -1070,6 +1110,41 @@ def obter_top_criptos_binance(top_n=35):
 
     pares_validos.sort(key=lambda x: x[1] if x[1] is not None else -1, reverse=True)
     return pares_validos[:top_n]
+
+
+def obter_criptos_volume_semanal(ativos):
+    resultados = []
+    for inicio in range(0, len(ativos), 100):
+        lote = ativos[inicio:inicio + 100]
+        simbolos = [ativo[0] for ativo in lote]
+        erros = []
+        for base in (BINANCE_API_BASE_URL, BINANCE_DATA_API_BASE_URL):
+            try:
+                resposta = requests.get(
+                    f"{base}/api/v3/ticker",
+                    params={"symbols": json.dumps(simbolos, ensure_ascii=False, separators=(",", ":")), "windowSize": "7d", "type": "MINI"},
+                    timeout=30,
+                )
+                resposta.raise_for_status()
+                dados = resposta.json()
+                if not isinstance(dados, list):
+                    raise ValueError("Resposta semanal Binance sem lista de pares.")
+                por_simbolo = {item["symbol"]: item for item in dados if isinstance(item, dict) and "symbol" in item}
+                if set(por_simbolo) != set(simbolos):
+                    raise ValueError("Resposta semanal Binance incompleta.")
+                for simbolo, volume_24h, preco in lote:
+                    volume = float(por_simbolo[simbolo]["quoteVolume"])
+                    if not math.isfinite(volume) or volume < 0:
+                        raise ValueError(f"Volume semanal inválido para {simbolo}.")
+                    resultados.append((simbolo, volume / 7, preco, volume_24h))
+                break
+            except (requests.RequestException, ValueError, TypeError, KeyError) as erro:
+                # Não reutiliza uma resposta parcialmente processada no próximo servidor.
+                resultados = resultados[:inicio]
+                erros.append(f"{base}: {erro}")
+        else:
+            raise RuntimeError("Não foi possível obter volume semanal da Binance: " + " | ".join(erros))
+    return sorted(resultados, key=lambda ativo: ativo[1], reverse=True)
 
 
 def obter_candles_binance(simbolo, intervalo, limite=250):
@@ -2103,65 +2178,6 @@ def converter_valor_indicador(info, nome):
         return None
 
 
-def calcular_liquidez_media(df_dia, periodo, timeframe, fonte, agora=None):
-    if fonte == "cripto_binance" and "quote_volume" in df_dia.columns:
-        financeiro = pd.to_numeric(df_dia["quote_volume"], errors="coerce")
-    elif fonte != "cripto_binance" and {"Close_Liquidez", "Volume"}.issubset(df_dia.columns):
-        preco = pd.to_numeric(df_dia["Close_Liquidez"], errors="coerce")
-        volume = pd.to_numeric(df_dia["Volume"], errors="coerce")
-        financeiro = (preco * volume).where((preco > 0) & (volume >= 0))
-    else:
-        return None
-
-    if financeiro.empty:
-        return None
-    financeiro = financeiro.where(financeiro.map(math.isfinite) & (financeiro >= 0))
-    agora = _obter_agora_fonte(fonte, agora)
-    financeiro = obter_fechamentos_diarios_confirmados(financeiro, fonte, agora)
-    if financeiro.empty:
-        return None
-    if timeframe in ("1wk", "1mo"):
-        inicio = financeiro.index.min().normalize()
-        frequencia = (
-            "W-SUN" if fonte == "cripto_binance" else "W-FRI"
-        ) if timeframe == "1wk" else "ME"
-        grupos = financeiro.resample(frequencia)
-        financeiro = grupos.sum(min_count=1).where(grupos.count() == grupos.size())
-        if timeframe == "1wk":
-            primeiro_dia = inicio - pd.Timedelta(days=inicio.weekday())
-        else:
-            primeiro_dia = inicio.replace(day=1)
-            if fonte != "cripto_binance":
-                while primeiro_dia.weekday() >= 5:
-                    primeiro_dia += pd.Timedelta(days=1)
-        if inicio > primeiro_dia:
-            financeiro = financeiro.iloc[1:]
-        if not financeiro.empty:
-            frequencia_atual = (
-                "W-SUN" if fonte == "cripto_binance" else "W-FRI"
-            ) if timeframe == "1wk" else "M"
-            periodo_atual = pd.Timestamp(agora.date()).to_period(frequencia_atual)
-            periodo_final = pd.Timestamp(financeiro.index[-1]).to_period(frequencia_atual)
-            if periodo_final == periodo_atual and not _periodo_fechado_agora(timeframe, fonte, agora):
-                financeiro = financeiro.iloc[:-1]
-    elif timeframe != "1d":
-        raise ValueError(f"Tempo gráfico inválido para liquidez: {timeframe}.")
-
-    ultimos = financeiro.tail(periodo)
-    if len(ultimos) < periodo or ultimos.isna().any():
-        return None
-    resultado = float(ultimos.mean())
-    return resultado if math.isfinite(resultado) else None
-
-
-def calcular_liquidez_classe(df_dia, cfg_classe, agora=None):
-    estado = cfg_classe.get("indicadores_prontos", {}).get("Liquidez")
-    periodo = estado["periodo"] if estado else CFG_INDICADORES["prontos"]["Liquidez"]["periodo"]["padrao"]
-    timeframe = estado["timeframe"] if estado else "1d"
-    valor = calcular_liquidez_media(df_dia, periodo, timeframe, cfg_classe["fonte"], agora)
-    return valor, periodo, timeframe
-
-
 def avaliar_perfis_estrategia(df_sem, df_dia, fonte, agora=None, perfis=None):
     agora = _obter_agora_fonte(fonte, agora)
 
@@ -2342,21 +2358,16 @@ def avaliar_ativo_mtf(
     chave_alerta = f"{info['classe']}:{info['nome']}"
     preco = float(df_dia["Close"].iloc[-1])
     preco_fmt = info["fmt_preco"](preco)
-    meta_liquidez = CFG_INDICADORES["prontos"]["Liquidez"]
     config_liquidez = cfg_classe.get("indicadores_prontos", {}).get("Liquidez")
-    liquidez, periodo_liquidez, tempo_liquidez = calcular_liquidez_classe(
-        df_dia, cfg_classe, info.get("agora_liquidez")
-    )
-    unidade = meta_liquidez["timeframes"][tempo_liquidez]["unidade"]
-    moeda = meta_liquidez["unidade_por_fonte"][cfg_classe["fonte"]].split("/")[0]
+    liquidez = info.get("liquidez_num")
+    if not isinstance(liquidez, Real) or not math.isfinite(liquidez) or liquidez < 0:
+        liquidez = None
+    moeda = CFG_INDICADORES["prontos"]["Liquidez"]["unidade_por_fonte"][cfg_classe["fonte"]].split("/")[0]
     texto_liquidez = (
-        f"{moeda} {liquidez:,.2f}/{unidade}" if liquidez is not None else "—"
+        f"{moeda} {liquidez:,.2f}/dia" if liquidez is not None else "—"
     )
     if liquidez is None:
-        print(
-            f"Liquidez indisponível para {info['nome']}: dados insuficientes "
-            f"para {periodo_liquidez} períodos em {tempo_liquidez}."
-        )
+        print(f"Volume financeiro indisponível para {info['nome']}.")
     regra_liquidez = (config_liquidez or {}).get("filtro")
     if regra_liquidez and not avaliar_regra(liquidez, regra_liquidez, preco):
         for estados in alertas_ativos.values():
@@ -2366,7 +2377,7 @@ def avaliar_ativo_mtf(
         **info,
         "liquidez_num": liquidez,
         "liquidez": texto_liquidez,
-        "extra_label": f"Liquidez média {periodo_liquidez} {tempo_liquidez}",
+        "extra_label": "Volume financeiro diário",
         "extra_valor": texto_liquidez,
     }
     valores_criados, indicadores_criados_aprovados, cruzamentos = (
@@ -2471,8 +2482,8 @@ def avaliar_ativo_mtf(
                 if divergencia
             ]
         ),
-        "Parametros_Liquidez": f"{periodo_liquidez}:{tempo_liquidez}",
-        "Versao_Liquidez": 3,
+        "Parametros_Liquidez": info.get("origem_volume", ""),
+        "Versao_Liquidez": 4,
         "_ranking": {**valores_prontos, **valores_criados},
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
@@ -2538,34 +2549,39 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
     ]
     if not classes:
         return registros
-    ativos = obter_top_criptos_binance(None)
+    ativos = obter_criptos_volume_semanal(obter_top_criptos_binance(None))[
+        :CFG_CONFIG["geral"]["limite_candidatos"]
+    ]
     simbolos = [ativo[0] for ativo in ativos]
     precos = {ativo[0]: ativo[2] for ativo in ativos}
-    volumes_24h = {ativo[0]: ativo[1] for ativo in ativos}
+    volumes_semanais = {ativo[0]: ativo[1] for ativo in ativos}
+    volumes_24h = {ativo[0]: ativo[3] for ativo in ativos}
     hoje_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     falhas_processamento = 0
     historicos_validos = 0
-    maior_historico = max(
-        (
-            cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("periodo", 20)
-            + 1
-        ) * {
-            "1d": 1, "1wk": 7, "1mo": 31,
-        }[
-            cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("timeframe", "1d")
-        ]
-        for _, cfg in classes
-    )
+    historicos_solicitados = 0
     tem_indicador_mensal = any(
         indicador["timeframe"] == "1mo"
         for _, cfg in classes
         for indicador in cfg.get("indicadores_criados", [])
     )
-    limite_diario = 1000 if maior_historico > 250 or tem_indicador_mensal else 250
+    limite_diario = 1000 if tem_indicador_mensal else 250
     fonte_cache = "binance_daily_1000" if limite_diario == 1000 else "binance_daily"
 
     for simbolo in simbolos:
         try:
+            moeda = simbolo.removesuffix("USDT")
+            classes_liquidas = []
+            for classe_id, cfg in classes:
+                regra = cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("filtro")
+                if regra and not avaliar_regra(volumes_semanais[simbolo], regra):
+                    for estados in historico.setdefault("ALERTAS_ESTRATEGIAS", {}).values():
+                        estados.pop(f"{classe_id}:{moeda}", None)
+                    continue
+                classes_liquidas.append((classe_id, cfg))
+            if not classes_liquidas:
+                continue
+            historicos_solicitados += 1
             df_dia = obter_historico_diario_cacheado(
                 fonte_cache,
                 simbolo,
@@ -2580,21 +2596,6 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             if df_dia is None:
                 continue
             historicos_validos += 1
-            moeda = simbolo.removesuffix("USDT")
-            agora_liquidez = _obter_agora_fonte("cripto_binance")
-            classes_liquidas = []
-            for classe_id, cfg in classes:
-                estado = cfg.get("indicadores_prontos", {}).get("Liquidez", {})
-                regra = estado.get("filtro")
-                if regra and regra.get("ativo"):
-                    liquidez, _, _ = calcular_liquidez_classe(df_dia, cfg, agora_liquidez)
-                    if not avaliar_regra(liquidez, regra):
-                        for estados in historico.setdefault("ALERTAS_ESTRATEGIAS", {}).values():
-                            estados.pop(f"{classe_id}:{moeda}", None)
-                        continue
-                classes_liquidas.append((classe_id, cfg))
-            if not classes_liquidas:
-                continue
             df_sem = obter_candles_semanais_cacheados(simbolo, limite=250)
             if not df_sem.empty:
                 df_sem = df_sem.copy()
@@ -2610,7 +2611,8 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
                     "dy": "—",
                     "volume_num": volume,
                     "volume": f"{volume:,.0f} USDT/24h" if volume is not None else "—",
-                    "agora_liquidez": agora_liquidez,
+                    "liquidez_num": volumes_semanais[simbolo],
+                    "origem_volume": "binance_7d",
                 }
                 item = avaliar_ativo_mtf(
                     df_sem, df_dia, info, historico, hoje_str, hora_atual
@@ -2621,7 +2623,9 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             falhas_processamento += 1
             print(f"Erro Cripto {simbolo}: {e}")
 
-    if simbolos and (falhas_processamento == len(simbolos) or not historicos_validos):
+    if (historicos_solicitados and not historicos_validos) or (
+        simbolos and falhas_processamento == len(simbolos)
+    ):
         raise RuntimeError(
             f"Nenhum histórico de cripto pôde ser processado entre {len(simbolos)} ativos; "
             "o painel não será atualizado com dados vazios."
@@ -2805,6 +2809,11 @@ def adicionar_valores_mercado(registros):
         registro["Ativo"]
         for registro in registros
         if CONFIG_CLASSES[registro["Classe"]]["fonte"] in ("acoes_b3", "fii_b3", "etf_b3")
+        and not (
+            isinstance(registro.get("Valor_Mercado"), Real)
+            and math.isfinite(registro["Valor_Mercado"])
+            and registro["Valor_Mercado"] > 0
+        )
     }
     criptos = {
         registro["Ativo"]
@@ -2824,9 +2833,47 @@ def adicionar_valores_mercado(registros):
     for registro in registros:
         fonte = CONFIG_CLASSES[registro["Classe"]]["fonte"]
         if fonte in ("acoes_b3", "fii_b3", "etf_b3"):
-            registro["Valor_Mercado"] = valores_b3.get(registro["Ativo"])
+            if registro["Ativo"] in valores_b3:
+                registro["Valor_Mercado"] = valores_b3[registro["Ativo"]]
         elif fonte == "cripto_binance":
             registro["Valor_Mercado"] = valores_cripto.get(registro["Ativo"])
+
+
+def obter_cotacoes_sp500_lote(simbolos):
+    cotacoes = {}
+    cliente = YfData()
+    for inicio in range(0, len(simbolos), 100):
+        lote = simbolos[inicio:inicio + 100]
+        try:
+            resposta = cliente.get(
+                url="https://query1.finance.yahoo.com/v7/finance/quote",
+                params={
+                    "symbols": ",".join(lote),
+                    "fields": "regularMarketPrice,averageDailyVolume3Month,marketCap",
+                },
+                timeout=30,
+            )
+            resposta.raise_for_status()
+            dados = resposta.json()["quoteResponse"]["result"]
+            if not isinstance(dados, list):
+                raise ValueError("Resposta Yahoo sem lista de cotações.")
+            for item in dados:
+                if not isinstance(item, dict):
+                    raise ValueError("Cotação Yahoo inválida.")
+                simbolo = item.get("symbol")
+                if simbolo in lote and item.get("currency") == "USD":
+                    preco = obter_numero_yahoo(item, "regularMarketPrice")
+                    volume = obter_numero_yahoo(item, "averageDailyVolume3Month")
+                    if preco and volume and math.isfinite(preco * volume) and preco > 0 and volume > 0:
+                        cotacoes[simbolo] = item
+            ausentes = set(lote) - set(cotacoes)
+            if ausentes:
+                print("Cotações Yahoo sem preço ou volume válido: " + ", ".join(sorted(ausentes)))
+        except (OSError, requests.RequestException, ValueError, TypeError, KeyError, yf.exceptions.YFException) as erro:
+            raise RuntimeError(f"Falha ao buscar cotações Yahoo em lote: {erro}") from erro
+    if simbolos and not cotacoes:
+        raise RuntimeError("Nenhuma cotação Yahoo válida para a pré-seleção do S&P 500.")
+    return cotacoes
 
 
 def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
@@ -2855,6 +2902,12 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         simbolo for simbolo in simbolos
         if ler_cache_historico("sp500_liquidez_v2", simbolo, hoje_ny, None, somente_falha=True)[1] != "falha_cacheada"
     ]
+    cotacoes = obter_cotacoes_sp500_lote(simbolos)
+    simbolos = sorted(
+        cotacoes,
+        key=lambda simbolo: cotacoes[simbolo]["regularMarketPrice"] * cotacoes[simbolo]["averageDailyVolume3Month"],
+        reverse=True,
+    )[:CFG_CONFIG["geral"]["limite_candidatos"]]
     fundamentos = {}
     with ThreadPoolExecutor(max_workers=8) as executor:
         tarefas = [executor.submit(obter_info_acao_americana, simbolo) for simbolo in simbolos]
@@ -2869,10 +2922,10 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         linhas = []
         for simbolo in simbolos:
             dados = fundamentos.get(simbolo, {})
-            preco = obter_numero_yahoo(dados, "currentPrice", "regularMarketPrice")
+            preco = obter_numero_yahoo(cotacoes[simbolo], "regularMarketPrice")
             if preco is None or preco <= 0:
                 continue
-            volume = obter_numero_yahoo(dados, "averageDailyVolume10Day", "averageVolume")
+            volume = obter_numero_yahoo(cotacoes[simbolo], "averageDailyVolume3Month")
             liquidez = preco * volume if preco is not None and volume is not None else None
             dividend_rate = obter_numero_yahoo(
                 dados, "dividendRate", "trailingAnnualDividendRate"
@@ -2924,7 +2977,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 ),
                 "Div_PL_num": divida_pl,
                 "Vacancia_num": None,
-                "Valor_Mercado_num": valor_mercado_yahoo(simbolo, dados, "USD"),
+                "Valor_Mercado_num": valor_mercado_yahoo(simbolo, cotacoes[simbolo], "USD"),
             })
         if not linhas:
             candidatos_por_classe[classe_id] = []
@@ -2944,7 +2997,6 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "Margem": "Margem_num",
                 "Div_PL": "Div_PL_num",
             },
-            indicadores_ignorados=("Liquidez",),
         )
         mapa_ranking = {
             "Preco": "Preco_num", "Liquidez": "Liq_num", "DY": "DY_num",
@@ -3099,6 +3151,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "roe": f"{valores['roe']:.1f}%" if valores["roe"] is not None else "—",
                 "margem": f"{valores['margem']:.1f}%" if valores["margem"] is not None else "—",
                 "div_pl": f"{valores['div_pl']:.2f}" if valores["div_pl"] is not None else "—",
+                "origem_volume": "yahoo_3m",
                 **{f"{chave}_num": valor for chave, valor in valores.items()},
             }
             item = avaliar_ativo_mtf(
@@ -3188,7 +3241,7 @@ def carregar_registros_desatualizados(classes):
     registros = [
         registro for registro in registros
         if registro.get("Hash_Config_Geracao") == HASH_CONFIG_GERACAO
-        and str(registro.get("Versao_Liquidez")) in ("3", "3.0")
+        and str(registro.get("Versao_Liquidez")) in ("4", "4.0")
     ]
     for registro in registros:
         registro["Status"] = "Dados desatualizados"
@@ -3231,9 +3284,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         return float(correspondencia.group(0).replace(",", ".")) if correspondencia else None
 
     for (
-        ticker, categoria, _volume_minimo, dy_str, pl_str, pvp_str,
+        ticker, categoria, liquidez, dy_str, pl_str, pvp_str,
         vacancia_str, crescimento_str, roe_str, margem_str, divida_pl_str,
-        tipo_fii, preco_referencia,
+        tipo_fii, preco_referencia, valor_mercado, origem_volume,
     ) in candidatos:
         try:
             buscar_historico = lambda periodo: obter_dados_b3(
@@ -3267,6 +3320,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                 "pvp": pvp_str,
                 "vacancia": vacancia_str,
                 "tipo_fii": tipo_fii,
+                "liquidez_num": liquidez,
+                "valor_mercado_num": valor_mercado,
+                "origem_volume": origem_volume,
                 "cresc_receita": crescimento_str,
                 "roe": roe_str,
                 "margem": margem_str,

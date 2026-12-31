@@ -25,14 +25,14 @@ test("rejeita CSV com campo não encerrado", () => {
 test("formata liquidez, identifica estimativa e rejeita dados antigos", () => {
   const config = {
     classes: { FII: { fonte: "fii_b3", perfil_filtro: "p" }, Cripto: { fonte: "cripto_binance", perfil_filtro: "p" } },
-    perfis_filtros: { p: { indicadores_prontos: { Liquidez: { periodo: 2, timeframe: "1wk" } } } },
-    indicadores: { prontos: { Liquidez: { periodo: { padrao: 20 }, timeframes: { "1wk": { unidade: "semana" } },
+    perfis_filtros: { p: { indicadores_prontos: { Liquidez: {} } } },
+    indicadores: { prontos: { Liquidez: {
       unidade_por_fonte: { fii_b3: "R$/dia", cripto_binance: "USDT/dia" } } } }
   };
-  const linha = { Liquidez: "R$ 1,234,567.89/semana", Parametros_Liquidez: "2:1wk", Versao_Liquidez: "3" };
-  assert.equal(contexto.obterLiquidezExibicao(linha, config, "FII").texto, "≈ R$ 1.234.567,89/semana");
-  assert.equal(contexto.obterLiquidezExibicao({ ...linha, Liquidez: "USDT 99.50/semana" }, config, "Cripto").texto,
-    "USDT 99,50/semana");
+  const linha = { Liquidez: "R$ 1,234,567.89/dia", Parametros_Liquidez: "brapi", Versao_Liquidez: "4" };
+  assert.equal(contexto.obterLiquidezExibicao(linha, config, "FII").texto, "≈ R$ 1.234.567,89/dia");
+  assert.equal(contexto.obterLiquidezExibicao({ ...linha, Liquidez: "USDT 99.50/dia", Parametros_Liquidez: "binance_7d" }, config, "Cripto").texto,
+    "USDT 99,50/dia");
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Versao_Liquidez: "" }, config, "FII").disponivel, false);
   assert.equal(contexto.obterLiquidezExibicao({ ...linha, Parametros_Liquidez: "20:1d" }, config, "FII").disponivel, false);
 });

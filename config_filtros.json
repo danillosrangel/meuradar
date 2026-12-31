@@ -2,7 +2,8 @@
   "geral": {
     "rsi_periodo": 14,
     "k_suavizacao": 3,
-    "d_suavizacao": 3
+    "d_suavizacao": 3,
+    "limite_candidatos": 100
   },
   "cache_mercado": {
     "dias_sem_historico": 30,
@@ -431,32 +432,10 @@
         ]
       },
       "Liquidez": {
-        "rotulo": "Liquidez média",
-        "categoria": "calculado",
-        "descricao": "Média do volume financeiro nos períodos fechados, na moeda do mercado. Na Binance usa o volume financeiro informado; na B3 e nos EUA é estimado pelo fechamento não ajustado multiplicado pela quantidade negociada.",
-        "exemplo": "Com período 20 e tempo diário, a média considera os últimos 20 pregões.",
-        "periodo": {
-          "min": 1,
-          "max": 1000,
-          "padrao": 20
-        },
-        "timeframes": {
-          "1d": {
-            "rotulo": "Diário",
-            "abreviatura": "D",
-            "unidade": "dia"
-          },
-          "1wk": {
-            "rotulo": "Semanal",
-            "abreviatura": "S",
-            "unidade": "semana"
-          },
-          "1mo": {
-            "rotulo": "Mensal",
-            "abreviatura": "M",
-            "unidade": "mês"
-          }
-        },
+        "rotulo": "Volume financeiro diário",
+        "categoria": "fonte",
+        "descricao": "Volume financeiro informado ou estimado a partir dos dados de cada fonte, usado para selecionar os ativos mais negociados antes da análise.",
+        "exemplo": "R$ 5 milhões/dia indica movimento financeiro médio ou estimado de cinco milhões de reais por dia.",
         "unidade_por_fonte": {
           "acoes_b3": "R$/dia",
           "fii_b3": "R$/dia",
@@ -855,8 +834,6 @@
         },
         "Liquidez": {
           "exibir": false,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1024,8 +1001,6 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1165,8 +1140,6 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1289,8 +1262,6 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1387,20 +1358,10 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
             "valor": 10000000
-          }
-        },
-        "Volume": {
-          "exibir": true,
-          "filtro": {
-            "ativo": false,
-            "operador": "gt",
-            "valor": 0
           }
         }
       },
@@ -1493,8 +1454,6 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",
@@ -1641,8 +1600,6 @@
         },
         "Liquidez": {
           "exibir": true,
-          "periodo": 20,
-          "timeframe": "1d",
           "filtro": {
             "ativo": true,
             "operador": "gte",

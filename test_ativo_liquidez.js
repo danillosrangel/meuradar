@@ -44,6 +44,6 @@ test("página do ativo apresenta a liquidez mesmo sem indicador configurado", as
   const pagina = await renderizar("4");
   assert.match(pagina.indicadores, /R\$ 1\.234,50\/dia/);
   assert.match(pagina.informacoes, /R\$ 12\.345\.678,00/);
-  assert.match(pagina.informacoes, /Patrimônio total \(AUM\)/);
+  assert.match(pagina.informacoes, /Capitalização de mercado/);
   assert.match((await renderizar("")).indicadores, /Aguardando nova varredura/);
 });

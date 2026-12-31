@@ -138,15 +138,15 @@ function obterValorTotalExibicao(linha, config, classeId) {
   const fundo = fonte === "fii_b3" || fonte === "etf_b3";
   const cripto = fonte === "cripto_binance";
   const moeda = cripto || fonte === "acoes_sp500" ? "US$" : "R$";
-  const rotulo = fundo ? "Patrimônio total (AUM)" : "Capitalização de mercado";
+  const rotulo = "Capitalização de mercado";
   const descricao = fundo
-    ? "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado."
+    ? "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte."
     : cripto
-      ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
+      ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
       : "Capitalização de mercado informada pela fonte.";
   const valor = linha.Valor_Total !== undefined
     ? linha.Valor_Total
-    : fundo ? undefined : linha.Valor_Mercado;
+    : linha.Valor_Mercado;
   if (valor === undefined || valor === "" || valor === "—" || valor === null) {
     return {
       texto: "—",

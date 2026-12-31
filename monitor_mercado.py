@@ -785,6 +785,10 @@ def obter_universo_b3_dinamico():
                 limpar_numero_br(fiis[col_preco])
                 if col_preco else float("nan")
             )
+            fiis["Valor_Total_num"] = (
+                limpar_numero_br(fiis["Valor de Mercado"])
+                if "Valor de Mercado" in fiis else float("nan")
+            )
             fiis = fiis.loc[
                 (fiis["Preco_num"] > 0) & (fiis["Liq_num"] > 0)
             ].sort_values("Liq_num", ascending=False).drop_duplicates("Papel").head(
@@ -825,7 +829,8 @@ def obter_universo_b3_dinamico():
                     f"{linha['Vacancia_num']:.1f}%", "—", "—", "—", "—",
                     formatar_tipo_fii(linha.get("Segmento")),
                     float(linha["Preco_num"]),
-                    None,
+                    float(linha["Valor_Total_num"])
+                    if pd.notna(linha["Valor_Total_num"]) else None,
                     "fundamentus_fii",
                 ))
             fiis_disponiveis.add(classe_id)
@@ -884,7 +889,7 @@ def obter_universo_b3_dinamico():
                     "Preco_num": preco,
                     "Liq_num": volume_financeiro,
                     "Volume_num": volume,
-                    "Valor_Total_num": None,
+                    "Valor_Total_num": item.get("market_cap"),
                 })
 
         if not candidatos:
@@ -2732,22 +2737,62 @@ def obter_numero_yahoo(dados, *chaves):
     return None
 
 
-def valor_total_yahoo(ticker, dados, moeda, fonte):
+def valor_total_yahoo(ticker, dados, moeda):
     if dados.get("symbol") != ticker or dados.get("currency") != moeda:
         print(f"Valor total indisponível para {ticker}: símbolo ou moeda não confirmados no Yahoo.")
         return None
-    metricas = ("totalAssets",) if fonte in ("fii_b3", "etf_b3") else ("marketCap",)
-    valor = obter_numero_yahoo(dados, *metricas)
+    valor = obter_numero_yahoo(dados, "marketCap")
     return valor if valor is not None and math.isfinite(valor) and valor > 0 else None
 
 
-def obter_valor_total_b3(ticker, fonte):
+def obter_valor_total_b3(ticker):
     try:
         dados = yf.Ticker(ticker).info
-        return valor_total_yahoo(ticker, dados, "BRL", fonte)
+        return valor_total_yahoo(ticker, dados, "BRL")
     except (OSError, ValueError, TypeError, KeyError, yf.exceptions.YFException) as erro:
         print(f"Valor total Yahoo indisponível para {ticker}: {erro}")
         return None
+
+
+def obter_valores_mercado_cripto_coinpaprika(simbolos):
+    procurados = set(simbolos)
+    if not procurados:
+        return {}
+    try:
+        resposta = requests.get(
+            "https://api.coinpaprika.com/v1/tickers",
+            params={"quotes": "USD"},
+            timeout=20,
+        )
+        resposta.raise_for_status()
+        tickers = resposta.json()
+        if not isinstance(tickers, list):
+            raise ValueError("Resposta CoinPaprika sem lista de moedas.")
+        candidatos = {}
+        for item in tickers:
+            if not isinstance(item, dict):
+                raise ValueError("Moeda CoinPaprika inválida.")
+            simbolo = item.get("symbol")
+            simbolo = simbolo.upper() if isinstance(simbolo, str) else None
+            identificador = item.get("id")
+            if (simbolo not in procurados or not isinstance(identificador, str)
+                or not identificador):
+                continue
+            cotacoes = item.get("quotes")
+            cotacao_usd = cotacoes.get("USD") if isinstance(cotacoes, dict) else None
+            valor = cotacao_usd.get("market_cap") if isinstance(cotacao_usd, dict) else None
+            if (isinstance(valor, bool) or not isinstance(valor, Real) or
+                not math.isfinite(valor) or valor <= 0):
+                valor = None
+            candidatos.setdefault(simbolo, {})[identificador] = valor
+        return {
+            simbolo: next(iter(valores.values()))
+            for simbolo, valores in candidatos.items()
+            if len(valores) == 1 and next(iter(valores.values())) is not None
+        }
+    except (requests.RequestException, ValueError, TypeError) as erro:
+        print(f"Capitalização cripto indisponível na CoinPaprika: {erro}")
+        return {}
 
 
 def obter_valores_mercado_cripto(simbolos):
@@ -2756,12 +2801,11 @@ def obter_valores_mercado_cripto(simbolos):
         return {}
     candidatos = {}
     pagina = 1
-    anterior = ""
     try:
         while pagina <= 100:
             resposta = requests.get(
                 "https://api.coingecko.com/api/v3/exchanges/binance/tickers",
-                params={"order": "base_target", "page": pagina, "depth": "false"},
+                params={"order": "volume_desc", "page": pagina, "depth": "false"},
                 timeout=15,
             )
             resposta.raise_for_status()
@@ -2775,35 +2819,34 @@ def obter_valores_mercado_cripto(simbolos):
                 if not isinstance(item, dict) or not isinstance(item.get("base"), str):
                     raise ValueError("Par CoinGecko sem ativo base.")
                 base = item["base"].upper()
-                if base < anterior:
-                    raise ValueError("Paginação CoinGecko fora da ordem esperada.")
-                anterior = base
                 identificador = item.get("coin_id")
-                if base not in procurados or item.get("target") != "USDT" or not identificador:
+                if (base not in procurados or item.get("target") != "USDT" or
+                    not isinstance(identificador, str) or item.get("is_stale") is True):
                     continue
                 valor = item.get("coin_mcap_usd")
-                if (item.get("is_stale") is True or isinstance(valor, bool) or
+                if (isinstance(valor, bool) or
                     not isinstance(valor, Real) or not math.isfinite(valor) or valor <= 0):
                     valor = None
                 candidatos.setdefault(base, {})[identificador] = valor
-            if len(tickers) < 100 or anterior > max(procurados):
+            if procurados.issubset(candidatos) or len(tickers) < 100:
                 break
             pagina += 1
         else:
             raise ValueError("Limite de páginas CoinGecko atingido.")
     except (requests.RequestException, ValueError, TypeError) as erro:
-        print(f"Valores de mercado de criptos indisponíveis: {erro}")
-        return {}
-    return {
-        simbolo: next(iter(valores.values()))
-        for simbolo, valores in candidatos.items()
-        if len(valores) == 1 and next(iter(valores.values())) is not None
+        print(f"Capitalização cripto indisponível na CoinGecko: {erro}")
+    valores = {
+        simbolo: next(iter(identificadores.values()))
+        for simbolo, identificadores in candidatos.items()
+        if len(identificadores) == 1 and next(iter(identificadores.values())) is not None
     }
+    faltantes = procurados.difference(valores)
+    valores.update(obter_valores_mercado_cripto_coinpaprika(faltantes))
+    return valores
 
 
 def adicionar_valores_totais(registros):
     fontes_b3 = ("acoes_b3", "fii_b3", "etf_b3")
-    fontes_fundos = ("fii_b3", "etf_b3")
     b3 = set()
     criptos = {
         registro["Ativo"]
@@ -2818,21 +2861,21 @@ def adicionar_valores_totais(registros):
             and math.isfinite(valor)
             and valor > 0
         )
-        if fonte not in fontes_fundos and not valido:
+        if not valido:
             legado = registro.get("Valor_Mercado")
             if isinstance(legado, Real) and math.isfinite(legado) and legado > 0:
                 registro["Valor_Total"] = legado
                 valido = True
         if fonte in fontes_b3:
-            if fonte in fontes_fundos or not valido:
-                b3.add((registro["Ativo"], fonte))
+            if not valido:
+                b3.add(registro["Ativo"])
 
     valores_b3 = {}
     if b3:
         with ThreadPoolExecutor(max_workers=8) as executor:
             tarefas = {
-                executor.submit(obter_valor_total_b3, f"{ticker}.SA", fonte): (ticker, fonte)
-                for ticker, fonte in b3
+                executor.submit(obter_valor_total_b3, f"{ticker}.SA"): ticker
+                for ticker in b3
             }
             for tarefa in as_completed(tarefas):
                 valores_b3[tarefas[tarefa]] = tarefa.result()
@@ -2840,10 +2883,9 @@ def adicionar_valores_totais(registros):
     for registro in registros:
         fonte = CONFIG_CLASSES[registro["Classe"]]["fonte"]
         if fonte in fontes_b3:
-            chave = (registro["Ativo"], fonte)
-            if chave in valores_b3 and valores_b3[chave] is not None:
-                registro["Valor_Total"] = valores_b3[chave]
-            elif fonte in fontes_fundos and not (
+            if registro["Ativo"] in valores_b3 and valores_b3[registro["Ativo"]] is not None:
+                registro["Valor_Total"] = valores_b3[registro["Ativo"]]
+            elif not (
                 isinstance(registro.get("Valor_Total"), Real)
                 and math.isfinite(registro["Valor_Total"])
                 and registro["Valor_Total"] > 0
@@ -2993,7 +3035,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 "Div_PL_num": divida_pl,
                 "Vacancia_num": None,
                 "Valor_Total_num": valor_total_yahoo(
-                    simbolo, cotacoes[simbolo], "USD", "acoes_sp500"
+                    simbolo, cotacoes[simbolo], "USD"
                 ),
             })
         if not linhas:
@@ -3388,13 +3430,13 @@ def metadados_indicador(classe_id, identificador, incluir_parametros=False):
         fonte = classe.get("fonte")
         if fonte in ("fii_b3", "etf_b3"):
             return {
-                "rotulo": "Patrimônio total (AUM)",
-                "descricao": "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado.",
+                "rotulo": "Capitalização de mercado",
+                "descricao": "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte.",
             }
         if fonte == "cripto_binance":
             return {
                 "rotulo": "Capitalização de mercado",
-                "descricao": "Capitalização em dólares informada pela CoinGecko para o par da Binance.",
+                "descricao": "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa.",
             }
         return {
             "rotulo": "Capitalização de mercado",

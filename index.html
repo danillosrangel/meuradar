@@ -294,11 +294,11 @@
       const fundo = ["fii_b3", "etf_b3"].includes(fonte);
       const cripto = fonte === "cripto_binance";
       return {
-        rotulo: fundo ? "Patrimônio total (AUM)" : "Capitalização de mercado",
+        rotulo: "Capitalização de mercado",
         descricao: fundo
-          ? "Ativos totais informados pelo Yahoo Finance; não representam a capitalização de mercado."
+          ? "Valor total de mercado das cotas do fundo ou ETF, informado pela fonte."
           : cripto
-            ? "Capitalização em dólares informada pela CoinGecko para o par da Binance."
+            ? "Capitalização em dólares informada pela CoinGecko, com CoinPaprika como fonte alternativa."
             : "Capitalização de mercado informada pela fonte.",
         numerico: true
       };

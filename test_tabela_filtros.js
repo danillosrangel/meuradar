@@ -80,7 +80,7 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   const cabecalho = container.innerHTML.match(/<thead>[\s\S]*?<\/thead>/)[0];
   assert.deepEqual([...cabecalho.matchAll(/data-sort-column="([^"]+)"/g)].map(item => item[1]),
     ["Ativo", "Liquidez", "Valor_Total", "ROE", "rsi_1", "Status"]);
-  assert.match(cabecalho, /Patrimônio total \(AUM\)/);
+  assert.match(cabecalho, /Capitalização de mercado/);
   assert.match(container.innerHTML, /<td>Aguardando varredura das estratégias\.<\/td>/);
   assert.match(container.innerHTML, /≈ R\$ 1\.000,50\/dia/);
   assert.match(container.innerHTML, /R\$ 10\.000\.000,00/);

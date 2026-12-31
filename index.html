@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radar de Mercado — Monitoramento Técnico & Fundamentalista</title>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script src="estrategias_ui.js"></script>
 
   <style>
@@ -182,8 +182,9 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra os indicadores com filtros ativos;
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra a liquidez e os indicadores com filtros ativos;
       a opção Exibir no relatório controla as colunas do relatório Markdown.
+      Na liquidez, ≈ indica uma estimativa; as unidades são da moeda e do período de cada mercado.
       Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
       A liquidez configurada é calculada após a seleção inicial de candidatos de cada fonte.
       Se o histórico não cobrir o período escolhido, a liquidez fica indisponível e um filtro ativo reprova o ativo.
@@ -209,6 +210,7 @@
   </details>
   <div class="legenda-box" id="legenda-box"></div>
   <p>✅ atendido · ❌ não atendido · ⚪ histórico insuficiente. Abra os detalhes de cada estratégia para ver as condições.</p>
+  <p>Liquidez: ≈ valor estimado · — dados indisponíveis ou aguardando nova varredura.</p>
   <div id="tabelas-container"></div>
 
 <script>
@@ -291,7 +293,16 @@
       config.sinais_entrada.colunas[coluna];
     if (metadadoSinal) return metadadoSinal;
 
-    const classe = obterConfiguracaoClasse(config, classeId);
+    let classe = obterConfiguracaoClasse(config, classeId);
+    if (coluna === "Liquidez" && !classe.indicadores_prontos.Liquidez) {
+      classe = {
+        ...classe,
+        indicadores_prontos: {
+          ...classe.indicadores_prontos,
+          Liquidez: { periodo: config.indicadores.prontos.Liquidez.periodo.padrao, timeframe: "1d" }
+        }
+      };
+    }
     const criado = (classe.indicadores_criados || [])
       .find(indicador => indicador.id === coluna);
     return criado
@@ -324,8 +335,9 @@
     const configuracao = obterConfiguracaoClasse(config, classeId, classe);
     return [
       "Ativo",
+      "Liquidez",
       ...Object.entries(configuracao.indicadores_prontos || {})
-        .filter(([, estado]) => estado.filtro?.ativo)
+        .filter(([id, estado]) => id !== "Liquidez" && estado.filtro?.ativo)
         .map(([id]) => id),
       ...(configuracao.indicadores_criados || [])
         .filter(indicador => indicador.filtro?.ativo)
@@ -462,8 +474,10 @@
     return linhas
       .map((linha, indice) => ({ linha, indice }))
       .sort((a, b) => {
-        const valorA = a.linha[ordenacao.coluna] || "—";
-        const valorB = b.linha[ordenacao.coluna] || "—";
+        const valorA = ordenacao.coluna === "Liquidez" && !obterLiquidezExibicao(a.linha, config, classe).disponivel
+          ? "—" : a.linha[ordenacao.coluna] || "—";
+        const valorB = ordenacao.coluna === "Liquidez" && !obterLiquidezExibicao(b.linha, config, classe).disponivel
+          ? "—" : b.linha[ordenacao.coluna] || "—";
         const numeroA = obterNumeroDaCelula(ordenacao.coluna, valorA, config);
         const numeroB = obterNumeroDaCelula(ordenacao.coluna, valorB, config);
         if (numeroA === null && numeroB !== null) return 1;
@@ -490,10 +504,8 @@
       return `<td>${renderizarResultadosEstrategias(lerResultadosEstrategias(linha), config)}</td>`;
     }
     if (coluna === "Liquidez" && config && classeId) {
-      const estado = obterConfiguracaoClasse(config, classeId).indicadores_prontos.Liquidez;
-      if (estado && linha.Parametros_Liquidez !== `${estado.periodo}:${estado.timeframe}`) {
-        return '<td><span title="Aguardando nova varredura com o período e tempo gráfico configurados.">—</span></td>';
-      }
+      const liquidez = obterLiquidezExibicao(linha, config, classeId);
+      return `<td><span title="${escaparHtml(liquidez.descricao)}">${escaparHtml(liquidez.texto)}</span></td>`;
     }
     const indicador = config && classeId
       ? obterConfiguracaoClasse(config, classeId).indicadores_criados

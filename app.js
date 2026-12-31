@@ -100,6 +100,40 @@ function parseCsvNativo(texto) {
   });
 }
 
+function obterLiquidezExibicao(linha, config, classeId) {
+  const classe = config.classes[classeId];
+  const definicao = config.indicadores.prontos.Liquidez;
+  const perfil = config.perfis_filtros[classe.perfil_filtro];
+  const estado = perfil.indicadores_prontos?.Liquidez;
+  const periodo = estado?.periodo ?? definicao.periodo.padrao;
+  const timeframe = estado?.timeframe ?? "1d";
+  const unidadeTempo = definicao.timeframes[timeframe].unidade;
+  const moeda = definicao.unidade_por_fonte[classe.fonte].split("/")[0];
+  const estimada = classe.fonte !== "cripto_binance";
+  const descricao = `Média de ${periodo} períodos; ${estimada
+    ? "estimativa por fechamento não ajustado × quantidade negociada"
+    : "volume financeiro negociado informado pela Binance"}. O período atual pode estar em formação.`;
+  if (Number(linha.Versao_Liquidez) !== 2 ||
+      linha.Parametros_Liquidez !== `${periodo}:${timeframe}`) {
+    return { texto: "—", descricao: "Aguardando nova varredura para atualizar a liquidez.", disponivel: false };
+  }
+  if (!linha.Liquidez || linha.Liquidez === "—") {
+    return { texto: "—", descricao: `Liquidez indisponível. ${descricao}`, disponivel: false };
+  }
+  const partes = /^(R\$|US\$|USDT) ([\d,]+(?:\.\d+)?)\/(dia|semana|mês)$/.exec(linha.Liquidez);
+  if (!partes || partes[1] !== moeda || partes[3] !== unidadeTempo) {
+    console.error("Liquidez em formato ou unidade inválida:", linha.Liquidez);
+    return { texto: "—", descricao: "Valor ou unidade de liquidez inválido; aguarde nova varredura.", disponivel: false };
+  }
+  const numero = Number(partes[2].replace(/,/g, ""));
+  if (!Number.isFinite(numero)) {
+    console.error("Valor de liquidez inválido:", linha.Liquidez);
+    return { texto: "—", descricao: "Valor de liquidez inválido; aguarde nova varredura.", disponivel: false };
+  }
+  const valor = numero.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return { texto: `${estimada ? "≈ " : ""}${moeda} ${valor}/${unidadeTempo}`, descricao, disponivel: true };
+}
+
 async function carregarDadosRadar() {
   const ts = Date.now();
   const isLocal = typeof window !== "undefined" && (

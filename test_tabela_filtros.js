@@ -22,6 +22,8 @@ function ambiente(preferencias = {}) {
       setItem: () => {}
     }
   });
+  vm.runInContext(fs.readFileSync("app.js", "utf8"), contexto);
+  contexto.injetarBaseUI = () => {};
   const html = fs.readFileSync("index.html", "utf8");
   const script = html.match(/<script>\s*injetarBaseUI\("radar"\);[\s\S]*?<\/script>/)[0]
     .replace(/^<script>/, "").replace(/iniciarRadar\(\);\s*<\/script>$/, "");
@@ -35,6 +37,7 @@ function configuracao() {
     perfis_filtros: { p: {
       nome: "Perfil",
       indicadores_prontos: {
+        Liquidez: { periodo: 20, timeframe: "1d", exibir: false, filtro: { ativo: false } },
         ROE: { exibir: false, filtro: { ativo: true, operador: "gte", valor: 5 } },
         Preco: { exibir: true, filtro: { ativo: false } },
         PVP: { exibir: true }
@@ -47,7 +50,14 @@ function configuracao() {
       ]
     } },
     indicadores: {
-      prontos: { ROE: { rotulo: "ROE", operadores: ["gte"] } },
+      prontos: {
+        ROE: { rotulo: "ROE", operadores: ["gte"] },
+        Liquidez: {
+          rotulo: "Liquidez", periodo: { padrao: 20 },
+          timeframes: { "1d": { unidade: "dia", abreviatura: "D" } },
+          unidade_por_fonte: { fii_b3: "R$/dia" }, operadores: ["gte"]
+        }
+      },
       criados: { RSI: { rotulo: "RSI", timeframes: { "1d": { abreviatura: "D" } } } },
       operadores: { gte: { rotulo: "≥", valores: 1 } }
     },
@@ -56,19 +66,22 @@ function configuracao() {
   };
 }
 
-test("tabela exibe apenas filtros ativos e preserva navegação e ordenação", () => {
+test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenação", () => {
   const { contexto, container, corpo, Elemento } = ambiente({
     FII: { ordenacao: { coluna: "Preco", direcao: "asc" } }
   });
   const config = configuracao();
   const ativos = [
-    { Classe: "FII", Ativo: "B", ROE: "10", rsi_1: "20", Preco: "1" },
-    { Classe: "FII", Ativo: "A", ROE: "5", rsi_1: "30", Preco: "2" }
+    { Classe: "FII", Ativo: "B", ROE: "10", rsi_1: "20", Preco: "1",
+      Liquidez: "R$ 1,000.50/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "2" },
+    { Classe: "FII", Ativo: "A", ROE: "5", rsi_1: "30", Preco: "2",
+      Liquidez: "R$ 50.00/dia", Parametros_Liquidez: "20:1d", Versao_Liquidez: "2" }
   ];
   contexto.renderizarTabelas(config, ativos);
   const cabecalho = container.innerHTML.match(/<thead>[\s\S]*?<\/thead>/)[0];
   assert.deepEqual([...cabecalho.matchAll(/data-sort-column="([^"]+)"/g)].map(item => item[1]),
-    ["Ativo", "ROE", "rsi_1"]);
+    ["Ativo", "Liquidez", "ROE", "rsi_1"]);
+  assert.match(container.innerHTML, /≈ R\$ 1\.000,50\/dia/);
   assert.match(container.innerHTML, /data-ativo-url="ativo\.html\?classe=FII&amp;ativo=B"/);
   assert.match(container.innerHTML, /<a href="ativo\.html\?classe=FII&amp;ativo=B">B<\/a>/);
   assert.ok(container.innerHTML.indexOf(">B</a>") < container.innerHTML.indexOf(">A</a>"));
@@ -76,9 +89,11 @@ test("tabela exibe apenas filtros ativos e preserva navegação e ordenação", 
   container.onclick({ target: new Elemento("ROE") });
   assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
   assert.match(corpo.innerHTML, /data-ativo-url="ativo\.html\?classe=FII&amp;ativo=A"/);
+  container.onclick({ target: new Elemento("Liquidez") });
+  assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
 });
 
-test("sem filtros ativos mantém somente a coluna de identificação", () => {
+test("sem filtros ativos mantém ativo e liquidez", () => {
   const { contexto } = ambiente();
   const config = configuracao();
   for (const estado of Object.values(config.perfis_filtros.p.indicadores_prontos)) {
@@ -88,5 +103,8 @@ test("sem filtros ativos mantém somente a coluna de identificação", () => {
     indicador.filtro.ativo = false;
   }
   assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
-    ["Ativo"]);
+    ["Ativo", "Liquidez"]);
+  config.perfis_filtros.p.indicadores_prontos.Liquidez.filtro.ativo = true;
+  assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
+    ["Ativo", "Liquidez"]);
 });

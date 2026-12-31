@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Detalhes do ativo — Radar de Mercado</title>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script src="estrategias_ui.js"></script>
   <script src="backtest_ui.js"></script>
   <style>
@@ -42,7 +42,7 @@
       </div>
     </section>
     <section class="card"><h2>Informações do ativo</h2><dl id="informacoes"></dl></section>
-    <section class="card"><h2>Indicadores e fundamentos</h2><dl id="indicadores"></dl></section>
+    <section class="card"><h2>Indicadores e fundamentos</h2><p>Liquidez: ≈ valor estimado · — dados indisponíveis ou aguardando nova varredura.</p><dl id="indicadores"></dl></section>
     <section class="card"><h2>Estratégias ativas</h2><div id="resultados"></div></section>
     <section class="card backtest"><h2>Backtest das estratégias</h2><div id="backtest"></div></section>
   </div>
@@ -66,7 +66,7 @@
         ));
         document.getElementById("estado").textContent = ativo.Status === "Dados desatualizados" || !atualizados
           ? "Dados desatualizados; aguardando nova varredura." : "Dados da última varredura.";
-        const linha = (nome, valor) => `<dt>${escaparEstrategia(nome)}</dt><dd>${escaparEstrategia(valor || "—")}</dd>`;
+        const linha = (nome, valor, descricao = "") => `<dt>${escaparEstrategia(nome)}</dt><dd${descricao ? ` title="${escaparEstrategia(descricao)}"` : ""}>${escaparEstrategia(valor || "—")}</dd>`;
         document.getElementById("informacoes").innerHTML =
           linha("Classe", classe.nome) + linha("Cotação", ativo.Preco) +
           linha("Tipo de fundo", ativo.Tipo_FII) +
@@ -74,7 +74,8 @@
             : atualizados ? ativo.Status : "Aguardando avaliação atualizada");
         const perfil = config.perfis_filtros[classe.perfil_filtro];
         const campos = [
-          ...Object.keys(perfil.indicadores_prontos || {}).filter(id => id !== "Preco"),
+          "Liquidez",
+          ...Object.keys(perfil.indicadores_prontos || {}).filter(id => !["Preco", "Liquidez"].includes(id)),
           ...(perfil.indicadores_criados || []).map(indicador => indicador.id)
         ];
         document.getElementById("indicadores").innerHTML = campos.map(id => {
@@ -82,6 +83,10 @@
           const definicao = criado ? config.indicadores.criados[criado.tipo] : config.indicadores.prontos[id];
           const tempo = criado ? definicao.timeframes[criado.timeframe].abreviatura : "";
           const nome = criado ? `${definicao.rotulo} ${criado.periodo} ${tempo}` : (definicao.rotulo || id);
+          if (id === "Liquidez") {
+            const liquidez = obterLiquidezExibicao(ativo, config, classeId);
+            return linha(nome, liquidez.texto, liquidez.descricao);
+          }
           return linha(nome, ativo[id]);
         }).join("");
         document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);

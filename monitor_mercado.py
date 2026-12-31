@@ -1099,6 +1099,19 @@ def obter_candles_binance(simbolo, intervalo, limite=250):
     return df
 
 
+def ajustar_historico_yahoo(df):
+    obrigatorias = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
+    if not obrigatorias.issubset(df.columns):
+        raise ValueError("Histórico Yahoo sem preços ajustados ou não ajustados.")
+    df = df.copy()
+    df["Close_Liquidez"] = df["Close"]
+    fator = df["Adj Close"] / df["Close"]
+    for coluna in ("Open", "High", "Low"):
+        df[coluna] = df[coluna] * fator
+    df["Close"] = df.pop("Adj Close")
+    return df
+
+
 def obter_dados_b3(ticker_sa, range_brapi, intervalo):
     ticker_limpo = ticker_sa.replace(".SA", "")
 
@@ -1126,6 +1139,7 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
                     df["date"] = pd.to_datetime(df["date"], unit="s")
                     df = df.set_index("date").sort_index()
                     df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
+                    df["Close_Liquidez"] = df["Close"]
                     minimo_barras = 2 if range_brapi == "5d" else 20
                     if len(df) >= minimo_barras:
                         return df
@@ -1146,11 +1160,14 @@ def obter_dados_b3(ticker_sa, range_brapi, intervalo):
         period=periodo_yf,
         interval=intervalo,
         progress=False,
-        auto_adjust=True,
+        auto_adjust=False,
         timeout=30,
     )
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
+    if df.empty:
+        return df
+    df = ajustar_historico_yahoo(df)
     df = df.dropna()
 
     if len(df) > 10:
@@ -2082,13 +2099,12 @@ def converter_valor_indicador(info, nome):
 
 
 def calcular_liquidez_media(df_dia, periodo, timeframe, fonte):
-    if "quote_volume" in df_dia.columns:
+    if fonte == "cripto_binance" and "quote_volume" in df_dia.columns:
         financeiro = pd.to_numeric(df_dia["quote_volume"], errors="coerce")
-    elif {"Close", "Volume"}.issubset(df_dia.columns):
-        financeiro = (
-            pd.to_numeric(df_dia["Close"], errors="coerce")
-            * pd.to_numeric(df_dia["Volume"], errors="coerce")
-        )
+    elif fonte != "cripto_binance" and {"Close_Liquidez", "Volume"}.issubset(df_dia.columns):
+        preco = pd.to_numeric(df_dia["Close_Liquidez"], errors="coerce")
+        volume = pd.to_numeric(df_dia["Volume"], errors="coerce")
+        financeiro = (preco * volume).where((preco > 0) & (volume >= 0))
     else:
         return None
 
@@ -2250,9 +2266,9 @@ def adicionar_backtests(registros):
         if fonte == "cripto_binance":
             caches = [("binance_daily_1000", f"{ativo}USDT"), ("binance_daily", f"{ativo}USDT")]
         elif fonte == "acoes_sp500":
-            caches = [("sp500", ativo)]
+            caches = [("sp500_liquidez_v2", ativo), ("sp500", ativo)]
         else:
-            caches = [("b3", f"{ativo}.SA")]
+            caches = [("b3_liquidez_v2", f"{ativo}.SA"), ("b3", f"{ativo}.SA")]
         historico = None
         for origem, ticker in caches:
             historico, _ = ler_cache_historico(origem, ticker, "", None)
@@ -2430,6 +2446,7 @@ def avaliar_ativo_mtf(
             ]
         ),
         "Parametros_Liquidez": f"{periodo_liquidez}:{tempo_liquidez}",
+        "Versao_Liquidez": 2,
         "_ranking": {**valores_prontos, **valores_criados},
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
@@ -2698,7 +2715,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     # Um histórico ausente ou curto não deve causar novas consultas de fundamentos.
     simbolos = [
         simbolo for simbolo in simbolos
-        if ler_cache_historico("sp500", simbolo, hoje_ny, None, somente_falha=True)[1] != "falha_cacheada"
+        if ler_cache_historico("sp500_liquidez_v2", simbolo, hoje_ny, None, somente_falha=True)[1] != "falha_cacheada"
     ]
     fundamentos = {}
     with ThreadPoolExecutor(max_workers=8) as executor:
@@ -2823,7 +2840,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     simbolos_ordenados = sorted(simbolos_candidatos)
     for simbolo in simbolos_ordenados:
         cache, estado = ler_cache_historico(
-            "sp500", simbolo, hoje_ny, referencias_preco[simbolo]
+            "sp500_liquidez_v2", simbolo, hoje_ny, referencias_preco[simbolo]
         )
         if estado == "falha_cacheada":
             historicos[simbolo] = pd.DataFrame()
@@ -2842,7 +2859,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                     period=periodo,
                     interval="1d",
                     group_by="ticker",
-                    auto_adjust=True,
+                    auto_adjust=False,
                     threads=True,
                     progress=False,
                     timeout=30,
@@ -2864,7 +2881,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                         continue
                     historicos[simbolo] = pd.DataFrame()
                     salvar_cache_historico(
-                        "sp500",
+                        "sp500_liquidez_v2",
                         simbolo,
                         hoje_ny,
                         referencias_preco[simbolo],
@@ -2873,6 +2890,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                         motivo_falha="sem_historico",
                     )
                     continue
+                atualizacao = ajustar_historico_yahoo(atualizacao)
                 if tipo == "recente" and not atualizacao.empty:
                     atualizacao = mesclar_historicos(anterior, atualizacao, 1300)
                 atualizacao = atualizacao.dropna(subset=["Close"])
@@ -2880,7 +2898,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                     if anterior is None:
                         historicos[simbolo] = pd.DataFrame()
                         salvar_cache_historico(
-                            "sp500",
+                            "sp500_liquidez_v2",
                             simbolo,
                             hoje_ny,
                             referencias_preco[simbolo],
@@ -2892,7 +2910,7 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                         historicos[simbolo] = anterior
                     continue
                 salvar_cache_historico(
-                    "sp500",
+                    "sp500_liquidez_v2",
                     simbolo,
                     hoje_ny,
                     referencias_preco[simbolo],
@@ -2987,6 +3005,8 @@ def colunas_obrigatorias_cache(classes):
         "Detalhes_Status",
         "Resultados_Estrategias",
         "Parametros_Liquidez",
+        "Versao_Liquidez",
+        "Liquidez",
     } | colunas_indicadores | set(CFG_SINAIS_ENTRADA["colunas"])
 
 
@@ -3075,7 +3095,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             )
             if ticker not in historicos_por_ticker:
                 historicos_por_ticker[ticker] = obter_historico_diario_cacheado(
-                    "b3",
+                    "b3_liquidez_v2",
                     ticker,
                     hoje_str,
                     preco_referencia,
@@ -3259,6 +3279,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         for indicador in classe.get("indicadores_criados", []):
             if indicador["id"] not in identificadores:
                 identificadores.append(indicador["id"])
+    if "Liquidez" not in identificadores:
+        identificadores.append("Liquidez")
     colunas = [
         "Classe",
         "Ativo",
@@ -3270,6 +3292,7 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Resultados_Backtest",
         "Backtest_Erro",
         "Parametros_Liquidez",
+        "Versao_Liquidez",
         "Status",
     ]
     df_painel = pd.DataFrame(registros).reindex(columns=colunas)

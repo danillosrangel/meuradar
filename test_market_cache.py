@@ -140,7 +140,7 @@ class MarketCacheTests(unittest.TestCase):
     def test_liquidity_uses_configured_period_and_timeframe(self):
         dias = pd.bdate_range("2026-01-05", periods=10)
         dados = pd.DataFrame(
-            {"Close": [1.0] * 10, "Volume": range(1, 11)}, index=dias
+            {"Close": [1.0] * 10, "Close_Liquidez": [1.0] * 10, "Volume": range(1, 11)}, index=dias
         )
         self.assertEqual(monitor.calcular_liquidez_media(dados, 3, "1d", "acoes_b3"), 9.0)
         self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "acoes_b3"), 27.5)
@@ -148,7 +148,7 @@ class MarketCacheTests(unittest.TestCase):
         self.assertIsNone(monitor.calcular_liquidez_media(dados.iloc[1:], 2, "1wk", "acoes_b3"))
 
         datas = pd.date_range("2026-01-01", "2026-03-31")
-        mensal = pd.DataFrame({"Close": 10.0, "Volume": 10.0}, index=datas)
+        mensal = pd.DataFrame({"Close": 10.0, "Close_Liquidez": 10.0, "Volume": 10.0}, index=datas)
         self.assertEqual(
             monitor.calcular_liquidez_media(mensal, 2, "1mo", "acoes_b3"), 2950.0
         )
@@ -169,6 +169,75 @@ class MarketCacheTests(unittest.TestCase):
         )
         self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1wk", "cripto_binance"), 52.5)
         self.assertEqual(monitor.calcular_liquidez_media(dados, 2, "1d", "cripto_binance"), 13.5)
+        self.assertIsNone(monitor.calcular_liquidez_media(
+            dados.drop(columns="quote_volume"), 2, "1d", "cripto_binance"
+        ))
+
+    def test_yahoo_liquidity_uses_unadjusted_close_in_all_stock_markets(self):
+        dados = pd.DataFrame({
+            "Open": [100.0, 120.0], "High": [110.0, 130.0], "Low": [90.0, 110.0],
+            "Close": [100.0, 120.0], "Adj Close": [50.0, 60.0], "Volume": [10, 20],
+        }, index=pd.date_range("2026-01-05", periods=2))
+        ajustado = monitor.ajustar_historico_yahoo(dados)
+        self.assertEqual(ajustado["Close"].tolist(), [50.0, 60.0])
+        self.assertEqual(ajustado["Open"].tolist(), [50.0, 60.0])
+        for fonte in ("acoes_b3", "fii_b3", "etf_b3", "acoes_sp500"):
+            with self.subTest(fonte=fonte):
+                self.assertEqual(monitor.calcular_liquidez_media(ajustado, 2, "1d", fonte), 1700)
+                self.assertIsNone(monitor.calcular_liquidez_media(
+                    ajustado.drop(columns="Close_Liquidez"), 2, "1d", fonte
+                ))
+        invalido = ajustado.copy()
+        invalido.loc[invalido.index[-1], ["Close_Liquidez", "Volume"]] = [-120, -20]
+        self.assertIsNone(monitor.calcular_liquidez_media(invalido, 2, "1d", "acoes_b3"))
+
+    def test_b3_yahoo_download_preserves_unadjusted_prices_for_liquidity(self):
+        dias = pd.date_range("2026-01-05", periods=2)
+        dados = pd.DataFrame({
+            "Open": [100.0, 120.0], "High": [110.0, 130.0], "Low": [90.0, 110.0],
+            "Close": [100.0, 120.0], "Adj Close": [50.0, 60.0], "Volume": [10, 20],
+        }, index=dias)
+        with patch.object(monitor, "BRAPI_TOKEN", ""), patch.object(
+            monitor.yf, "download", return_value=dados
+        ) as download:
+            historico = monitor.obter_dados_b3("TEST3.SA", "5d", "1d")
+        self.assertFalse(download.call_args.kwargs["auto_adjust"])
+        self.assertEqual(historico["Close"].tolist(), [50.0, 60.0])
+        self.assertEqual(monitor.calcular_liquidez_media(historico, 2, "1d", "acoes_b3"), 1700)
+
+    def test_sp500_batch_preserves_unadjusted_prices_for_liquidity(self):
+        dias = pd.date_range("2026-12-28", periods=2)
+        dados = pd.DataFrame({
+            "Open": [100.0, 120.0], "High": [110.0, 130.0], "Low": [90.0, 110.0],
+            "Close": [100.0, 120.0], "Adj Close": [50.0, 60.0], "Volume": [10, 20],
+        }, index=dias)
+        lote = pd.concat({"TEST": dados}, axis=1)
+        classe = {
+            "fonte": "acoes_sp500", "top_n": 10, "ranking": [],
+            "indicadores_prontos": {}, "indicadores_criados": [],
+        }
+
+        class DataFixa(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 30, 12, tzinfo=tz)
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", {"EUA": classe}),
+            patch.object(monitor, "datetime", DataFixa),
+            patch.object(monitor, "obter_constituintes_sp500", return_value=["TEST"]),
+            patch.object(monitor, "obter_info_acao_americana", return_value=("TEST", {"currentPrice": 120})),
+            patch.object(monitor, "ler_cache_historico", return_value=(None, "ausente")) as cache,
+            patch.object(monitor, "salvar_cache_historico"),
+            patch.object(monitor.yf, "download", return_value=lote) as download,
+            patch.object(monitor, "avaliar_ativo_mtf", return_value=None) as avaliar,
+        ):
+            monitor.coletar_e_alertar_acoes_americanas({}, "2026-12-30", "12:00")
+        self.assertFalse(download.call_args.kwargs["auto_adjust"])
+        self.assertTrue(all(call.args[0] == "sp500_liquidez_v2" for call in cache.call_args_list))
+        historico = avaliar.call_args.args[1]
+        self.assertEqual(historico["Close"].tolist(), [50.0, 60.0])
+        self.assertEqual(monitor.calcular_liquidez_media(historico, 2, "1d", "acoes_sp500"), 1700)
 
     def test_liquidity_filter_uses_configured_candles_even_when_hidden(self):
         classe_id = next(
@@ -186,7 +255,7 @@ class MarketCacheTests(unittest.TestCase):
             "indicadores_criados": [],
         }
         dias = pd.bdate_range("2026-01-05", periods=10)
-        diario = pd.DataFrame({"Close": 1.0, "Volume": range(1, 11)}, index=dias)
+        diario = pd.DataFrame({"Close": 1.0, "Close_Liquidez": 1.0, "Volume": range(1, 11)}, index=dias)
         semanal = diario.resample("W-FRI").last()
         info = {
             "classe": classe_id, "nome": "TESTE", "fmt_preco": str,

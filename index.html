@@ -182,7 +182,7 @@
       Os ajustes são gravados em config_filtros.json no GitHub. É necessário ter acesso de escrita ao repositório;
       o salvamento solicita um token pessoal com permissão Contents: Read &amp; Write e o mantém neste navegador.
       Os perfis selecionam os dados das fontes e os indicadores calculados pelo monitor.
-      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra o volume financeiro, o valor de mercado e os indicadores com filtros ativos;
+      As classes escolhem um perfil compatível com sua fonte de dados. A tabela mostra o volume financeiro, o valor de mercado, os indicadores com filtros ativos e o status;
       a opção Exibir no relatório controla as colunas do relatório Markdown.
       No volume financeiro, ≈ indica uma estimativa; as unidades são da moeda de cada mercado.
       Os perfis podem ser criados, editados e removidos na área de gerenciamento abaixo.
@@ -350,7 +350,8 @@
         .map(([id]) => id),
       ...(configuracao.indicadores_criados || [])
         .filter(indicador => indicador.filtro?.ativo)
-        .map(indicador => indicador.id)
+        .map(indicador => indicador.id),
+      "Status"
     ];
   }
   function carregarPreferenciasTabelas() {

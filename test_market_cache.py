@@ -140,6 +140,31 @@ class MarketCacheTests(unittest.TestCase):
         self.assertEqual(registros[0]["Status"], "Dados desatualizados")
         self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
 
+    def test_closed_market_preserves_rows_when_config_hash_changed(self):
+        anterior = os.getcwd()
+        with tempfile.TemporaryDirectory() as diretorio:
+            try:
+                os.chdir(diretorio)
+                pd.DataFrame([
+                    {
+                        "Classe": "FII", "Ativo": "FII_ANTIGO",
+                        "Hash_Config_Geracao": "hash-de-configuracao-anterior",
+                        "Versao_Liquidez": 4, "Status": "🚀 GATILHO ATIVO",
+                        "Resultados_Estrategias": '[{"compra":true}]',
+                    },
+                    {
+                        "Classe": "ETF", "Ativo": "ETF_LIQUIDEZ_ANTIGA",
+                        "Hash_Config_Geracao": "hash-de-configuracao-anterior",
+                        "Versao_Liquidez": 2, "Status": "Aprovado",
+                    },
+                ]).to_csv("painel_mercado.csv", index=False)
+                registros = monitor.carregar_registros_desatualizados({"FII", "ETF"})
+            finally:
+                os.chdir(anterior)
+        self.assertEqual([registro["Ativo"] for registro in registros], ["FII_ANTIGO"])
+        self.assertEqual(registros[0]["Status"], "Dados desatualizados")
+        self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
+
     def test_closed_market_does_not_reuse_unverified_old_liquidity(self):
         anterior = os.getcwd()
         try:

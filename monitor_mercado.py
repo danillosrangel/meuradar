@@ -3509,14 +3509,16 @@ def carregar_registros_desatualizados(classes):
     registros = dados[dados["Classe"].isin(classes)].to_dict("records")
     registros = [
         registro for registro in registros
-        if registro.get("Hash_Config_Geracao") == HASH_CONFIG_GERACAO
-        and str(registro.get("Versao_Liquidez")) in ("4", "4.0")
+        if str(registro.get("Versao_Liquidez")) in ("4", "4.0")
     ]
     for registro in registros:
         registro["Status"] = "Dados desatualizados"
         registro["Detalhes_Status"] = ""
         registro["Resultados_Estrategias"] = "[]"
-    print("Mercado fechado: preservando somente dados compatíveis, marcados como desatualizados.")
+    print(
+        "Mercado fechado: preservando dados anteriores com liquidez compatível, "
+        "marcados como desatualizados."
+    )
     return registros
 
 

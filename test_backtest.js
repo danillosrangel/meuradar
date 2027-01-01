@@ -63,6 +63,13 @@ test("calcula sinais, horizontes e acumulação sem usar candles futuros", () =>
   assert.equal(backtest.resultado.horizontes["60"].amostra, 0);
   assert.equal(backtest.resultado.acumulacao.compras, 1);
   assert.equal(backtest.resultado.acumulacao.unidades, 97);
+  assert.equal(backtest.resultado.compra_atual, true);
+  assert.equal(backtest.resultado.etapas_atuais[0].resultado.valor_atual, 100);
+  assert.equal(backtest.graficos.precos.length, 50);
+  assert.equal(backtest.graficos.precos[3].compra, true);
+  assert.equal(backtest.graficos.patrimonio.length, 50);
+  assert.equal(backtest.graficos.patrimonio[backtest.graficos.patrimonio.length - 1].patrimonio_brl,
+    backtest.resultado.acumulacao.patrimonio_final_brl);
 });
 
 test("detecta divergência clássica usando os pivôs recentes da janela", () => {

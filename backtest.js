@@ -307,12 +307,14 @@ class Backtest {
     const confirmacoes = [];
     let diasAvaliaveis = 0;
     let sinalAnterior = false;
+    let avaliacaoAtual = null;
     for (let indice = 0; indice < this.dados.length; indice += 1) {
       const resultado = this.avaliar(indice);
       if (resultado.avaliavel) diasAvaliaveis += 1;
       if (resultado.compra) confirmacoes.push(indice);
       if (resultado.compra && !sinalAnterior) sinais.push(indice);
       sinalAnterior = resultado.compra;
+      avaliacaoAtual = resultado;
     }
 
     const horizontes = {};
@@ -330,6 +332,8 @@ class Backtest {
       };
     }
 
+    const acumulacao = this.simularAcumulacao(confirmacoes);
+    const datasCompras = new Set(acumulacao.datas_compras);
     return {
       versao: 2,
       inicio: this.dados[0].data,
@@ -341,6 +345,8 @@ class Backtest {
         nome: this.perfil.nome,
         dias_avaliaveis: diasAvaliaveis,
         sinais: sinais.length,
+        compra_atual: avaliacaoAtual.compra,
+        etapas_atuais: avaliacaoAtual.etapas,
         horizontes,
         operacoes: {
           fechadas: 0,
@@ -351,7 +357,15 @@ class Backtest {
           ordem_pendente: null,
           saida_disponivel: false
         },
-        acumulacao: this.simularAcumulacao(confirmacoes)
+        acumulacao
+      },
+      graficos: {
+        precos: this.dados.map(item => ({
+          data: item.data,
+          valor: item.close,
+          compra: datasCompras.has(item.data)
+        })),
+        patrimonio: acumulacao.serie_patrimonio
       }
     };
   }
@@ -378,6 +392,7 @@ class Backtest {
     let mesAnterior = null;
     let mesesComAporte = 0;
     const compras = [];
+    const seriePatrimonio = [];
     for (let indice = 0; indice < this.dados.length; indice += 1) {
       const item = this.dados[indice];
       const [ano, mes] = item.data.split("-").map(Number);
@@ -389,21 +404,28 @@ class Backtest {
         mesesComAporte += mesesPulados;
       }
       mesAnterior = mesAtual;
-      if (!diasCompra.has(indice) || caixa <= 0) continue;
-      const unidadesBrutas = caixa / (item.cambioAbertura * item.open);
-      const compradas = Math.floor(unidadesBrutas / incremento) * incremento;
-      if (compradas <= 0) continue;
-      const valorBrl = compradas * item.cambioAbertura * item.open;
-      unidades += compradas;
-      totalInvestido += valorBrl;
-      compras.push({
+      if (diasCompra.has(indice) && caixa > 0) {
+        const unidadesBrutas = caixa / (item.cambioAbertura * item.open);
+        const compradas = Math.floor(unidadesBrutas / incremento) * incremento;
+        if (compradas > 0) {
+          const valorBrl = compradas * item.cambioAbertura * item.open;
+          unidades += compradas;
+          totalInvestido += valorBrl;
+          compras.push({
+            data: item.data,
+            valor_brl: valorBrl,
+            preco_cotacao: item.open,
+            cambio_brl: item.cambioAbertura,
+            unidades: compradas
+          });
+          caixa = Math.max(0, caixa - valorBrl);
+        }
+      }
+      seriePatrimonio.push({
         data: item.data,
-        valor_brl: valorBrl,
-        preco_cotacao: item.open,
-        cambio_brl: item.cambioAbertura,
-        unidades: compradas
+        aportado_brl: totalAportado,
+        patrimonio_brl: unidades * item.close * item.cambioFechamento + caixa
       });
-      caixa = Math.max(0, caixa - valorBrl);
     }
     const ultima = this.dados[this.dados.length - 1];
     const valorPosicao = unidades * ultima.close * ultima.cambioFechamento;
@@ -423,7 +445,9 @@ class Backtest {
       valorizacao_brl: patrimonio - totalAportado,
       valorizacao_percentual: (patrimonio / totalAportado - 1) * 100,
       compras: compras.length,
-      ultimas_compras: compras.slice(-5)
+      ultimas_compras: compras.slice(-5),
+      datas_compras: compras.map(item => item.data),
+      serie_patrimonio: seriePatrimonio
     };
   }
 

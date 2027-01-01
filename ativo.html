@@ -7,7 +7,7 @@
   <script src="app.js?v=6"></script>
   <script src="estrategias_ui.js?v=2"></script>
   <script src="backtest.js?v=6"></script>
-  <script src="backtest_ui.js?v=9"></script>
+  <script src="backtest_ui.js?v=10"></script>
   <style>
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
@@ -52,8 +52,26 @@
     .grafico-compra { fill: var(--green); stroke: var(--bg); stroke-width: 1; }
     .grafico-backtest [data-dica] { cursor: pointer; }
     .grafico-backtest [data-dica]:focus-visible { outline: 2px solid #fff; }
-    .grafico-dica { position: absolute; z-index: 3; max-width: min(380px, 85%); max-height: 55vh; overflow-y: auto; padding: 10px 12px; border: 1px solid #596a7d; border-radius: 8px; background: #101923; color: #f0f6fc; box-shadow: 0 8px 24px #0008; font-size: 0.8rem; line-height: 1.5; white-space: pre-line; transform: translateX(-50%); }
+    .grafico-dica { position: absolute; z-index: 3; width: min(300px, 85%); max-height: 55vh; overflow-y: auto; box-sizing: border-box; padding: 12px 14px; border: 1px solid #415267; border-radius: 12px; background: #111c28; color: #f0f6fc; box-shadow: 0 12px 30px #0009; font-size: 0.8rem; line-height: 1.4; pointer-events: none; transform: translateX(-50%); }
     .grafico-dica[hidden] { display: none; }
+    .grafico-dica-titulo { display: flex; justify-content: space-between; gap: 12px; font-size: 0.86rem; }
+    .grafico-dica-titulo span, .grafico-dica-acao, .grafico-estado-texto { color: #a7b5c5; font-weight: normal; }
+    .backtest-perfil .grafico-dica p { margin: 8px 0 0; }
+    .backtest-perfil .grafico-resumo-etapas { display: grid; gap: 7px; margin: 10px 0; padding: 10px 0; border-top: 1px solid #344355; border-bottom: 1px solid #344355; list-style: none; }
+    .grafico-resumo-etapas li { display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; gap: 7px; align-items: center; }
+    .grafico-resumo-etapas small { display: block; color: #a7b5c5; font-size: 0.72rem; }
+    .grafico-estado { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-weight: bold; }
+    .grafico-estado.atendida { color: #6de39a; background: #1d4634; }
+    .grafico-estado.nao-atendida { color: #ff9a9a; background: #50292e; }
+    .grafico-estado.indisponivel { color: #c4cfdb; background: #344355; }
+    .grafico-estado-texto { font-size: 0.72rem; white-space: nowrap; }
+    .grafico-detalhes { width: min(600px, 90vw); max-height: 80vh; box-sizing: border-box; margin: auto; border: 1px solid #596a7d; border-radius: 14px; background: #111c28; color: #f0f6fc; box-shadow: 0 18px 50px #0009; }
+    .grafico-detalhes::backdrop { background: #000a; }
+    .grafico-fechar { float: right; padding: 2px 9px; font-size: 1.3rem; line-height: 1; }
+    .grafico-detalhes h3 { margin: 4px 38px 12px 0; }
+    .grafico-detalhe-etapa { padding: 10px 0; border-top: 1px solid #344355; }
+    .grafico-detalhe-etapa h4 { margin: 0; }
+    .grafico-detalhe-etapa h4 span { color: #a7b5c5; font-size: 0.8rem; font-weight: normal; }
     .legenda-grafico { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 0.82rem; }
     .legenda-grafico span { display: inline-flex; align-items: center; gap: 6px; }
     .legenda-grafico i { display: inline-block; width: 14px; height: 3px; background: var(--cor-serie); }

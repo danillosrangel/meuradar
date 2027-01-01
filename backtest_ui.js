@@ -296,6 +296,20 @@ function renderizarEtapasBacktest(etapas) {
   }).join("")}</div><p class="etapas-ajuda">Passe o mouse ou selecione uma condição para ver detalhes.</p>`;
 }
 
+function temposRegraBacktest(regra) {
+  if (!regra) return [];
+  if (regra.tipo === "grupo") return regra.condicoes.flatMap(temposRegraBacktest);
+  return regra.tempo ? [regra.tempo] : [];
+}
+
+function ordenarEtapasGatilho(etapas) {
+  const ordem = { "1mo": 3, "1wk": 2, "1d": 1 };
+  return etapas.map((etapa, indice) => {
+    const tempos = [...new Set(temposRegraBacktest(etapa.resultado))].sort((a, b) => (ordem[b] || 0) - (ordem[a] || 0));
+    return { etapa, indice, tempos, prioridade: Math.max(0, ...tempos.map(tempo => ordem[tempo] || 0)) };
+  }).sort((a, b) => b.prioridade - a.prioridade || a.indice - b.indice);
+}
+
 function renderizarGraficosBacktest(backtest) {
   const graficos = backtest.graficos;
   if (!graficos || !Array.isArray(graficos.precos) || !Array.isArray(graficos.patrimonio)) {
@@ -320,22 +334,43 @@ function renderizarGraficosBacktest(backtest) {
     const data = /^\d{4}-\d{2}-\d{2}$/.test(item.data)
       ? item.data.split("-").reverse().join("/") : item.data;
     const etapasGatilho = item.etapas_gatilho || [];
-    const etapas = etapasGatilho.map(etapa => {
-      const icone = etapa.atendida === true ? "✓" : etapa.atendida === false ? "✕" : "?";
-      const nome = `${icone} ${etapa.nome}`;
-      return etapa.resultado ? `${nome}\n${detalhesRegraBacktest(etapa.resultado)}` : nome;
-    }).join("\n\n");
+    const etapas = ordenarEtapasGatilho(etapasGatilho);
+    const rotulosTempo = { "1mo": "Mensal", "1wk": "Semanal", "1d": "Diário" };
+    const estado = atendida => atendida === true ? "Atendida" : atendida === false ? "Não atendida" : "Indisponível";
+    const classeEstado = atendida => atendida === true ? "atendida" : atendida === false ? "nao-atendida" : "indisponivel";
+    const resumoEtapas = etapas.map(({ etapa, tempos }) => {
+      const icone = etapa.atendida === true ? "✓" : etapa.atendida === false ? "×" : "?";
+      const tempo = tempos.map(item => rotulosTempo[item] || item).join(" · ");
+      return `<li><span class="grafico-estado ${classeEstado(etapa.atendida)}" aria-hidden="true">${icone}</span>` +
+        `<span>${escaparEstrategia(etapa.nome)}${tempo ? `<small>${escaparEstrategia(tempo)}</small>` : ""}</span>` +
+        `<span class="grafico-estado-texto">${estado(etapa.atendida)}</span></li>`;
+    }).join("");
     const detalhesAntigos = backtest.versao === 3 || etapasGatilho.some(etapa => !etapa.resultado)
-      ? "\nAtualize o teste para ver os valores históricos dos pré-requisitos." : "";
-    const contexto = etapas ? `\n\nCondições na data do gatilho:\n${etapas}${detalhesAntigos}` : detalhesAntigos;
+      ? "<p>Atualize o teste para ver os valores históricos dos pré-requisitos.</p>" : "";
+    const detalhesEtapas = etapas.map(({ etapa, tempos }) => `<section class="grafico-detalhe-etapa">
+      <h4>${escaparEstrategia(etapa.nome)} <span>${escaparEstrategia(tempos.map(item => rotulosTempo[item] || item).join(" · "))} · ${estado(etapa.atendida)}</span></h4>
+      ${etapa.resultado ? `<ul>${renderizarResultadoRegra(etapa.resultado)}</ul>` : ""}
+    </section>`).join("");
     const compra = item.detalhes_compra;
-    return {
-      gatilho: `Sinal confirmado · ${data}${contexto}`,
-      isolado: `Gatilho isolado · ${data}\nPré-requisitos não confirmados${contexto}`,
-      compra: compra
-        ? `Compra · ${data}\nPreço: ${numero(compra.preco_cotacao)} ${backtest.resultado.acumulacao.moeda_cotacao}\nInvestido: ${moeda(compra.valor_brl)} · ${numero(compra.unidades)} unidades\nRetorno até ${backtest.fim.split("-").reverse().join("/")}: ${moeda(compra.rentabilidade_brl)} (${numero(compra.rentabilidade_percentual)}%)${contexto}`
-        : `Compra · ${data}${contexto}`
+    const compraResumo = compra ? `Investido: ${moeda(compra.valor_brl)} · Retorno: ${numero(compra.rentabilidade_percentual)}%` : "";
+    const compraDetalhes = compra
+      ? `<p>Preço: ${escaparEstrategia(numero(compra.preco_cotacao))} ${escaparEstrategia(backtest.resultado.acumulacao.moeda_cotacao)}<br>
+        Investido: ${escaparEstrategia(moeda(compra.valor_brl))} · ${escaparEstrategia(numero(compra.unidades))} unidades<br>
+        Retorno até ${escaparEstrategia(backtest.fim.split("-").reverse().join("/"))}: ${escaparEstrategia(moeda(compra.rentabilidade_brl))} (${escaparEstrategia(numero(compra.rentabilidade_percentual))}%)</p>`
+      : "";
+    const criarDica = (titulo, compraSelecionada = false) => {
+      const cabecalho = `${titulo} · ${data}`;
+      const resumo = `<strong class="grafico-dica-titulo">${escaparEstrategia(titulo)} <span>${escaparEstrategia(data)}</span></strong>` +
+        (compraSelecionada && compraResumo ? `<p>${escaparEstrategia(compraResumo)}</p>` : "") +
+        (resumoEtapas ? `<ul class="grafico-resumo-etapas">${resumoEtapas}</ul>` : "") +
+        `<small class="grafico-dica-acao">Clique para ver detalhes →</small>`;
+      const detalhes = `<h3>${escaparEstrategia(cabecalho)}</h3>` +
+        (compraSelecionada ? compraDetalhes : "") +
+        `<p>Condições na data do gatilho</p>${detalhesEtapas}${detalhesAntigos}`;
+      const estados = etapas.map(({ etapa }) => `${etapa.nome}: ${estado(etapa.atendida)}`).join(". ");
+      return { resumo, detalhes, rotulo: `${cabecalho}. ${estados}${estados ? ". " : ""}Abra para ver detalhes.` };
     };
+    return { gatilho: criarDica("Sinal confirmado"), isolado: criarDica("Gatilho isolado"), compra: criarDica("Compra", true) };
   });
   const linhas = renderizarGraficoSvg(
     "Preço, gatilhos e compras simuladas",
@@ -364,7 +399,7 @@ function renderizarGraficosBacktest(backtest) {
   );
   return `<section class="graficos-backtest" aria-label="Gráficos do backtest">
     <h4>Visualização do backtest</h4>
-    <p>Passe o mouse ou selecione um ponto para ver detalhes. O gatilho isolado não gera compra; o sinal exige todas as etapas. Compras usam o fechamento do novo sinal, quando há caixa suficiente.</p>
+    <p>Passe o mouse sobre um ponto para ver o resumo e clique para abrir os detalhes. O gatilho isolado não gera compra; o sinal exige todas as etapas. Compras usam o fechamento do novo sinal, quando há caixa suficiente.</p>
     ${linhas}${evolucaoPatrimonial}
   </section>`;
 }
@@ -402,15 +437,15 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
     ).filter(Boolean).join(" ");
     return pontos ? `<polyline points="${pontos}" fill="none" stroke="${cores[indiceSerie]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "";
   }).join("");
-  const atributosDica = texto => `tabindex="0" data-dica="${escaparEstrategia(texto)}" aria-label="${escaparEstrategia(texto)}"`;
+  const atributosDica = dica => `tabindex="0" role="button" aria-haspopup="dialog" data-dica="${escaparEstrategia(dica.resumo)}" data-detalhes="${escaparEstrategia(dica.detalhes)}" aria-label="${escaparEstrategia(dica.rotulo)}"`;
   const pontosGatilho = (marcadores[0] || []).map((gatilho, indice) => gatilho
-    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho" ${atributosDica(dicas[indice].gatilho)}><title>${escaparEstrategia(dicas[indice].gatilho)}</title></circle>`
+    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho" ${atributosDica(dicas[indice].gatilho)}></circle>`
     : "").join("");
   const pontosIsolados = (marcadores[2] || []).map((gatilho, indice) => gatilho
-    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho-isolado" ${atributosDica(dicas[indice].isolado)}><title>${escaparEstrategia(dicas[indice].isolado)}</title></circle>`
+    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho-isolado" ${atributosDica(dicas[indice].isolado)}></circle>`
     : "").join("");
   const pontosCompra = (marcadores[1] || []).map((preco, indice) => Number.isFinite(preco)
-    ? `<path d="M ${x(indice)} ${y(preco)} l -7 -12 h 14 Z" class="grafico-compra" ${atributosDica(dicas[indice].compra)}><title>${escaparEstrategia(dicas[indice].compra)}</title></path>`
+    ? `<path d="M ${x(indice)} ${y(preco)} l -7 -12 h 14 Z" class="grafico-compra" ${atributosDica(dicas[indice].compra)}></path>`
     : "").join("");
   const legenda = nomesSeries.map((nome, indice) =>
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
@@ -420,21 +455,24 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
   const ultimo = escaparEstrategia(datas[datas.length - 1]);
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
-    <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${escaparEstrategia(titulo)}">
+    <svg viewBox="0 0 ${largura} ${altura}" role="${marcadores.length ? "group" : "img"}" aria-label="${escaparEstrategia(titulo)}">
       <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosIsolados}${pontosGatilho}${pontosCompra}
       <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
-    </svg><div class="grafico-dica" tabindex="0" hidden></div><div class="legenda-grafico">${legenda}</div>
+    </svg><div class="grafico-dica" tabindex="0" hidden></div>
+    <dialog class="grafico-detalhes" aria-label="Detalhes do ponto"><button type="button" class="grafico-fechar" aria-label="Fechar detalhes">×</button><div class="grafico-detalhes-conteudo"></div></dialog>
+    <div class="legenda-grafico">${legenda}</div>
   </figure>`;
 }
 
 function instalarDicasGrafico(container) {
   for (const figura of container.querySelectorAll(".grafico-backtest")) {
     const dica = figura.querySelector(".grafico-dica");
+    const dialogo = figura.querySelector(".grafico-detalhes");
     const mostrar = evento => {
       const ponto = evento.target.closest("[data-dica]");
-      if (!ponto) return;
-      dica.textContent = ponto.dataset.dica;
+      if (!ponto || dialogo.open) return;
+      dica.innerHTML = ponto.dataset.dica;
       dica.hidden = false;
       const area = figura.getBoundingClientRect();
       const alvo = ponto.getBoundingClientRect();
@@ -452,8 +490,30 @@ function instalarDicasGrafico(container) {
     figura.addEventListener("focusout", evento => {
       if (!figura.contains(evento.relatedTarget) && !figura.matches(":hover")) dica.hidden = true;
     });
+    const abrir = ponto => {
+      dica.hidden = true;
+      dialogo.querySelector(".grafico-detalhes-conteudo").innerHTML = ponto.dataset.detalhes;
+      dialogo.showModal();
+    };
+    figura.addEventListener("click", evento => {
+      const ponto = evento.target.closest("[data-detalhes]");
+      if (ponto) abrir(ponto);
+      if (evento.target.closest(".grafico-fechar")) dialogo.close();
+    });
     figura.addEventListener("keydown", evento => {
-      if (evento.key === "Escape") dica.hidden = true;
+      if (evento.key === "Escape") {
+        if (dialogo.open) {
+          evento.preventDefault();
+          dialogo.close();
+        }
+        dica.hidden = true;
+        return;
+      }
+      const ponto = evento.target.closest("[data-detalhes]");
+      if (ponto && (evento.key === "Enter" || evento.key === " ")) {
+        evento.preventDefault();
+        abrir(ponto);
+      }
     });
   }
 }

@@ -274,7 +274,7 @@ test("preserva todos os gatilhos e compras na amostragem e suas posições no te
   assert.match(html, /Compra · dia-2/);
   assert.match(html, /Gatilho isolado · dia-3/);
   assert.match(html, /<path d="M [^ ]+ 22 l -7 -12 h 14 Z" class="grafico-compra"/);
-  const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*data-dica="Sinal confirmado · dia-1/)[1]);
+  const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*aria-label="Sinal confirmado · dia-1/)[1]);
   assert.ok(Math.abs(posicao - (78 + 664 / 999)) < 1e-9);
 });
 
@@ -287,12 +287,16 @@ test("dica de compra inclui valor investido e rentabilidade individual", () => {
   const html = contexto.renderizarGraficosBacktest(dados);
   assert.match(html, /Investido: R\$ 1\.050,00/);
   assert.match(html, /Retorno até 31\/12\/2020: R\$ 100,00/);
-  assert.match(html, /tabindex="0" data-dica=/);
+  assert.match(html, /tabindex="0" role="button" aria-haspopup="dialog" data-dica=/);
 });
 
 test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupos e dados indisponíveis", () => {
   const dados = JSON.parse(JSON.stringify(resultado));
   const etapas = [
+    { nome: "Diário", atendida: true, resultado: {
+      tipo: "RSI", periodo: 14, tempo: "1d", candle: "atual",
+      operador: "gte", valor: 50, valor_atual: 60, atendida: true
+    } },
     { nome: "Mensal", atendida: null, resultado: {
       tipo: "RSI", periodo: 14, tempo: "1mo", candle: "fechado",
       operador: "gte", valor: 45, valor_atual: null, atendida: null
@@ -302,10 +306,6 @@ test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupo
         tipo: "RSI", periodo: 14, tempo: "1wk", candle: "fechado",
         operador: "lte", valor: 55, valor_atual: 62.4, atendida: false
       }]
-    } },
-    { nome: "Diário", atendida: true, resultado: {
-      tipo: "RSI", periodo: 14, tempo: "1d", candle: "atual",
-      operador: "gte", valor: 50, valor_atual: 60, atendida: true
     } }
   ];
   dados.graficos.precos[0].gatilho_isolado = true;
@@ -319,12 +319,69 @@ test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupo
   };
   const html = contexto.renderizarGraficosBacktest(dados);
   for (const classe of ["grafico-gatilho-isolado", "grafico-gatilho", "grafico-compra"]) {
-    const dica = html.match(new RegExp(`class="${classe}"[^>]*data-dica="([^"]*)"`))[1];
-    assert.match(dica, /Indisponível: RSI 14 mensal.*valor: indisponível/);
-    assert.match(dica, /Não atendida: Qualquer condição/);
-    assert.match(dica, /RSI 14 semanal.*valor: 62,4/);
-    assert.match(dica, /RSI 14 diário.*valor: 60/);
+    const marcador = html.match(new RegExp(`class="${classe}"[^>]*`))[0];
+    const resumo = marcador.match(/data-dica="([^"]*)"/)[1];
+    const detalhes = marcador.match(/data-detalhes="([^"]*)"/)[1];
+    assert.ok(resumo.indexOf("Mensal") < resumo.indexOf("Semanal"));
+    assert.ok(resumo.indexOf("Semanal") < resumo.indexOf("Diário"));
+    assert.match(resumo, /Indisponível/);
+    assert.match(resumo, /Não atendida/);
+    assert.match(resumo, /Atendida/);
+    assert.doesNotMatch(resumo, /valor:/);
+    assert.match(detalhes, /RSI 14 mensal.*valor: indisponível/);
+    assert.match(detalhes, /Qualquer condição/);
+    assert.match(detalhes, /RSI 14 semanal.*valor: 62,4/);
+    assert.match(detalhes, /RSI 14 diário.*valor: 60/);
   }
+});
+
+test("ordena etapas de tempos mistos sem modificar a árvore e protege os nomes no HTML", () => {
+  const dados = JSON.parse(JSON.stringify(resultado));
+  dados.graficos.precos[0].etapas_gatilho = [
+    { nome: "Diário", atendida: true, resultado: { ...perfil.etapas[0].regra, atendida: true } },
+    { nome: "<img src=x>", atendida: false, resultado: {
+      tipo: "grupo", modo: "e", atendida: false, condicoes: [
+        { ...perfil.etapas[0].regra, atendida: true },
+        { ...perfil.etapas[0].regra, tempo: "1mo", atendida: false }
+      ]
+    } }
+  ];
+  const html = contexto.renderizarGraficosBacktest(dados);
+  const marcador = html.match(/class="grafico-gatilho"[^>]*/)[0];
+  const resumo = marcador.match(/data-dica="([^"]*)"/)[1];
+  assert.ok(resumo.indexOf("&amp;lt;img") < resumo.indexOf("Diário"));
+  assert.match(resumo, /Mensal · Diário/);
+  assert.doesNotMatch(html, /<img src=x>/);
+  assert.match(marcador, /Todas as condições/);
+});
+
+test("abre detalhes por clique ou teclado e fecha com Escape", () => {
+  const eventos = {};
+  const conteudo = { innerHTML: "" };
+  const dica = { hidden: true };
+  const dialogo = {
+    open: false, querySelector: () => conteudo,
+    showModal() { this.open = true; },
+    close() { this.open = false; }
+  };
+  const figura = {
+    querySelector: seletor => seletor === ".grafico-dica" ? dica : dialogo,
+    addEventListener: (tipo, callback) => { eventos[tipo] = callback; }
+  };
+  contexto.instalarDicasGrafico({ querySelectorAll: () => [figura] });
+  const ponto = { dataset: { detalhes: "<p>Detalhes históricos</p>" }, closest: seletor => seletor === "[data-detalhes]" ? ponto : null };
+  eventos.click({ target: ponto });
+  assert.equal(dialogo.open, true);
+  assert.equal(conteudo.innerHTML, "<p>Detalhes históricos</p>");
+  let prevenido = false;
+  eventos.keydown({ key: "Escape", target: ponto, preventDefault() { prevenido = true; } });
+  assert.equal(dialogo.open, false);
+  assert.equal(prevenido, true);
+  eventos.keydown({ key: "Enter", target: ponto, preventDefault() {} });
+  assert.equal(dialogo.open, true);
+  eventos.keydown({ key: "Escape", target: ponto, preventDefault() {} });
+  eventos.keydown({ key: " ", target: ponto, preventDefault() {} });
+  assert.equal(dialogo.open, true);
 });
 
 test("gráficos e análise do agente avisam quando o histórico não tem operações", () => {

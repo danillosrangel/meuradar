@@ -67,17 +67,6 @@ test("K acima do D trava a compra e registra cada cruzamento", () => {
   ]);
 });
 
-test("cruzamento vindo de baixo exige que K estivesse abaixo do limite", () => {
-  const regra = { tipo: "SRSI_K", periodo: 3, tempo: "1d", candle: "fechado", operador: "cruza_acima_de_baixo", valor: 20 };
-  const motor = new Backtest(criarHistorico(5), { ...perfil, etapas: [{ nome: "Fundo", regra }] }, config);
-  const k = [10, 30, 15, 25, 60];
-  motor.calcularIndicadores = () => ({ RSI: k, SRSI_K: k, SRSI_D: [15, 20, 25, 30, 40] });
-
-  // Índice 1 cruza saindo de 10; no 4 o cruzamento parte de 25, acima do limite.
-  assert.deepEqual(k.map((_, indice) => motor.avaliarRegra(regra, indice).atendida),
-    [null, true, false, false, false]);
-});
-
 test("confirmação semanal libera o gatilho somente dentro da validade", () => {
   const regra = tempo => ({ tipo: "RSI", periodo: 3, tempo, candle: "fechado", operador: "gte", valor: 50 });
   const motor = new Backtest(criarHistorico(45), { ...perfil, etapas: [

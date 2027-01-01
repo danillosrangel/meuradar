@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_11",
+      "revisao": "confluencia_acumulacao_12",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -24,11 +24,11 @@
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "Último cruzamento do StochRSI mensal para cima libera o semanal e o diário. Para baixo, só monitora até surgir o sinal semanal de fundo: K semanal cruzando D para cima vindo de baixo de 20.",
-          "exemplo": "Mensal cruzou para baixo: sem compra. Semanas depois o K semanal sai de 8 cruzando D para cima: compra liberada.",
+          "descricao": "Exige as duas condições em candle fechado: último cruzamento do StochRSI mensal para cima e K mensal até 30.",
+          "exemplo": "K cruzou D para cima e está em 22: libera o semanal e o diário. Em 45, ou com o último cruzamento para baixo, só monitora.",
           "regra": {
             "tipo": "grupo",
-            "modo": "ou",
+            "modo": "e",
             "condicoes": [
               {
                 "tipo": "SRSI_K",
@@ -40,105 +40,64 @@
               {
                 "tipo": "SRSI_K",
                 "periodo": 14,
-                "tempo": "1wk",
+                "tempo": "1mo",
                 "candle": "fechado",
-                "operador": "cruza_acima_de_baixo",
-                "valor": 20
+                "operador": "lte",
+                "valor": 30
               }
             ]
           }
         },
         {
           "nome": "Correção semanal",
-          "descricao": "StochRSI K semanal menor que 40, ou o sinal semanal de fundo, em candle fechado.",
+          "descricao": "StochRSI K semanal menor que 40, em candle fechado.",
           "exemplo": "K 32 no semanal libera o gatilho diário.",
           "regra": {
-            "tipo": "grupo",
-            "modo": "ou",
-            "condicoes": [
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1wk",
-                "candle": "fechado",
-                "operador": "lt",
-                "valor": 40
-              },
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1wk",
-                "candle": "fechado",
-                "operador": "cruza_acima_de_baixo",
-                "valor": 20
-              }
-            ]
+            "tipo": "SRSI_K",
+            "periodo": 14,
+            "tempo": "1wk",
+            "candle": "fechado",
+            "operador": "lt",
+            "valor": 40
           }
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e           K cruzando D para cima. Com o mensal para baixo, o sinal semanal de fundo compra na própria confirmação.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30. Ou, com o mensal para baixo, o K semanal sai de 8 cruzando D para cima.",
+          "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e K cruzando D para cima no diário.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
-            "modo": "ou",
+            "modo": "e",
             "condicoes": [
               {
-                "tipo": "grupo",
-                "modo": "e",
-                "condicoes": [
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "atual",
-                    "operador": "lte",
-                    "valor": 45
-                  },
-                  {
-                    "tipo": "RSI",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "atual",
-                    "operador": "lt",
-                    "valor": 50
-                  },
-                  {
-                    "tipo": "RSI",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "atual",
-                    "operador": "sobe"
-                  },
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "atual",
-                    "operador": "cruza_acima"
-                  }
-                ]
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "lte",
+                "valor": 45
               },
               {
-                "tipo": "grupo",
-                "modo": "e",
-                "condicoes": [
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1mo",
-                    "candle": "fechado",
-                    "operador": "abaixo_d"
-                  },
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1wk",
-                    "candle": "fechado",
-                    "operador": "cruza_acima_de_baixo",
-                    "valor": 20
-                  }
-                ]
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "lt",
+                "valor": 50
+              },
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "sobe"
+              },
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "cruza_acima"
               }
             ]
           }

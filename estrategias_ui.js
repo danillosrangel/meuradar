@@ -19,13 +19,9 @@ function textoRegra(regra) {
       ? regra.valor_atual.toLocaleString("pt-BR", { maximumFractionDigits: 1 })
       : regra.valor_atual;
   const nome = `${nomes[regra.tipo] || regra.tipo} ${regra.periodo} ${tempos[regra.tempo] || regra.tempo} (${regra.candle === "fechado" ? "fechado" : "atual"})`;
-  if (["acima_d", "abaixo_d"].includes(regra.operador)) {
-    const ultimo = typeof regra.atendida !== "boolean" ? "indisponível"
-      : regra.atendida === (regra.operador === "acima_d") ? "para cima" : "para baixo";
+  if (regra.operador === "acima_d") {
+    const ultimo = regra.atendida === true ? "para cima" : regra.atendida === false ? "para baixo" : "indisponível";
     return `${nome} — último cruzamento de K com D: ${ultimo}`;
-  }
-  if (regra.operador === "cruza_acima_de_baixo") {
-    return `${nome} cruza D para cima vindo de baixo de ${regra.valor} — valor: ${valor}`;
   }
   return `${nome} ${operadores[regra.operador] || regra.operador} ${limite} — valor: ${valor}`;
 }
@@ -56,9 +52,8 @@ function encadearEtapas(etapas) {
   return etapas.map((etapa, indice) => {
     const tempos = [...new Set(temposRegra(etapa.resultado || etapa.regra))]
       .sort((a, b) => (ordem[b] || 0) - (ordem[a] || 0));
-    // Etapas mistas contam pelo menor tempo que usam; o maior desempata.
-    return { etapa, indice, tempos, menor: ordem[tempos[tempos.length - 1]] || 0, maior: ordem[tempos[0]] || 0 };
-  }).sort((a, b) => b.menor - a.menor || b.maior - a.maior || a.indice - b.indice).map(item => {
+    return { etapa, indice, tempos, prioridade: ordem[tempos[0]] || 0 };
+  }).sort((a, b) => b.prioridade - a.prioridade || a.indice - b.indice).map(item => {
     const elo = { ...item, bloqueadaPor };
     const atendida = item.etapa.resultado ? item.etapa.resultado.atendida : item.etapa.atendida;
     if (atendida !== true) bloqueadaPor = bloqueadaPor || item.etapa.nome || `Etapa ${item.indice + 1}`;
@@ -100,15 +95,14 @@ function renderizarResultadosEstrategias(resultados, config) {
 
 const TIPOS_REGRAS = {
   RSI: { rotulo: "RSI", operadores: ["gt", "gte", "lt", "lte", "between", "sobe", "cai"] },
-  SRSI_K: { rotulo: "StochRSI K", operadores: ["gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo", "cruza_acima_de_baixo", "acima_d", "abaixo_d"] },
+  SRSI_K: { rotulo: "StochRSI K", operadores: ["gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo", "acima_d"] },
   SRSI_D: { rotulo: "StochRSI D", operadores: ["gt", "gte", "lt", "lte", "between"] },
   DIVERGENCIA_RSI: { rotulo: "Divergência RSI", operadores: ["alta", "baixa"] }
 };
 const ROTULOS_OPERADORES = {
   gt: "Maior que", gte: "Maior ou igual a", lt: "Menor que", lte: "Menor ou igual a",
   between: "Entre", sobe: "Subindo", cai: "Caindo",
-  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo",     acima_d: "Último cruzamento para cima", abaixo_d: "Último cruzamento para baixo",
-  cruza_acima_de_baixo: "K cruza D para cima vindo de baixo de",
+  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo", acima_d: "Último cruzamento para cima",
   alta: "De alta", baixa: "De baixa"
 };
 let estrategiasEdicao = [];
@@ -141,7 +135,7 @@ function renderizarEditorRegra(regra, caminho, profundidade = 0) {
   const operadores = Object.fromEntries(TIPOS_REGRAS[regra.tipo].operadores.map(op => [op, ROTULOS_OPERADORES[op]]));
   const limites = regra.operador === "between"
     ? campoEstrategia(caminho, "min", regra.min, "Mínimo", "number") + campoEstrategia(caminho, "max", regra.max, "Máximo", "number")
-    : ["gt", "gte", "lt", "lte", "cruza_acima_de_baixo"].includes(regra.operador)
+    : ["gt", "gte", "lt", "lte"].includes(regra.operador)
       ? campoEstrategia(caminho, "valor", regra.valor, "Valor", "number") : "";
   return `<div class="campos-regra-estrategia">
     <label>Indicador<select data-caminho="${caminho}" data-campo="tipo">${opcoesEstrategia(Object.fromEntries(Object.entries(TIPOS_REGRAS).map(([id, tipo]) => [id, tipo.rotulo])), regra.tipo)}</select></label>
@@ -205,7 +199,7 @@ function validarEditorEstrategias() {
         throw new Error("Período deve estar entre 2 e 1000.");
       if (regra.operador === "between" && (!Number.isFinite(regra.min) || !Number.isFinite(regra.max) || regra.min > regra.max))
         throw new Error("Revise os limites da condição.");
-      if (["gt", "gte", "lt", "lte", "cruza_acima_de_baixo"].includes(regra.operador) && !Number.isFinite(regra.valor))
+      if (["gt", "gte", "lt", "lte"].includes(regra.operador) && !Number.isFinite(regra.valor))
         throw new Error("Informe um valor para a condição.");
     }
   };
@@ -240,7 +234,6 @@ function instalarEditorEstrategias(config) {
         if (campo === "tipo" || campo === "operador") {
           if (objeto.operador === "between") { objeto.min = 0; objeto.max = 100; }
           if (["gt", "gte", "lt", "lte"].includes(objeto.operador)) objeto.valor = 0;
-          if (objeto.operador === "cruza_acima_de_baixo") objeto.valor = 20;
           renderizarEditorEstrategias();
         }
       };

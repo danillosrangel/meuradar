@@ -275,13 +275,13 @@ class Backtest {
         lte: () => valor <= regra.valor,
         between: () => regra.min <= valor && valor <= regra.max
       }[regra.operador]();
-    } else if (["acima_d", "abaixo_d"].includes(regra.operador)) {
+    } else if (regra.operador === "acima_d") {
       const k = indicadores.SRSI_K;
       const d = indicadores.SRSI_D;
       // Empate não é cruzamento: vale o lado do último candle em que K e D diferiram.
       for (let i = indice; i >= 0 && k[i] !== null && d[i] !== null; i -= 1) {
         if (Math.abs(k[i] - d[i]) > 1e-9) {
-          atendida = (k[i] > d[i]) === (regra.operador === "acima_d");
+          atendida = k[i] > d[i];
           break;
         }
       }
@@ -290,14 +290,13 @@ class Backtest {
       if (anterior !== null && Number.isFinite(anterior)) {
         atendida = regra.operador === "sobe" ? valor > anterior : valor < anterior;
       }
-    } else if (["cruza_acima", "cruza_abaixo", "cruza_acima_de_baixo"].includes(regra.operador)) {
+    } else if (["cruza_acima", "cruza_abaixo"].includes(regra.operador)) {
       const k = indicadores.SRSI_K;
       const d = indicadores.SRSI_D;
       if (indice > 0 && k[indice - 1] !== null && d[indice - 1] !== null && d[indice] !== null) {
-        atendida = regra.operador === "cruza_abaixo"
-          ? k[indice - 1] >= d[indice - 1] && valor < d[indice]
-          : k[indice - 1] <= d[indice - 1] && valor > d[indice] &&
-            (regra.operador === "cruza_acima" || k[indice - 1] < regra.valor);
+        atendida = regra.operador === "cruza_acima"
+          ? k[indice - 1] <= d[indice - 1] && valor > d[indice]
+          : k[indice - 1] >= d[indice - 1] && valor < d[indice];
       }
     }
     return { ...regra, atendida, valor_atual: valor };
@@ -352,9 +351,8 @@ class Backtest {
     const regras = new Map();
     const visitar = regra => {
       if (regra.tipo === "grupo") regra.condicoes.forEach(visitar);
-      else if (["acima_d", "abaixo_d"].includes(regra.operador)) {
-        // "Abaixo" usa o mesmo cruzamento, então registra pelo lado de cima.
-        regras.set(`${regra.tempo}:${regra.periodo}:${regra.candle}`, { ...regra, operador: "acima_d" });
+      else if (regra.operador === "acima_d") {
+        regras.set(`${regra.tempo}:${regra.periodo}:${regra.candle}`, regra);
       }
     };
     this.perfil.etapas.forEach(etapa => visitar(etapa.regra));

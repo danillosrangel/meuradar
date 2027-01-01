@@ -328,6 +328,15 @@ test("gráfico com patrimônio constante mostra apenas o valor real no eixo", ()
   assert.doesNotMatch(contexto.renderizarGraficosBacktest(dados), /As linhas do patrimônio e do total aportado coincidem/);
 });
 
+test("eixo marca viradas de mês e usa datas completas em períodos curtos", () => {
+  const rotulos = datas => [...contexto.renderizarEixoDatas(datas, indice => indice, 0, 10)
+    .matchAll(/>([^<]+)<\/text>/g)].map(item => item[1]);
+  assert.deepEqual(rotulos(["2023-12-01", "2023-12-31"]), ["01/12/2023", "31/12/2023"]);
+  const cincoAnos = Array.from({ length: 60 }, (_, indice) =>
+    `${2022 + Math.floor(indice / 12)}-${String(indice % 12 + 1).padStart(2, "0")}-03`);
+  assert.deepEqual(rotulos(cincoAnos).slice(0, 3), ["jul/22", "jan/23", "jul/23"]);
+});
+
 test("desenha os indicadores por tempo gráfico, com o semanal visível", () => {
   const dados = JSON.parse(JSON.stringify(resultado));
   assert.match(contexto.renderizarGraficosBacktest(dados), /Execute o teste novamente para ver os indicadores/);

@@ -454,6 +454,35 @@ function renderizarGraficosBacktest(backtest) {
 
 const AREA_GRAFICO = { largura: 760, esquerda: 78, direita: 18 };
 
+const formatarDataGrafico = data => data.split("-").reverse().join("/");
+
+function renderizarEixoDatas(datas, x, topo, base) {
+  const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const mes = data => Number(data.slice(0, 4)) * 12 + Number(data.slice(5, 7)) - 1;
+  const intervalo = mes(datas[datas.length - 1]) - mes(datas[0]);
+  const passo = [1, 2, 3, 6, 12].find(item => intervalo / item <= 10) || 24;
+  let marcas = datas.map((data, indice) => indice && mes(data) !== mes(datas[indice - 1]) && mes(data) % passo === 0
+    ? { indice, rotulo: `${meses[mes(data) % 12]}/${data.slice(2, 4)}`, ancora: "middle" } : null
+  ).filter(Boolean);
+  // Períodos curtos não têm viradas de mês suficientes.
+  if (marcas.length < 2) {
+    marcas = [[0, "start"], [datas.length - 1, "end"]]
+      .map(([indice, ancora]) => ({ indice, ancora, rotulo: formatarDataGrafico(datas[indice]) }));
+  }
+  return marcas.map(({ indice, rotulo, ancora }) =>
+    `<line x1="${x(indice)}" y1="${topo}" x2="${x(indice)}" y2="${base}" class="grafico-grade-data"/>` +
+    `<text x="${x(indice)}" y="${base + 18}" text-anchor="${ancora}" class="grafico-eixo">${escaparEstrategia(rotulo)}</text>`
+  ).join("");
+}
+
+function renderizarLeituras(indices, x, altura, descrever) {
+  return indices.map((indice, posicao) => {
+    const inicio = posicao ? (x(indices[posicao - 1]) + x(indice)) / 2 : x(indice);
+    const fim = posicao < indices.length - 1 ? (x(indice) + x(indices[posicao + 1])) / 2 : x(indice);
+    return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${escaparEstrategia(descrever(indice))}</title></rect>`;
+  }).join("");
+}
+
 function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
   if (!indicadores?.length) {
     return "<p>Execute o teste novamente para ver os indicadores da estratégia.</p>";
@@ -483,17 +512,15 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
       .filter(({ gatilho, indice }) => gatilho && Number.isFinite(valores[indice]))
       .map(({ indice }) => `<circle cx="${x(indice)}" cy="${y(valores[indice])}" r="3.5" class="grafico-ponto-gatilho"/>`)
     ).join("");
-    const leituras = exibidos.map((indice, posicao) => {
-      const inicio = posicao ? (x(exibidos[posicao - 1]) + x(indice)) / 2 : x(indice);
-      const fim = posicao < exibidos.length - 1 ? (x(indice) + x(exibidos[posicao + 1])) / 2 : x(indice);
-      const data = precos[indice].data.split("-").reverse().join("/");
+    const leituras = renderizarLeituras(exibidos, x, altura, indice => {
       const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
       const sinal = precos[indice].compra ? " · Compra" : precos[indice].gatilho ? " · Sinal confirmado" : "";
-      return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${data} · ${valores}${sinal}</title></rect>`;
-    }).join("");
+      return `${formatarDataGrafico(precos[indice].data)} · ${valores}${sinal}`;
+    });
+    const eixo = renderizarEixoDatas(precos.map(item => item.data), x, y(100), y(0));
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
     return `<p class="grafico-indicador-nome">${nome} ${legenda}</p>
-      <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${nome}">${grade}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
+      <svg viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
   };
   const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
     .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));
@@ -574,14 +601,15 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
   ).join("") + (marcadores.length
     ? '<span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
-  const primeiro = escaparEstrategia(datas[0]);
-  const ultimo = escaparEstrategia(datas[datas.length - 1]);
+  const indices = datas.map((_, indice) => indice);
+  const eixo = renderizarEixoDatas(datas, x, margem.topo, altura - margem.baixo);
+  const leituras = renderizarLeituras(indices, x, altura - margem.baixo, indice =>
+    `${formatarDataGrafico(datas[indice])} · ${nomesSeries.map((nome, serie) =>
+      `${nome}: ${Number.isFinite(series[serie][indice]) ? formatarValor(series[serie][indice]) : "—"}`).join(" · ")}`);
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
     <svg viewBox="0 0 ${largura} ${altura}" role="${marcadores.length ? "group" : "img"}" aria-label="${escaparEstrategia(titulo)}">
-      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosLiberacao}${pontosGatilho}${pontosCompra}
-      <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
-      <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
+      <title>${escaparEstrategia(titulo)}</title>${grade}${eixo}${polilinhas}${leituras}${pontosLiberacao}${pontosGatilho}${pontosCompra}
     </svg><div class="grafico-dica" tabindex="0" hidden></div>
     <dialog class="grafico-detalhes" aria-label="Detalhes do ponto"><button type="button" class="grafico-fechar" aria-label="Fechar detalhes">×</button><div class="grafico-detalhes-conteudo"></div></dialog>
     <div class="legenda-grafico">${legenda}</div>${filtros}${complemento}

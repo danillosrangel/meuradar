@@ -9,6 +9,9 @@
     },
     "divergencia_rsi_mtf": {
       "_revisao": "divergencia_alta_1"
+    },
+    "sobrevenda_mensal": {
+      "_revisao": "sobrevenda_mensal_1"
     }
   }
 }

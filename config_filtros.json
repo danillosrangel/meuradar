@@ -78,7 +78,7 @@
         {
           "nome": "Gatilho diário",
           "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e           K cruzando D para cima. Com o mensal para baixo, o sinal semanal de fundo compra na própria confirmação.",
-                    "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30. Ou, com o mensal para baixo, o K semanal sai de 8 cruzando D para cima.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30. Ou, com o mensal para baixo, o K semanal sai de 8 cruzando D para cima.",
           "regra": {
             "tipo": "grupo",
             "modo": "ou",

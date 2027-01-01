@@ -90,6 +90,19 @@ test("registra todos os gatilhos, mesmo sem caixa ou candle seguinte", () => {
   assert.equal(backtest.graficos.precos.filter(item => item.compra).length, 0);
 });
 
+test("capital e aporte informados alteram a simulação de acumulação", () => {
+  const historico = criarHistorico(50);
+  const simular = (capital, aporte) => new Backtest(historico, perfil, {
+    ...config,
+    simulacao_acumulacao: { capital_inicial_brl: capital, aporte_mensal_brl: aporte }
+  }).executar().resultado.acumulacao;
+  const semAporte = simular(500, 0);
+  const comAporte = simular(1000, 200);
+  assert.equal(semAporte.total_aportado_brl, 500);
+  assert.equal(comAporte.total_aportado_brl, 1200);
+  assert.notEqual(semAporte.patrimonio_final_brl, comAporte.patrimonio_final_brl);
+});
+
 test("detecta divergência clássica usando os pivôs recentes da janela", () => {
   const serie = [5, 4, 5, 6, 5, 3, 5, 6, 7]
     .map((close, indice) => ({ data: `2020-01-${String(indice + 1).padStart(2, "0")}`, close }));

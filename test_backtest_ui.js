@@ -15,7 +15,10 @@ const perfil = {
     regra: { tipo: "RSI", periodo: 14, tempo: "1d", candle: "fechado", operador: "gte", valor: 50 }
   }]
 };
-const config = { estrategias: [perfil] };
+const config = {
+  estrategias: [perfil],
+  simulacao_acumulacao: { capital_inicial_brl: 10000, aporte_mensal_brl: 3000 }
+};
 const resultado = {
   versao: 2,
   inicio: "2020-01-01",
@@ -73,6 +76,8 @@ const resultado = {
 test("renderiza botões sem executar o backtest automaticamente", () => {
   const html = contexto.renderizarBacktest(config, "acoes_b3");
   assert.match(html, /data-backtest-id="perfil_teste"/);
+  assert.match(html, /data-backtest-capital\s+value="10000"/);
+  assert.match(html, /data-backtest-aporte\s+value="3000"/);
   assert.match(html, /Testar estratégia/);
   assert.doesNotMatch(html, /R\$ 19\.000,00/);
   assert.match(contexto.renderizarBacktest({
@@ -85,12 +90,19 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   let aoClicar;
   const status = { textContent: "" };
   const saida = { innerHTML: "" };
+  const capital = { valueAsNumber: 25000, focus() { this.focado = true; } };
+  const aporte = { valueAsNumber: 0, focus() { this.focado = true; } };
   const painelAgente = { innerHTML: "" };
   saida.querySelector = seletor => seletor === "[data-backtest-agente]" ? painelAgente : null;
   const cartao = {
     scrollado: false,
     scrollIntoView() { this.scrollado = true; },
-    querySelector: seletor => seletor === "[data-backtest-status]" ? status : saida
+    querySelector: seletor => ({
+      "[data-backtest-status]": status,
+      "[data-backtest-resultado]": saida,
+      "[data-backtest-capital]": capital,
+      "[data-backtest-aporte]": aporte
+    })[seletor]
   };
   const botao = {
     dataset: { backtestId: perfil.id },
@@ -104,11 +116,13 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     }
   };
   contexto.Backtest = {
-    executarAtivo: async (fonte, ticker, selecionado) => {
+    executarAtivo: async (fonte, ticker, selecionado, configuracao) => {
       executar += 1;
       assert.equal(fonte, "acoes_b3");
       assert.equal(ticker, "TEST");
       assert.equal(selecionado.id, perfil.id);
+      assert.equal(configuracao.simulacao_acumulacao.capital_inicial_brl, capital.valueAsNumber);
+      assert.equal(configuracao.simulacao_acumulacao.aporte_mensal_brl, aporte.valueAsNumber);
       return resultado;
     }
   };
@@ -145,6 +159,26 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.match(painelAgente.innerHTML, /revisão manual/i);
   assert.equal(cartao.scrollado, true);
   assert.equal(botao.disabled, false);
+  assert.equal(config.simulacao_acumulacao.capital_inicial_brl, 10000);
+  assert.equal(config.simulacao_acumulacao.aporte_mensal_brl, 3000);
+
+  capital.valueAsNumber = NaN;
+  await aoClicar({ target: { closest: () => botao } });
+  assert.equal(executar, 1);
+  assert.match(status.textContent, /capital inicial maior que zero/);
+  assert.equal(capital.focado, true);
+  assert.equal(saida.innerHTML, "");
+
+  capital.valueAsNumber = 100;
+  aporte.valueAsNumber = -1;
+  await aoClicar({ target: { closest: () => botao } });
+  assert.equal(executar, 1);
+  assert.match(status.textContent, /aporte mensal igual ou maior que zero/);
+  assert.equal(aporte.focado, true);
+
+  aporte.valueAsNumber = 50;
+  await aoClicar({ target: { closest: () => botao } });
+  assert.equal(executar, 2);
 });
 
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {

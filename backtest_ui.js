@@ -6,6 +6,17 @@ function renderizarBacktest(config, fonte) {
   const botoes = perfis.map(perfil => `<article class="backtest-perfil">
     <h3>${escaparEstrategia(perfil.nome)}</h3>
     <p>${escaparEstrategia(perfil.descricao)}</p>
+    <div class="backtest-parametros">
+      <label>Capital inicial (R$)
+        <input type="number" min="0" step="any" required data-backtest-capital
+          value="${escaparEstrategia(config.simulacao_acumulacao?.capital_inicial_brl)}">
+      </label>
+      <label>Aporte mensal (R$)
+        <input type="number" min="0" step="any" required data-backtest-aporte
+          value="${escaparEstrategia(config.simulacao_acumulacao?.aporte_mensal_brl)}">
+      </label>
+    </div>
+    <p class="backtest-parametros-ajuda">Altere os valores e execute novamente para simular outro cenário.</p>
     <button type="button" data-backtest-id="${escaparEstrategia(perfil.id)}"
       ${fonte ? "" : "disabled"}>Testar estratégia</button>
     <p data-backtest-status role="status" aria-live="polite"></p>
@@ -58,12 +69,34 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
     const cartao = botao.closest(".backtest-perfil");
     const status = cartao.querySelector("[data-backtest-status]");
     const resultado = cartao.querySelector("[data-backtest-resultado]");
+    const campoCapital = cartao.querySelector("[data-backtest-capital]");
+    const campoAporte = cartao.querySelector("[data-backtest-aporte]");
+    const capital = campoCapital.valueAsNumber;
+    const aporte = campoAporte.valueAsNumber;
+    resultado.innerHTML = "";
+    if (!Number.isFinite(capital) || capital <= 0) {
+      status.textContent = "Informe um capital inicial maior que zero.";
+      campoCapital.focus();
+      return;
+    }
+    if (!Number.isFinite(aporte) || aporte < 0) {
+      status.textContent = "Informe um aporte mensal igual ou maior que zero.";
+      campoAporte.focus();
+      return;
+    }
+    const configSimulacao = {
+      ...config,
+      simulacao_acumulacao: {
+        ...config.simulacao_acumulacao,
+        capital_inicial_brl: capital,
+        aporte_mensal_brl: aporte
+      }
+    };
     botao.disabled = true;
     status.textContent = "Carregando histórico e calculando a estratégia...";
-    resultado.innerHTML = "";
     try {
-      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, config);
-      resultado.innerHTML = renderizarResultadoBacktest(backtest, perfil, config, ativo);
+      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, configSimulacao);
+      resultado.innerHTML = renderizarResultadoBacktest(backtest, perfil, configSimulacao, ativo);
       status.textContent = "Backtest concluído; atualizando a análise do agente...";
       if (typeof cartao.scrollIntoView === "function") {
         cartao.scrollIntoView({ behavior: "smooth", block: "start" });

@@ -83,7 +83,7 @@ class EstrategiasTests(unittest.TestCase):
     def test_regras_invalidas_sao_rejeitadas(self):
         for campo, valor in (("periodo", 1), ("tempo", "2mo"), ("candle", "fechado"), ("operador", "cruza_acima")):
             perfis = copy.deepcopy(self.perfis)
-            regra = perfis[0]["etapas"][2]["regra"]["condicoes"][1]
+            regra = perfis[0]["etapas"][2]["regra"]["condicoes"][0]["condicoes"][1]
             regra[campo] = valor
             if campo == "candle":
                 regra["tipo"] = "DIVERGENCIA_RSI"
@@ -171,9 +171,17 @@ class EstrategiasTests(unittest.TestCase):
         confirmado = avaliar()
         self.assertTrue(confirmado["compra"])
         self.assertTrue(all(etapa["resultado"]["atendida"] for etapa in confirmado["etapas"]))
-        # Mensal com K abaixo do D: o último cruzamento foi para baixo.
+        # Mensal para baixo sem sinal semanal de fundo: não compra, mesmo com o diário confirmado.
         self.assertFalse(avaliar(
-            k_values=([0.35, 0.38], [0.10, 0.15], [0.10, 0.19])
+            k_values=([0.35, 0.38], [0.25, 0.30], [0.10, 0.19])
+        )["compra"])
+        # Mensal para baixo com K semanal saindo de baixo de 20: compra sem o gatilho diário.
+        self.assertTrue(avaliar(
+            k_values=([0.35, 0.38], [0.10, 0.15], [0.90, 0.80])
+        )["compra"])
+        # Com o mensal para cima, o sinal semanal não dispensa o gatilho diário.
+        self.assertFalse(avaliar(
+            k_values=([0.35, 0.48], [0.10, 0.15], [0.90, 0.80])
         )["compra"])
         self.assertFalse(avaliar(
             k_values=([0.45, 0.48], [0.10, 0.15], [0.10, 0.19]),

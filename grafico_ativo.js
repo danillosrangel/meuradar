@@ -18,13 +18,14 @@ function textoCondicao(regra, tempo, aninhada = false) {
     : ` (${TEMPOS_GRAFICO.find(item => item.tempo === regra.tempo)?.nome.toLowerCase()})`;
   if (regra.tipo === "DIVERGENCIA_RSI") return `divergência de ${regra.operador}${outroTempo}`;
   const nome = { RSI: `RSI ${regra.periodo}`, SRSI_K: "StochRSI K", SRSI_D: "StochRSI D" }[regra.tipo] || regra.tipo;
-  if (["cruza_acima", "cruza_abaixo"].includes(regra.operador)) {
+  if (["cruza_acima", "cruza_abaixo", "cruza_acima_de_baixo"].includes(regra.operador)) {
     const nomeTempo = TEMPOS_GRAFICO.find(item => item.tempo === regra.tempo)?.nome.toLowerCase();
-    return `${nome} cruza D para ${regra.operador === "cruza_acima" ? "cima" : "baixo"} no ${nomeTempo}`;
+    const origem = regra.operador === "cruza_acima_de_baixo" ? `, vindo de baixo de ${regra.valor}` : "";
+    return `${nome} cruza D para ${regra.operador === "cruza_abaixo" ? "baixo" : "cima"} no ${nomeTempo}${origem}`;
   }
   const condicao = {
     gt: `> ${regra.valor}`, gte: `≥ ${regra.valor}`, lt: `< ${regra.valor}`, lte: `≤ ${regra.valor}`,
-    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo", acima_d: "com último cruzamento para cima"
+    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo", acima_d: "com último cruzamento para cima", abaixo_d: "com último cruzamento para baixo"
   }[regra.operador] || regra.operador;
   return `${nome} ${condicao}${outroTempo}`;
 }

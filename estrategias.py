@@ -8,7 +8,10 @@ from ta.momentum import RSIIndicator, StochRSIIndicator
 
 TIPOS = {
     "RSI": {"gt", "gte", "lt", "lte", "between", "sobe", "cai"},
-    "SRSI_K": {"gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo", "acima_d"},
+    "SRSI_K": {
+        "gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo",
+        "cruza_acima_de_baixo", "acima_d", "abaixo_d",
+    },
     "SRSI_D": {"gt", "gte", "lt", "lte", "between"},
     "DIVERGENCIA_RSI": {"alta", "baixa"},
 }
@@ -16,16 +19,19 @@ TEMPOS = {"1d", "1wk", "1mo"}
 
 
 def encadear_etapas(etapas):
-    """Retorna (etapa, bloqueada_por), do tempo gráfico maior para o menor."""
+    """Retorna (etapa, bloqueada_por), do tempo gráfico maior para o menor.
+
+    Etapas mistas contam pelo menor tempo que usam; o maior desempata.
+    """
     ordem = {"1mo": 3, "1wk": 2, "1d": 1}
 
-    def prioridade(regra):
-        if regra.get("tipo") == "grupo":
-            return max((prioridade(item) for item in regra["condicoes"]), default=0)
-        return ordem.get(regra.get("tempo"), 0)
+    def prioridade(etapa):
+        tempos = [ordem.get(folha.get("tempo"), 0)
+                  for folha in _folhas(etapa.get("resultado") or etapa["regra"])]
+        return -min(tempos, default=0), -max(tempos, default=0)
 
     cadeia, bloqueada_por = [], None
-    for etapa in sorted(etapas, key=lambda item: -prioridade(item.get("resultado") or item["regra"])):
+    for etapa in sorted(etapas, key=prioridade):
         cadeia.append((etapa, bloqueada_por))
         resultado = etapa.get("resultado")
         if resultado and resultado["atendida"] is not True:
@@ -72,7 +78,7 @@ def validar_estrategias(perfis):
         if tipo == "DIVERGENCIA_RSI" and regra["candle"] != "fechado":
             raise ValueError("Divergências exigem candles fechados.")
         campos = ("min", "max") if operador == "between" else (
-            ("valor",) if operador in ("gt", "gte", "lt", "lte") else ()
+            ("valor",) if operador in ("gt", "gte", "lt", "lte", "cruza_acima_de_baixo") else ()
         )
         for campo in campos:
             valor = regra.get(campo)
@@ -168,24 +174,25 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
                         "lte": lambda: valor <= regra["valor"],
                         "between": lambda: regra["min"] <= valor <= regra["max"],
                     }[operador]()
-                elif operador == "acima_d":
+                elif operador in ("acima_d", "abaixo_d"):
                     # Empate não é cruzamento: vale o lado do último candle em que K e D diferiram.
                     diferencas = (k - d).dropna()
                     diferencas = diferencas[diferencas.abs() > 1e-9]
                     if len(d) and pd.notna(d.iloc[-1]) and len(diferencas):
-                        atendida = bool(diferencas.iloc[-1] > 0)
+                        atendida = bool((diferencas.iloc[-1] > 0) == (operador == "acima_d"))
                 elif operador in ("sobe", "cai") and len(valores) > 1 and pd.notna(valores.iloc[-2]):
                     anterior = float(valores.iloc[-2])
                     if math.isfinite(anterior):
                         atendida = bool(valor > anterior if operador == "sobe" else valor < anterior)
-                elif operador in ("cruza_acima", "cruza_abaixo") and len(k) > 1 and len(d) > 1:
+                elif operador in ("cruza_acima", "cruza_abaixo", "cruza_acima_de_baixo") and len(k) > 1 and len(d) > 1:
                     anterior_k, anterior_d, atual_d = k.iloc[-2], d.iloc[-2], d.iloc[-1]
                     if all(pd.notna(item) and math.isfinite(float(item)) for item in (anterior_k, anterior_d, atual_d)):
-                        atendida = bool(
-                            anterior_k <= anterior_d and valor > atual_d
-                            if operador == "cruza_acima"
-                            else anterior_k >= anterior_d and valor < atual_d
-                        )
+                        if operador == "cruza_abaixo":
+                            atendida = bool(anterior_k >= anterior_d and valor < atual_d)
+                        else:
+                            atendida = bool(anterior_k <= anterior_d and valor > atual_d)
+                            if operador == "cruza_acima_de_baixo":
+                                atendida = atendida and bool(anterior_k < regra["valor"])
         return {**regra, "atendida": atendida, "valor_atual": valor}
 
     def confirmacao_valida(etapa, anteriores):

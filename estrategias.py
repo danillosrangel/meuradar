@@ -8,7 +8,7 @@ from ta.momentum import RSIIndicator, StochRSIIndicator
 
 TIPOS = {
     "RSI": {"gt", "gte", "lt", "lte", "between", "sobe", "cai"},
-    "SRSI_K": {"gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo"},
+    "SRSI_K": {"gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo", "acima_d"},
     "SRSI_D": {"gt", "gte", "lt", "lte", "between"},
     "DIVERGENCIA_RSI": {"alta", "baixa"},
 }
@@ -168,6 +168,9 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
                         "lte": lambda: valor <= regra["valor"],
                         "between": lambda: regra["min"] <= valor <= regra["max"],
                     }[operador]()
+                elif operador == "acima_d":
+                    if len(d) and pd.notna(d.iloc[-1]) and math.isfinite(float(d.iloc[-1])):
+                        atendida = bool(valor > d.iloc[-1])
                 elif operador in ("sobe", "cai") and len(valores) > 1 and pd.notna(valores.iloc[-2]):
                     anterior = float(valores.iloc[-2])
                     if math.isfinite(anterior):

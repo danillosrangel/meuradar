@@ -275,6 +275,9 @@ class Backtest {
         lte: () => valor <= regra.valor,
         between: () => regra.min <= valor && valor <= regra.max
       }[regra.operador]();
+    } else if (regra.operador === "acima_d") {
+      const d = indicadores.SRSI_D[indice];
+      if (d !== null && Number.isFinite(d)) atendida = valor > d;
     } else if (["sobe", "cai"].includes(regra.operador)) {
       const anterior = indice > 0 ? valores[indice - 1] : null;
       if (anterior !== null && Number.isFinite(anterior)) {
@@ -334,6 +337,32 @@ class Backtest {
         limites_srsi: [...limitesSrsi]
       };
     });
+  }
+
+  // Mudanças de lado entre K e D nos tempos em que a estratégia usa "K acima do D".
+  registrarCruzamentos() {
+    const regras = new Map();
+    const visitar = regra => {
+      if (regra.tipo === "grupo") regra.condicoes.forEach(visitar);
+      else if (regra.operador === "acima_d") {
+        regras.set(`${regra.tempo}:${regra.periodo}:${regra.candle}`, regra);
+      }
+    };
+    this.perfil.etapas.forEach(etapa => visitar(etapa.regra));
+    const eventos = new Map();
+    for (const regra of regras.values()) {
+      let acima = null;
+      for (let indice = 0; indice < this.dados.length; indice += 1) {
+        const { atendida } = this.avaliarRegra(regra, indice);
+        if (atendida === null) continue;
+        if (acima !== null && atendida !== acima) {
+          if (!eventos.has(indice)) eventos.set(indice, []);
+          eventos.get(indice).push({ tempo: regra.tempo, direcao: atendida ? "cima" : "baixo" });
+        }
+        acima = atendida;
+      }
+    }
+    return eventos;
   }
 
   confirmacaoValida(etapa, anteriores, indiceDiario) {
@@ -440,6 +469,7 @@ class Backtest {
     const acumulacao = this.simularAcumulacao(sinais);
     const comprasPorData = new Map(acumulacao.detalhes_compras.map(compra => [compra.data, compra]));
     const indicesConfirmacoes = new Set(sinais);
+    const cruzamentos = this.registrarCruzamentos();
     return {
       versao: 5,
       inicio: this.dados[0].data,
@@ -474,6 +504,7 @@ class Backtest {
           valor: item.close,
           gatilho: indicesConfirmacoes.has(indice),
           liberacoes: liberacoes.get(indice) || [],
+          cruzamentos: cruzamentos.get(indice) || [],
           etapas_gatilho: detalhesGatilhos.get(indice) || [],
           compra: comprasPorData.has(item.data),
           preco_compra: comprasPorData.has(item.data) ? item.close : null,

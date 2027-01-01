@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_8",
+      "revisao": "confluencia_acumulacao_9",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -24,8 +24,8 @@
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "StochRSI K mensal menor que 40; ou RSI mensal entre 45 e 70 com K até 80.",
-          "exemplo": "K mensal 21 aprova mesmo com RSI 43. RSI 52 com K 60 também aprova.",
+          "descricao": "StochRSI K mensal menor que 40; ou RSI mensal entre 45 e 70 com K até 80 e K acima do D. Com K em 40 ou mais, o cruzamento para baixo só monitora até o cruzamento para cima.",
+          "exemplo": "K mensal 21 aprova mesmo em queda. K 60 abaixo do D não permite compra; volta a permitir quando K cruza D para cima.",
           "regra": {
             "tipo": "grupo",
             "modo": "ou",
@@ -58,6 +58,13 @@
                     "candle": "fechado",
                     "operador": "lte",
                     "valor": 80
+                  },
+                  {
+                    "tipo": "SRSI_K",
+                    "periodo": 14,
+                    "tempo": "1mo",
+                    "candle": "fechado",
+                    "operador": "acima_d"
                   }
                 ]
               }

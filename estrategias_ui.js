@@ -10,7 +10,7 @@ function textoRegra(regra) {
   const operadores = {
     gt: ">", gte: "≥", lt: "<", lte: "≤", between: "entre",
     sobe: "subindo", cai: "caindo", cruza_acima: "cruza D para cima",
-    cruza_abaixo: "cruza D para baixo", alta: "de alta", baixa: "de baixa"
+    cruza_abaixo: "cruza D para baixo", acima_d: "acima do D", alta: "de alta", baixa: "de baixa"
   };
   const limite = regra.operador === "between" ? `${regra.min} e ${regra.max}`
     : ["gt", "gte", "lt", "lte"].includes(regra.operador) ? regra.valor : "";
@@ -90,14 +90,14 @@ function renderizarResultadosEstrategias(resultados, config) {
 
 const TIPOS_REGRAS = {
   RSI: { rotulo: "RSI", operadores: ["gt", "gte", "lt", "lte", "between", "sobe", "cai"] },
-  SRSI_K: { rotulo: "StochRSI K", operadores: ["gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo"] },
+  SRSI_K: { rotulo: "StochRSI K", operadores: ["gt", "gte", "lt", "lte", "between", "cruza_acima", "cruza_abaixo", "acima_d"] },
   SRSI_D: { rotulo: "StochRSI D", operadores: ["gt", "gte", "lt", "lte", "between"] },
   DIVERGENCIA_RSI: { rotulo: "Divergência RSI", operadores: ["alta", "baixa"] }
 };
 const ROTULOS_OPERADORES = {
   gt: "Maior que", gte: "Maior ou igual a", lt: "Menor que", lte: "Menor ou igual a",
   between: "Entre", sobe: "Subindo", cai: "Caindo",
-  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo",
+  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo", acima_d: "K acima do D",
   alta: "De alta", baixa: "De baixa"
 };
 let estrategiasEdicao = [];

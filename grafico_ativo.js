@@ -24,7 +24,7 @@ function textoCondicao(regra, tempo, aninhada = false) {
   }
   const condicao = {
     gt: `> ${regra.valor}`, gte: `≥ ${regra.valor}`, lt: `< ${regra.valor}`, lte: `≤ ${regra.valor}`,
-    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo"
+    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo", acima_d: "acima do D"
   }[regra.operador] || regra.operador;
   return `${nome} ${condicao}${outroTempo}`;
 }

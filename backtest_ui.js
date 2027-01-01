@@ -356,7 +356,7 @@ function renderizarGraficosBacktest(backtest) {
   const indices = new Set([0, total - 1]);
   for (let indice = 0; indice < total; indice += passo) indices.add(indice);
   graficos.precos.slice(0, total).forEach((item, indice) => {
-    if (item.gatilho || item.liberacoes?.length || item.compra) indices.add(indice);
+    if (item.gatilho || item.liberacoes?.length || item.compra || item.cruzamentos?.length) indices.add(indice);
   });
   const indicesExibidos = [...indices].sort((a, b) => a - b);
   const precos = indicesExibidos.map(indice => graficos.precos[indice]);
@@ -438,8 +438,9 @@ function renderizarGraficosBacktest(backtest) {
     indicesExibidos,
     dicas,
     niveis,
-    renderizarRegistroGatilhos(cadeia, niveis, precos) +
-      renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos, niveis)
+    renderizarRegistroCruzamentos(precos) + renderizarRegistroGatilhos(cadeia, niveis, precos) +
+      renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos, niveis),
+    precos.map(item => item.cruzamentos || [])
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -575,7 +576,20 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
   return `<div class="grafico-indicadores"><div class="grafico-indicadores-tempos" role="group" aria-label="Tempo dos indicadores">Indicadores ${botoes}</div>${paineis}</div>`;
 }
 
-function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = [], complemento = "") {
+function textoCruzamento({ tempo, direcao }) {
+  const nome = { "1mo": "mensal", "1wk": "semanal", "1d": "diário" }[tempo] || tempo;
+  return `StochRSI ${nome}: K cruzou D para ${direcao === "cima" ? "cima" : "baixo"}`;
+}
+
+function renderizarRegistroCruzamentos(precos) {
+  const eventos = precos.flatMap(item => (item.cruzamentos || []).map(evento => ({ ...evento, data: item.data })));
+  if (!eventos.length) return "";
+  return `<details><summary>Cruzamentos registrados (${eventos.length})</summary><ul>${eventos.map(evento =>
+    `<li>${evento.direcao === "cima" ? "▲" : "▼"} ${formatarDataGrafico(evento.data)} · ${escaparEstrategia(textoCruzamento(evento))}</li>`
+  ).join("")}</ul></details>`;
+}
+
+function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = [], complemento = "", cruzamentos = []) {
   const { largura, esquerda, direita } = AREA_GRAFICO;
   const altura = 260;
   const margem = { esquerda, direita, topo: 22, baixo: 36 };
@@ -631,7 +645,14 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
   const legenda = nomesSeries.map((nome, indice) =>
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
   ).join("") + (marcadores.length
-    ? '<span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
+    ? '<span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "") +
+    (cruzamentos.some(eventos => eventos.length) ? "<span>▲▼ Cruzamento do StochRSI</span>" : "");
+  const marcasCruzamento = cruzamentos.flatMap((eventos, indice) => eventos.map(evento => {
+    const cor = evento.direcao === "cima" ? "#3fb950" : "#f85149";
+    return `<g class="grafico-cruzamento"><title>${escaparEstrategia(`${formatarDataGrafico(datas[indice])} · ${textoCruzamento(evento)}`)}</title>` +
+      `<line x1="${x(indice)}" y1="${margem.topo}" x2="${x(indice)}" y2="${altura - margem.baixo}" stroke="${cor}" stroke-width="1" opacity="0.5"/>` +
+      `<text x="${x(indice)}" y="${margem.topo - 6}" text-anchor="middle" fill="${cor}" font-size="12">${evento.direcao === "cima" ? "▲" : "▼"}</text></g>`;
+  })).join("");
   const indices = datas.map((_, indice) => indice);
   const eixo = renderizarEixoDatas(datas, x, margem.topo, altura - margem.baixo);
   const leituras = renderizarLeituras(indices, x, altura - margem.baixo, indice =>
@@ -640,7 +661,7 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
     <svg viewBox="0 0 ${largura} ${altura}" role="${marcadores.length ? "group" : "img"}" aria-label="${escaparEstrategia(titulo)}">
-      <title>${escaparEstrategia(titulo)}</title>${grade}${eixo}${polilinhas}${leituras}${pontosLiberacao}${pontosGatilho}${pontosCompra}
+      <title>${escaparEstrategia(titulo)}</title>${grade}${eixo}${polilinhas}${leituras}${marcasCruzamento}${pontosLiberacao}${pontosGatilho}${pontosCompra}
     </svg><div class="grafico-dica" tabindex="0" hidden></div>
     <dialog class="grafico-detalhes" aria-label="Detalhes do ponto"><button type="button" class="grafico-fechar" aria-label="Fechar detalhes">×</button><div class="grafico-detalhes-conteudo"></div></dialog>
     <div class="legenda-grafico">${legenda}</div>${filtros}${complemento}

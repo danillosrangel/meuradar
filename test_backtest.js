@@ -52,6 +52,18 @@ test("RSI e StochRSI mantêm a escala e a inicialização do monitor", () => {
   assert.ok(Math.abs(suavizado.d[4] - 800 / 9) < 1e-10);
 });
 
+test("K acima do D trava a compra e registra cada cruzamento", () => {
+  const regra = { tipo: "SRSI_K", periodo: 3, tempo: "1d", candle: "fechado", operador: "acima_d" };
+  const motor = new Backtest(criarHistorico(6), { ...perfil, etapas: [{ nome: "Trava", regra }] }, config);
+  const k = [null, 50, 40, 40, 60, 70];
+  motor.calcularIndicadores = () => ({ RSI: k, SRSI_K: k, SRSI_D: [null, 45, 45, 40, 50, 60] });
+
+  assert.deepEqual(k.map((_, indice) => motor.avaliarRegra(regra, indice).atendida),
+    [null, true, false, false, true, true]);
+  assert.deepEqual([...motor.registrarCruzamentos()],
+    [[2, [{ tempo: "1d", direcao: "baixo" }]], [4, [{ tempo: "1d", direcao: "cima" }]]]);
+});
+
 test("confirmação semanal libera o gatilho somente dentro da validade", () => {
   const regra = tempo => ({ tipo: "RSI", periodo: 3, tempo, candle: "fechado", operador: "gte", valor: 50 });
   const motor = new Backtest(criarHistorico(45), { ...perfil, etapas: [

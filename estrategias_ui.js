@@ -9,8 +9,8 @@ function textoRegra(regra) {
   const tempos = { "1d": "diário", "1wk": "semanal", "1mo": "mensal" };
   const operadores = {
     gt: ">", gte: "≥", lt: "<", lte: "≤", between: "entre",
-    sobe: "subindo", cai: "caindo", cruza_acima: "cruza K acima de D",
-    cruza_abaixo: "cruza K abaixo de D", alta: "de alta", baixa: "de baixa"
+    sobe: "subindo", cai: "caindo", cruza_acima: "cruza D para cima",
+    cruza_abaixo: "cruza D para baixo", alta: "de alta", baixa: "de baixa"
   };
   const limite = regra.operador === "between" ? `${regra.min} e ${regra.max}`
     : ["gt", "gte", "lt", "lte"].includes(regra.operador) ? regra.valor : "";
@@ -92,7 +92,7 @@ const TIPOS_REGRAS = {
 const ROTULOS_OPERADORES = {
   gt: "Maior que", gte: "Maior ou igual a", lt: "Menor que", lte: "Menor ou igual a",
   between: "Entre", sobe: "Subindo", cai: "Caindo",
-  cruza_acima: "K cruza acima de D", cruza_abaixo: "K cruza abaixo de D",
+  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo",
   alta: "De alta", baixa: "De baixa"
 };
 let estrategiasEdicao = [];

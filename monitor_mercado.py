@@ -173,7 +173,7 @@ def validar_configuracao(configuracao):
     campos_gerais = {
         "faixa_indicador": {"maximo", "rotulo", "icone", "explicacao", "valor"},
         "divergencia": {"tipo", "direcao", "explicacao"},
-        "cruzamento": {"direcao", "quando", "explicacao"},
+        "cruzamento": {"direcao", "tempo", "quando", "explicacao"},
         "cruzamento_agora": set(),
         "cruzamento_passado": {"quantidade", "unidade"},
     }
@@ -2198,6 +2198,7 @@ def obter_condicoes_indicador(indicador, sinais, condicoes_internas):
             icone = "🟢⬆️" if direcao == "alta" else "🔴⬇️"
             ajuda = mensagens["cruzamento"].format(
                 direcao=direcao, quando=quando,
+                tempo={"1d": "diário", "1wk": "semanal", "1mo": "mensal"}[timeframe],
                 explicacao=mensagens["cruzamentos"][direcao],
             )
             condicoes.append((f"{icone} {'atual' if distancia == 0 else str(distancia) + 'c'}", ajuda))

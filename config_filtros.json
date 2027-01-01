@@ -24,8 +24,8 @@
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "RSI mensal entre 45 e 70 ou divergência de alta; StochRSI K mensal até 80 com cruzamento de alta ou divergência.",
-          "exemplo": "RSI mensal 52, K mensal 48 e cruzamento de alta aprovam o contexto de longo prazo.",
+          "descricao": "RSI mensal entre 45 e 70 ou divergência de alta; StochRSI K mensal até 80 com K cruzando D para cima no mensal ou divergência de alta.",
+          "exemplo": "RSI mensal 52, K mensal 48 e K cruzando D para cima no mensal aprovam o contexto de longo prazo.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -85,8 +85,8 @@
         },
         {
           "nome": "Correção semanal",
-          "descricao": "RSI semanal entre 30 e 55, K semanal até 45 e cruzamento semanal de alta ou divergência de alta.",
-          "exemplo": "RSI semanal 41, K 30 e cruzamento de alta confirmam a correção.",
+          "descricao": "RSI semanal entre 30 e 55, K semanal até 45 e K cruzando D para cima no semanal ou divergência de alta.",
+          "exemplo": "RSI semanal 41, K 30 e K cruzando D para cima no semanal confirmam a correção.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -133,8 +133,8 @@
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e cruzamento de alta ou divergência de alta.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D em 30.",
+          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário ou divergência de alta.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -256,10 +256,10 @@
         "baixa_classica": "Preço em topo igual ou maior e RSI em topo menor.",
         "baixa_oculta": "Preço em topo menor e RSI em topo maior."
       },
-      "cruzamento": "Último cruzamento de {direcao} {quando}: {explicacao}",
+      "cruzamento": "Último cruzamento no {tempo} {quando}: {explicacao}",
       "cruzamentos": {
-        "alta": "K cruzou acima de D.",
-        "baixa": "K cruzou abaixo de D.",
+        "alta": "K cruzou D para cima.",
+        "baixa": "K cruzou D para baixo.",
         "sem_cruzamento": "Nenhum cruzamento encontrado no histórico disponível."
       },
       "cruzamento_agora": "neste candle",
@@ -277,7 +277,7 @@
         "trava": "Trava diária aprovada: K diário {k_diario} < {limite_trava}.",
         "trava_desativada": "Trava diária desativada; K diário {k_diario}.",
         "gatilho_ativo": "Gatilho ativo: {motivos}.",
-        "gatilho_aguardando": "Aguardando ignição semanal, cruzamento diário em fundo semanal ou divergências semanal e diária. Semanal: K {k_semanal}, D {d_semanal}, RSI {rsi_semanal} e RSI anterior {rsi_semanal_anterior}. Diário: K {k_diario}, D {d_diario}. Divergências: semanal {div_semanal}; diária {div_diaria}.",
+        "gatilho_aguardando": "Aguardando ignição semanal (K cruzando D para cima no semanal), cruzamento diário para cima em fundo semanal ou divergências semanal e diária. Semanal: K {k_semanal}, D {d_semanal}, RSI {rsi_semanal} e RSI anterior {rsi_semanal_anterior}. Diário: K {k_diario}, D {d_diario}. Divergências: semanal {div_semanal}; diária {div_diaria}.",
         "mensal_rsi": "RSI {rsi_mensal} ≥ {limite_rsi_mensal}",
         "mensal_srsi": "K {k_mensal} ≤ {limite_k_mensal}",
         "mensal_divergencia": "divergência mensal {div_mensal}",
@@ -285,8 +285,8 @@
         "semanal_div_semanal": "divergência semanal {div_semanal}",
         "semanal_rsi": "RSI semanal {rsi_semanal} ≤ {limite_rsi_semanal}",
         "semanal_fundo": "K semanal {k_semanal} ≤ {limite_k_semanal} e RSI {rsi_semanal} entre {rsi_fundo_minimo} e {rsi_fundo_maximo}",
-        "gatilho_semanal": "ignição semanal: K anterior {k_semanal_anterior} ≤ D anterior {d_semanal_anterior} e ≤ {limite_k_anterior}, K {k_semanal} > D {d_semanal}, RSI {rsi_semanal} > anterior {rsi_semanal_anterior}",
-        "gatilho_diario": "cruzamento diário: K anterior {k_diario_anterior} ≤ D anterior {d_diario_anterior}, K {k_diario} > D {d_diario} e ≤ {limite_k_diario}, K semanal {k_semanal} ≤ {limite_k_semanal}",
+        "gatilho_semanal": "ignição semanal (cruzamento semanal para cima): K anterior {k_semanal_anterior} ≤ D anterior {d_semanal_anterior} e ≤ {limite_k_anterior}, K {k_semanal} > D {d_semanal}, RSI {rsi_semanal} > anterior {rsi_semanal_anterior}",
+        "gatilho_diario": "cruzamento diário para cima: K anterior {k_diario_anterior} ≤ D anterior {d_diario_anterior}, K {k_diario} > D {d_diario} e ≤ {limite_k_diario}, K semanal {k_semanal} ≤ {limite_k_semanal}",
         "gatilho_divergencia": "divergências semanal e diária: semanal {div_semanal}; diária {div_diaria}"
       }
     },
@@ -306,7 +306,7 @@
       "SRSI_K_Dia": {
         "rotulo": "StochRSI K Diário",
         "descricao": "Linha K do StochRSI diário. É usada no cruzamento de compra e na trava contra esticamento.",
-        "exemplo": "K atual 32 acima de D atual 27, após K anterior <= D anterior, forma cruzamento de alta.",
+        "exemplo": "K atual 32 acima de D atual 27, após K anterior <= D anterior, forma um cruzamento para cima no diário.",
         "numerico": true
       },
       "SRSI_D_Dia": {

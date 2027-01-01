@@ -18,10 +18,13 @@ function textoCondicao(regra, tempo, aninhada = false) {
     : ` (${TEMPOS_GRAFICO.find(item => item.tempo === regra.tempo)?.nome.toLowerCase()})`;
   if (regra.tipo === "DIVERGENCIA_RSI") return `divergência de ${regra.operador}${outroTempo}`;
   const nome = { RSI: `RSI ${regra.periodo}`, SRSI_K: "StochRSI K", SRSI_D: "StochRSI D" }[regra.tipo] || regra.tipo;
+  if (["cruza_acima", "cruza_abaixo"].includes(regra.operador)) {
+    const nomeTempo = TEMPOS_GRAFICO.find(item => item.tempo === regra.tempo)?.nome.toLowerCase();
+    return `${nome} cruza D para ${regra.operador === "cruza_acima" ? "cima" : "baixo"} no ${nomeTempo}`;
+  }
   const condicao = {
     gt: `> ${regra.valor}`, gte: `≥ ${regra.valor}`, lt: `< ${regra.valor}`, lte: `≤ ${regra.valor}`,
-    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo",
-    cruza_acima: "cruza acima de D", cruza_abaixo: "cruza abaixo de D"
+    between: `entre ${regra.min} e ${regra.max}`, sobe: "subindo", cai: "caindo"
   }[regra.operador] || regra.operador;
   return `${nome} ${condicao}${outroTempo}`;
 }

@@ -439,7 +439,7 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(cruzamento, "alta@2")
         condicao = monitor.obter_condicoes_indicador(indicador, {}, {"srsi_2": cruzamento})[0]
         self.assertEqual(condicao[0], "🟢⬆️ 2c")
-        self.assertIn("cruzamento de alta há 2 candles", condicao[1])
+        self.assertIn("cruzamento no diário há 2 candles: K cruzou D para cima", condicao[1])
         self.assertEqual(
             monitor.ultimo_cruzamento_srsi(pd.Series([30.0, 35.0]), pd.Series([20.0, 25.0])),
             "sem_cruzamento",
@@ -448,7 +448,7 @@ class SignalMtfTests(unittest.TestCase):
             indicador, {}, monitor.ler_condicoes_indicadores("srsi_2:baixa@1")
         )[0]
         self.assertEqual(condicao[0], "🔴⬇️ 1c")
-        self.assertIn("cruzamento de baixa há 1 candle", condicao[1])
+        self.assertIn("cruzamento no diário há 1 candle: K cruzou D para baixo", condicao[1])
 
     def test_indicator_annotations_match_period_timeframe_and_direction(self):
         sinais = {"Divergencia_Sem": "Clássica", "Divergencia_Dia": "Oculta"}
@@ -463,7 +463,7 @@ class SignalMtfTests(unittest.TestCase):
         self.assertIn("Preço em topo menor", condicoes[1][1])
         condicoes = monitor.obter_condicoes_indicador(diario, sinais, internos)
         self.assertEqual(condicoes[0][0], "🔴⬇️ atual")
-        self.assertIn("cruzamento de baixa neste candle", condicoes[0][1])
+        self.assertIn("cruzamento no diário neste candle: K cruzou D para baixo", condicoes[0][1])
         self.assertEqual(
             monitor.obter_condicoes_indicador({**semanal, "periodo": 21}, sinais, internos),
             [],

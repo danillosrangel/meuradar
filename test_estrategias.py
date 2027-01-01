@@ -159,8 +159,10 @@ class EstrategiasTests(unittest.TestCase):
                 stoch.return_value.stochrsi_d.side_effect = [
                     pd.Series(valores) for valores in d_values
                 ]
+                perfil = copy.deepcopy(self.perfis[0])
+                del perfil["etapas"][1]["validade_semanas"]
                 resultado = estrategias.avaliar_estrategias(
-                    self.perfis[:1], serie,
+                    [perfil], serie,
                     lambda _serie, _rsi, regra: (divergencias.get(regra["tempo"], False), None),
                 )[0]
             self.assertEqual(
@@ -179,6 +181,37 @@ class EstrategiasTests(unittest.TestCase):
             d_values=([0.50, 0.50], [0.17, 0.17], [0.25, 0.25]),
             divergencias={"1mo": True, "1wk": True, "1d": True},
         )["compra"])
+
+    def test_confirmacao_semanal_vale_pelas_semanas_configuradas(self):
+        regra = lambda tempo: {
+            "tipo": "RSI", "periodo": 2, "tempo": tempo, "candle": "fechado",
+            "operador": "lt", "valor": 30,
+        }
+        perfil = copy.deepcopy(self.perfis[0])
+        perfil["etapas"] = [
+            {**perfil["etapas"][0], "regra": regra("1mo")},
+            {**perfil["etapas"][1], "regra": regra("1wk"), "validade_semanas": 4},
+        ]
+        semanas = pd.date_range("2026-01-05", periods=20, freq="W-MON")
+        meses = pd.date_range("2025-01-31", periods=12, freq="ME")
+
+        def avaliar(semanas_apos, mensal_atendido=True):
+            # O RSI só fica abaixo de 30 na última queda, seguida por altas.
+            precos = [100, 101, 102, 103, 80] + [200 + 100 * i for i in range(semanas_apos)]
+            semanal = pd.Series(precos, index=semanas[:len(precos)], dtype=float)
+            mensal = pd.Series(
+                range(100, 88, -1) if mensal_atendido else range(100, 112),
+                index=meses, dtype=float,
+            )
+            return estrategias.avaliar_estrategias(
+                [perfil], lambda tempo, _: semanal if tempo == "1wk" else mensal, None
+            )[0]
+
+        resultado = avaliar(3)
+        self.assertTrue(resultado["compra"])
+        self.assertEqual(resultado["etapas"][1]["resultado"]["confirmada_em"], "2026-02-06")
+        self.assertFalse(avaliar(4)["compra"])
+        self.assertFalse(avaliar(1, mensal_atendido=False)["compra"])
 
     def test_estrategia_de_divergencia_exige_os_tres_tempos(self):
         serie = lambda *_: pd.Series(range(100), dtype=float)

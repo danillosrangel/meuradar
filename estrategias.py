@@ -33,6 +33,18 @@ def encadear_etapas(etapas):
     return cadeia
 
 
+def _folhas(regra):
+    if regra.get("tipo") == "grupo":
+        return [folha for item in regra["condicoes"] for folha in _folhas(item)]
+    return [regra]
+
+
+def _fim_semana(rotulo):
+    # O candle semanal pode ser rotulado na segunda ou no último dia da semana.
+    data = pd.Timestamp(rotulo).tz_localize(None).normalize()
+    return data + pd.Timedelta(days=max(0, 4 - data.weekday()))
+
+
 def validar_estrategias(perfis):
     if not isinstance(perfis, list):
         raise ValueError("Os perfis de estratégia devem formar uma lista.")
@@ -93,15 +105,29 @@ def validar_estrategias(perfis):
             ):
                 raise ValueError("Cada etapa deve ter nome, explicação e exemplo.")
             validar_regra(etapa.get("regra"))
+            if "validade_semanas" in etapa:
+                semanas = etapa["validade_semanas"]
+                if type(semanas) is not int or not 2 <= semanas <= 52 or any(
+                    folha["tempo"] != "1wk" or folha["candle"] != "fechado"
+                    for folha in _folhas(etapa["regra"])
+                ):
+                    raise ValueError(
+                        "A validade deve ter de 2 a 52 semanas e exige regras semanais fechadas."
+                    )
 
 
 def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3, 3)):
     series = {}
     calculos = {}
 
-    def avaliar_regra(regra):
+    def obter(chave):
+        if chave not in series:
+            series[chave] = obter_serie(*chave)
+        return series[chave]
+
+    def avaliar_regra(regra, corte=None):
         if regra["tipo"] == "grupo":
-            filhos = [avaliar_regra(item) for item in regra["condicoes"]]
+            filhos = [avaliar_regra(item, corte) for item in regra["condicoes"]]
             resultados = [item["atendida"] for item in filhos]
             if regra["modo"] == "e":
                 atendida = False if False in resultados else None if None in resultados else True
@@ -111,11 +137,11 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
 
         tipo, operador = regra["tipo"], regra["operador"]
         chave = (regra["tempo"], regra["candle"])
-        if chave not in series:
-            series[chave] = obter_serie(*chave)
-        serie = series[chave]
+        serie = obter(chave)
+        if corte is not None:
+            serie = serie[pd.DatetimeIndex(serie.index).tz_localize(None).normalize() <= corte]
         periodo = regra["periodo"]
-        chave_calculo = (*chave, periodo)
+        chave_calculo = (*chave, periodo, corte)
         if chave_calculo not in calculos:
             rsi = RSIIndicator(close=serie, window=periodo).rsi() if not serie.empty else pd.Series(dtype=float)
             if serie.empty:
@@ -156,6 +182,26 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
                         )
         return {**regra, "atendida": atendida, "valor_atual": valor}
 
+    def confirmacao_valida(etapa, anteriores):
+        """Procura a etapa semanal atendida nas semanas anteriores ainda válidas."""
+        semanal = obter(("1wk", "fechado"))
+        for atras in range(1, min(etapa["validade_semanas"], len(semanal))):
+            corte = _fim_semana(semanal.index[-1 - atras])
+            passado = avaliar_regra(etapa["regra"], corte)
+            # O mensal pode fechar no meio da semana em que o cruzamento vale.
+            if passado["atendida"] is True and all(
+                any(
+                    avaliar_regra(anterior["regra"], momento)["atendida"] is True
+                    for momento in (corte, corte + pd.Timedelta(days=6))
+                )
+                for anterior in anteriores
+            ):
+                return {
+                    **passado, "confirmada_em": corte.date().isoformat(),
+                    "validade_semanas": etapa["validade_semanas"],
+                }
+        return None
+
     resultados = []
     for perfil in perfis:
         if not perfil["ativa"]:
@@ -165,6 +211,13 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
              "resultado": avaliar_regra(etapa["regra"])}
             for etapa in perfil["etapas"]
         ]
+        cadeia = [etapa for etapa, _ in encadear_etapas(perfil["etapas"])]
+        for posicao, etapa in enumerate(cadeia):
+            avaliada = etapas[perfil["etapas"].index(etapa)]
+            if "validade_semanas" in etapa and avaliada["resultado"]["atendida"] is not True:
+                avaliada["resultado"] = (
+                    confirmacao_valida(etapa, cadeia[:posicao]) or avaliada["resultado"]
+                )
         resultados_etapas = [etapa["resultado"]["atendida"] for etapa in etapas]
         decisao = all(resultado is True for resultado in resultados_etapas)
         resultados.append({"id": perfil["id"], "revisao": perfil["revisao"], "nome": perfil["nome"], "etapas": etapas, "compra": decisao})

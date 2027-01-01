@@ -21,10 +21,15 @@ function textoRegra(regra) {
   return `${nomes[regra.tipo] || regra.tipo} ${regra.periodo} ${tempos[regra.tempo] || regra.tempo} (${regra.candle === "fechado" ? "fechado" : "atual"}) ${operadores[regra.operador] || regra.operador} ${limite} — valor: ${valor}`;
 }
 
+function textoValidade(regra) {
+  return regra.confirmada_em
+    ? ` — confirmada em ${regra.confirmada_em.split("-").reverse().join("/")}, vale ${regra.validade_semanas} semanas` : "";
+}
+
 function renderizarResultadoRegra(regra) {
   const icone = regra.atendida === true ? "✅" : regra.atendida === false ? "❌" : "⚪";
   if (regra.tipo === "grupo") {
-    return `<li>${icone} ${regra.modo === "e" ? "Todas as condições" : "Qualquer condição"}<ul>${regra.condicoes.map(renderizarResultadoRegra).join("")}</ul></li>`;
+    return `<li>${icone} ${regra.modo === "e" ? "Todas as condições" : "Qualquer condição"}${escaparEstrategia(textoValidade(regra))}<ul>${regra.condicoes.map(renderizarResultadoRegra).join("")}</ul></li>`;
   }
   return `<li>${icone} ${escaparEstrategia(textoRegra(regra))}</li>`;
 }
@@ -136,6 +141,11 @@ function renderizarEditorRegra(regra, caminho, profundidade = 0) {
   </div>`;
 }
 
+function permiteValidade(regra) {
+  return regra.tipo === "grupo" ? regra.condicoes.every(permiteValidade)
+    : regra.tempo === "1wk" && regra.candle === "fechado";
+}
+
 function renderizarEditorEstrategias() {
   const container = document.getElementById("editor-estrategias");
   container.innerHTML = estrategiasEdicao.map((perfil, i) => `<fieldset class="perfil-estrategia">
@@ -151,6 +161,9 @@ function renderizarEditorEstrategias() {
       ${campoEstrategia(`${i}.etapas.${j}`, "descricao", etapa.descricao, "Explicação")}
       ${campoEstrategia(`${i}.etapas.${j}`, "exemplo", etapa.exemplo, "Exemplo")}
       ${renderizarEditorRegra(etapa.regra, `${i}.etapas.${j}.regra`)}
+      ${permiteValidade(etapa.regra) ? `<label>Validade após confirmar<select data-caminho="${i}.etapas.${j}" data-campo="validade_semanas">
+        ${opcoesEstrategia(Object.fromEntries([...new Set([1, 2, 3, 4, 6, 8, etapa.validade_semanas || 1])]
+          .map(n => [n, n === 1 ? "Só na própria semana" : `${n} semanas`])), String(etapa.validade_semanas || 1))}</select></label>` : ""}
       <button type="button" class="secondary" data-acao-estrategia="remover-etapa" data-indice="${i}" data-etapa="${j}">Remover etapa</button>
     </fieldset>`).join("")}
     <button type="button" class="secondary" data-acao-estrategia="adicionar-etapa" data-indice="${i}">+ Pré-requisito antes do gatilho</button>
@@ -192,6 +205,7 @@ function validarEditorEstrategias() {
       if (!etapa.nome.trim() || !etapa.descricao.trim() || !etapa.exemplo.trim())
         throw new Error("Preencha nome, explicação e exemplo de cada etapa.");
       validarRegra(etapa.regra);
+      if (!(etapa.validade_semanas > 1) || !permiteValidade(etapa.regra)) delete etapa.validade_semanas;
     }
   }
 }
@@ -206,6 +220,7 @@ function instalarEditorEstrategias(config) {
         const campo = alvo.dataset.campo;
         objeto[campo] = alvo.type === "checkbox" ? alvo.checked
           : alvo.type === "number" ? (alvo.value === "" ? NaN : Number(alvo.value))
+          : campo === "validade_semanas" ? Number(alvo.value)
           : alvo.value;
         if (campo === "tipo") {
           objeto.operador = TIPOS_REGRAS[objeto.tipo].operadores[0];

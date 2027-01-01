@@ -55,7 +55,8 @@ function indicadoresGrafico(config) {
       etapas: etapas.filter(({ folhas: regras }) => regras.some(regra => regra.tempo === item.tempo))
         .map(({ perfil, etapa }) => ({
           nome: variasEstrategias ? `${perfil.nome} · ${etapa.nome}` : etapa.nome,
-          condicao: textoCondicao(etapa.regra, item.tempo)
+          condicao: textoCondicao(etapa.regra, item.tempo) +
+            (etapa.validade_semanas ? `; vale por ${etapa.validade_semanas} semanas` : "")
         }))
     }));
   return { studies, tempos, avisos };

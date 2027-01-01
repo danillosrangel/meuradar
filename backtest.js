@@ -336,11 +336,41 @@ class Backtest {
     });
   }
 
+  confirmacaoValida(etapa, anteriores, indiceDiario) {
+    const data = this.dados[indiceDiario].data;
+    let semanaFechada = this.dataFinalSemana(data);
+    if (semanaFechada > data) semanaFechada = this.adicionarDias(semanaFechada, -7);
+    for (let atras = 1; atras < etapa.validade_semanas; atras += 1) {
+      const fim = this.adicionarDias(semanaFechada, -7 * atras);
+      // Primeiro pregão em que aquele candle semanal já estava fechado.
+      const indice = this.indiceSerie("1d", this.adicionarDias(fim, -1)) + 1;
+      const passado = this.avaliarRegra(etapa.regra, indice);
+      // O mensal pode fechar no meio da semana em que o cruzamento vale.
+      const ultimo = this.indiceSerie("1d", this.adicionarDias(fim, 6));
+      if (passado.atendida === true && anteriores.every(item => [indice, ultimo]
+        .some(momento => this.avaliarRegra(item.regra, momento).atendida === true))) {
+        return { ...passado, confirmada_em: fim, validade_semanas: etapa.validade_semanas };
+      }
+    }
+    return null;
+  }
+
   avaliar(indiceDiario) {
     const etapas = this.perfil.etapas.map(etapa => ({
       ...etapa,
       resultado: this.avaliarRegra(etapa.regra, indiceDiario)
     }));
+    const pendentes = etapas.filter(etapa => etapa.validade_semanas && etapa.resultado.atendida !== true);
+    if (pendentes.length) {
+      const encadear = typeof encadearEtapas === "function"
+        ? encadearEtapas : require("./estrategias_ui.js").encadearEtapas;
+      const cadeia = encadear(this.perfil.etapas).map(elo => elo.etapa);
+      for (const etapa of pendentes) {
+        const posicao = etapas.indexOf(etapa);
+        const anteriores = cadeia.slice(0, cadeia.indexOf(this.perfil.etapas[posicao]));
+        etapa.resultado = this.confirmacaoValida(etapa, anteriores, indiceDiario) || etapa.resultado;
+      }
+    }
     const valores = etapas.map(etapa => etapa.resultado.atendida);
     return {
       etapas,

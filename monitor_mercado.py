@@ -4255,6 +4255,9 @@ def formatar_estrategias_markdown(valor):
             icone = "🔒" if bloqueada_por else "✅" if atendida is True else "❌" if atendida is False else "⚪"
             texto = f"{icone} {etapa['nome']}"
             ajuda = f"{etapa['descricao']} Exemplo: {etapa['exemplo']}"
+            confirmada = etapa["resultado"].get("confirmada_em")
+            if confirmada:
+                ajuda = f"Confirmada em {'/'.join(reversed(confirmada.split('-')))}. {ajuda}"
             if bloqueada_por:
                 ajuda = f"Aguarda {bloqueada_por}. {ajuda}"
             etapas.append(f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto).replace("|", "&#124;")}</span>')

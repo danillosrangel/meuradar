@@ -326,7 +326,7 @@ function detalhesRegraBacktest(regra) {
   const estado = regra.atendida === true ? "Atendida" : regra.atendida === false ? "Não atendida" : "Indisponível";
   if (regra.tipo === "grupo") {
     const nome = regra.modo === "e" ? "Todas as condições" : "Qualquer condição";
-    return `${estado}: ${nome}\n${regra.condicoes.map(detalhesRegraBacktest).join("\n")}`;
+    return `${estado}: ${nome}${textoValidade(regra)}\n${regra.condicoes.map(detalhesRegraBacktest).join("\n")}`;
   }
   return `${estado}: ${textoRegra(regra)}`;
 }

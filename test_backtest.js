@@ -52,6 +52,27 @@ test("RSI e StochRSI mantêm a escala e a inicialização do monitor", () => {
   assert.ok(Math.abs(suavizado.d[4] - 800 / 9) < 1e-10);
 });
 
+test("confirmação semanal libera o gatilho somente dentro da validade", () => {
+  const regra = tempo => ({ tipo: "RSI", periodo: 3, tempo, candle: "fechado", operador: "gte", valor: 50 });
+  const motor = new Backtest(criarHistorico(45), { ...perfil, etapas: [
+    { nome: "Mensal", regra: regra("1mo") },
+    { nome: "Semanal", regra: regra("1wk"), validade_semanas: 4 }
+  ] }, config);
+  let mensalDesde = "2020-01-01";
+  motor.avaliarRegra = (item, indice) => {
+    const { data } = motor.dados[indice];
+    const atendida = item.tempo === "1mo" ? data >= mensalDesde : data >= "2020-01-10" && data <= "2020-01-16";
+    return { ...item, atendida };
+  };
+  const compraEm = data => motor.avaliar(motor.dados.findIndex(item => item.data === data)).compra;
+
+  assert.equal(compraEm("2020-02-06"), true);
+  assert.equal(compraEm("2020-02-07"), false);
+  assert.equal(motor.avaliar(25).etapas[1].resultado.confirmada_em, "2020-01-10");
+  mensalDesde = "2020-01-20";
+  assert.equal(compraEm("2020-01-24"), false);
+});
+
 test("calcula sinais, horizontes e acumulação sem usar candles futuros", () => {
   const historico = criarHistorico(50);
   const backtest = new Backtest(historico, perfil, config).executar();

@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_4",
+      "revisao": "confluencia_acumulacao_5",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -52,8 +52,9 @@
         },
         {
           "nome": "Correção semanal",
-          "descricao": "RSI semanal entre 30 e 55, K semanal menor que 20 e K cruzando D para cima no semanal.",
-          "exemplo": "RSI semanal 41, K 15 e K cruzando D para cima no semanal confirmam a correção.",
+          "descricao": "RSI semanal entre 30 e 55, K semanal menor que 20 e K cruzando D para cima no semanal. A confirmação vale por 4 semanas.",
+          "exemplo": "RSI semanal 41, K 15 e K cruzando D para cima no semanal liberam o gatilho diário por 4 semanas.",
+          "validade_semanas": 4,
           "regra": {
             "tipo": "grupo",
             "modo": "e",

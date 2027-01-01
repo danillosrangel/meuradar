@@ -110,9 +110,9 @@ class EstrategiasTests(unittest.TestCase):
             rsi.return_value.rsi.return_value = pd.Series([39.0, 41.0])
             stoch.return_value.stochrsi_k.side_effect = [
                 pd.Series([0.20, 0.30]), pd.Series([0.15, 0.20]),
-                pd.Series([0.20, 0.30]), pd.Series([0.20, 0.30]),
+                pd.Series([0.10, 0.19]), pd.Series([0.10, 0.19]),
             ]
-            stoch.return_value.stochrsi_d.return_value = pd.Series([0.25, 0.25])
+            stoch.return_value.stochrsi_d.return_value = pd.Series([0.12, 0.12])
             resultado = estrategias.avaliar_estrategias(
                 [perfil], serie, lambda *_: (None, None)
             )[0]
@@ -136,10 +136,10 @@ class EstrategiasTests(unittest.TestCase):
                 [50, 52], [40, 41], [39, 41], [38, 40],
             )
             k_values = k_values or (
-                [0.35, 0.48], [0.10, 0.15], [0.20, 0.30], [0.18, 0.25],
+                [0.35, 0.48], [0.10, 0.15], [0.10, 0.19], [0.18, 0.25],
             )
             d_values = d_values or (
-                [0.40, 0.40], [0.12, 0.12], [0.25, 0.25], [0.24, 0.24],
+                [0.40, 0.40], [0.12, 0.12], [0.12, 0.12], [0.24, 0.24],
             )
             divergencias = divergencias or {}
             requisicoes = []
@@ -159,10 +159,8 @@ class EstrategiasTests(unittest.TestCase):
                 stoch.return_value.stochrsi_d.side_effect = [
                     pd.Series(valores) for valores in d_values
                 ]
-                perfil = copy.deepcopy(self.perfis[0])
-                del perfil["etapas"][1]["validade_semanas"]
                 resultado = estrategias.avaliar_estrategias(
-                    [perfil], serie,
+                    [self.perfis[0]], serie,
                     lambda _serie, _rsi, regra: (divergencias.get(regra["tempo"], False), None),
                 )[0]
             self.assertEqual(
@@ -177,7 +175,7 @@ class EstrategiasTests(unittest.TestCase):
             rsi_values=([71, 72], [40, 41], [39, 41])
         )["compra"])
         self.assertFalse(avaliar(
-            k_values=([0.45, 0.48], [0.15, 0.20], [0.20, 0.30]),
+            k_values=([0.45, 0.48], [0.10, 0.15], [0.10, 0.19]),
             d_values=([0.50, 0.50], [0.17, 0.17], [0.25, 0.25]),
             divergencias={"1mo": True, "1wk": True, "1d": True},
         )["compra"])

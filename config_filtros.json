@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_5",
+      "revisao": "confluencia_acumulacao_6",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -52,9 +52,8 @@
         },
         {
           "nome": "Correção semanal",
-          "descricao": "RSI semanal entre 30 e 55, K semanal menor que 20 e K cruzando D para cima no semanal. A confirmação vale por 4 semanas.",
-          "exemplo": "RSI semanal 41, K 15 e K cruzando D para cima no semanal liberam o gatilho diário por 4 semanas.",
-          "validade_semanas": 4,
+          "descricao": "RSI semanal entre 30 e 55 e StochRSI K semanal menor que 20.",
+          "exemplo": "RSI semanal 41 e K 15 no semanal liberam o gatilho diário.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -75,21 +74,14 @@
                 "candle": "fechado",
                 "operador": "lt",
                 "valor": 20
-              },
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1wk",
-                "candle": "fechado",
-                "operador": "cruza_acima"
               }
             ]
           }
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
+          "descricao": "RSI diário entre 30 e 65 em alta, K diário menor que 20 e K cruzando D para cima no diário.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 15.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -99,8 +91,8 @@
                 "periodo": 14,
                 "tempo": "1d",
                 "candle": "atual",
-                "operador": "lte",
-                "valor": 45
+                "operador": "lt",
+                "valor": 20
               },
               {
                 "tipo": "RSI",

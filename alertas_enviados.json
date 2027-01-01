@@ -5,7 +5,10 @@
   ],
   "ALERTAS_ESTRATEGIAS": {
     "rsi_srsi_mtf": {
-      "_revisao": "confluencia_acumulacao_2"
+      "_revisao": "confluencia_acumulacao_3"
+    },
+    "divergencia_rsi_mtf": {
+      "_revisao": "divergencia_alta_1"
     }
   }
 }

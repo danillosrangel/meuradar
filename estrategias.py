@@ -63,6 +63,8 @@ def validar_estrategias(perfis):
             raise ValueError("Nome, descrição e mensagem da estratégia são obrigatórios.")
         if not isinstance(perfil.get("ativa"), bool):
             raise ValueError("Estado da estratégia inválido.")
+        if perfil.get("confirmacao_gatilho", "horaria") not in ("horaria", "fechamento"):
+            raise ValueError("A confirmação do gatilho deve ser horária ou no fechamento diário.")
         etapas = perfil.get("etapas")
         if not isinstance(etapas, list) or not etapas:
             raise ValueError("A estratégia deve ter ao menos uma etapa de gatilho.")

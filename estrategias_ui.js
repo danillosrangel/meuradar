@@ -44,8 +44,10 @@ function renderizarResultadosEstrategias(resultados, config) {
     if (!resultado) return `<p>${escaparEstrategia(perfil.nome)}: aguardando avaliação atualizada.</p>`;
     const bloqueiosAgente = Array.isArray(resultado.bloqueio_agente)
       ? resultado.bloqueio_agente : [];
+    const dataFechamento = /^\d{4}-\d{2}-\d{2}$/.test(resultado.data_fechamento || "")
+      ? resultado.data_fechamento.split("-").reverse().join("/") : null;
     return `<details class="resultado-estrategia">
-    <summary>${bloqueiosAgente.length ? "⛔" : resultado.compra ? "🚀" : "🔎"} ${escaparEstrategia(resultado.nome)}</summary>
+    <summary>${bloqueiosAgente.length ? "⛔" : resultado.compra ? "🚀" : "🔎"} ${escaparEstrategia(resultado.nome)}${dataFechamento ? ` · fechamento ${dataFechamento}` : ""}</summary>
     ${bloqueiosAgente.length ? `<p><strong>Bloqueada pelo agente:</strong> ${escaparEstrategia(bloqueiosAgente.join(" "))}</p>` : ""}
     ${resultado.etapas.map((etapa, indice) => `<div class="etapa-estrategia">
       <strong>${etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪"}
@@ -118,6 +120,8 @@ function renderizarEditorEstrategias() {
     ${campoEstrategia(String(i), "nome", perfil.nome, "Nome")}
     ${campoEstrategia(String(i), "descricao", perfil.descricao, "Descrição")}
     ${campoEstrategia(String(i), "mensagem", perfil.mensagem, "Mensagem do alerta")}
+    <label>Confirmação do gatilho<select data-caminho="${i}" data-campo="confirmacao_gatilho">
+      ${opcoesEstrategia({ horaria: "A cada varredura horária", fechamento: "Após o fechamento diário" }, perfil.confirmacao_gatilho || "horaria")}</select></label>
     ${perfil.etapas.map((etapa, j) => `<fieldset><legend>${j === perfil.etapas.length - 1 ? "Gatilho final" : `Pré-requisito ${j + 1}`}</legend>
       ${campoEstrategia(`${i}.etapas.${j}`, "nome", etapa.nome, "Nome")}
       ${campoEstrategia(`${i}.etapas.${j}`, "descricao", etapa.descricao, "Explicação")}
@@ -218,7 +222,7 @@ function instalarEditorEstrategias(config) {
         while (estrategiasEdicao.some(perfil => perfil.id === id)) id += "0";
         estrategiasEdicao.push({
           id, revisao: "nova", nome: "Nova estratégia", ativa: false, descricao: "Descreva a estratégia.",
-          mensagem: "Gatilho de compra ativo.",
+          mensagem: "Gatilho de compra ativo.", confirmacao_gatilho: "horaria",
           etapas: [{
             nome: "Gatilho", descricao: "Descreva o gatilho.", exemplo: "Descreva um exemplo.",
             regra: { tipo: "grupo", modo: "e", condicoes: [regraPadrao()] }

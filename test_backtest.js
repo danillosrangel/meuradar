@@ -17,7 +17,7 @@ const perfil = {
 const config = {
   geral: { k_suavizacao: 3, d_suavizacao: 3 },
   sinais_entrada: { divergencia_rsi: {} },
-  simulacao_acumulacao: { capital_inicial_brl: 10000, aporte_mensal_brl: 0 }
+  simulacao_acumulacao: { modo_caixa: "ilimitado", valor_compra_brl: 10000 }
 };
 
 function criarHistorico(quantidade, ticker = "TEST") {
@@ -62,31 +62,47 @@ test("calcula sinais, horizontes e acumulação sem usar candles futuros", () =>
   assert.ok(backtest.resultado.horizontes["20"].retorno_medio > 0);
   assert.equal(backtest.resultado.horizontes["60"].amostra, 0);
   assert.equal(backtest.resultado.acumulacao.compras, 1);
-  assert.equal(backtest.resultado.acumulacao.unidades, 97);
+  assert.equal(backtest.resultado.acumulacao.unidades, 98);
   assert.equal(backtest.resultado.compra_atual, true);
   assert.equal(backtest.resultado.etapas_atuais[0].resultado.valor_atual, 100);
   assert.equal(backtest.graficos.precos.length, 50);
   assert.equal(backtest.graficos.precos[2].gatilho, true);
-  assert.equal(backtest.graficos.precos[49].gatilho, true);
+  assert.equal(backtest.graficos.precos[49].gatilho, false);
   assert.equal(backtest.graficos.precos[1].gatilho, false);
-  assert.equal(backtest.graficos.precos[3].compra, true);
+  assert.equal(backtest.graficos.precos[2].compra, true);
+  assert.equal(backtest.graficos.precos[2].preco_compra, historico.dados[2].close);
   assert.equal(backtest.graficos.patrimonio.length, 50);
   assert.equal(backtest.graficos.patrimonio[backtest.graficos.patrimonio.length - 1].patrimonio_brl,
     backtest.resultado.acumulacao.patrimonio_final_brl);
+});
+
+test("mostra gatilho isolado sem sinal de compra se pré-requisito falhar", () => {
+  const motor = new Backtest(criarHistorico(3), perfil, config);
+  motor.avaliar = indice => ({
+    compra: indice === 1,
+    avaliavel: true,
+    etapas: [{ resultado: { atendida: indice === 1 } }, { resultado: { atendida: true } }]
+  });
+  const precos = motor.executar().graficos.precos;
+  assert.equal(precos[0].gatilho_isolado, true);
+  assert.equal(precos[1].gatilho, true);
+  assert.equal(precos[1].gatilho_isolado, false);
+  assert.equal(precos[1].compra, true);
+  assert.equal(precos[2].gatilho_isolado, true);
 });
 
 test("registra todos os gatilhos, mesmo sem caixa ou candle seguinte", () => {
   const historico = criarHistorico(8);
   const motor = new Backtest(historico, perfil, {
     ...config,
-    simulacao_acumulacao: { capital_inicial_brl: 100, aporte_mensal_brl: 0 }
+    simulacao_acumulacao: { modo_caixa: "limitado", valor_compra_brl: 100, capital_inicial_brl: 100, aporte_mensal_brl: 0 }
   });
   const estados = [false, true, true, false, true, false, false, true];
   motor.avaliar = indice => ({ compra: estados[indice], avaliavel: true, etapas: [] });
   const backtest = motor.executar();
   assert.equal(backtest.resultado.sinais, 3);
   assert.equal(backtest.resultado.acumulacao.compras, 0);
-  assert.deepEqual(backtest.graficos.precos.map(item => item.gatilho), estados);
+  assert.deepEqual(backtest.graficos.precos.map(item => item.gatilho), [false, true, false, false, true, false, false, true]);
   assert.equal(backtest.graficos.precos.filter(item => item.compra).length, 0);
 });
 
@@ -94,13 +110,47 @@ test("capital e aporte informados alteram a simulação de acumulação", () => 
   const historico = criarHistorico(50);
   const simular = (capital, aporte) => new Backtest(historico, perfil, {
     ...config,
-    simulacao_acumulacao: { capital_inicial_brl: capital, aporte_mensal_brl: aporte }
+    simulacao_acumulacao: { modo_caixa: "limitado", valor_compra_brl: 1000, capital_inicial_brl: capital, aporte_mensal_brl: aporte }
   }).executar().resultado.acumulacao;
   const semAporte = simular(500, 0);
   const comAporte = simular(1000, 200);
   assert.equal(semAporte.total_aportado_brl, 500);
   assert.equal(comAporte.total_aportado_brl, 1200);
   assert.notEqual(semAporte.patrimonio_final_brl, comAporte.patrimonio_final_brl);
+});
+
+test("compra no fechamento de cada novo gatilho, incluindo o último, e calcula o retorno por compra", () => {
+  const historico = criarHistorico(5);
+  const motor = new Backtest(historico, perfil, {
+    ...config, simulacao_acumulacao: { modo_caixa: "ilimitado", valor_compra_brl: 300 }
+  });
+  const estados = [true, true, false, false, true];
+  motor.avaliar = indice => ({ compra: estados[indice], avaliavel: true, etapas: [] });
+  const acumulacao = motor.executar().resultado.acumulacao;
+  assert.deepEqual(acumulacao.datas_compras, [historico.dados[0].data, historico.dados[4].data]);
+  assert.equal(acumulacao.detalhes_compras[0].valor_brl, 300);
+  assert.equal(acumulacao.detalhes_compras[0].rentabilidade_brl, 12);
+  assert.equal(acumulacao.detalhes_compras[1].rentabilidade_brl, 0);
+  assert.equal(acumulacao.total_investido_brl, 508);
+  assert.equal(acumulacao.valorizacao_brl, 12);
+});
+
+test("aporte mensal não compra enquanto o mesmo gatilho permanece ativo", () => {
+  const historico = criarHistorico(3);
+  ["2020-01-31", "2020-02-01", "2020-02-02"].forEach((data, indice) => {
+    historico.dados[indice].data = data;
+    historico.dados[indice].close = 100;
+  });
+  const motor = new Backtest(historico, perfil, {
+    ...config, simulacao_acumulacao: {
+      modo_caixa: "limitado", valor_compra_brl: 100, capital_inicial_brl: 100, aporte_mensal_brl: 200
+    }
+  });
+  motor.avaliar = () => ({ compra: true, avaliavel: true, etapas: [] });
+  const acumulacao = motor.executar().resultado.acumulacao;
+  assert.equal(acumulacao.compras, 1);
+  assert.equal(acumulacao.total_investido_brl, 100);
+  assert.equal(acumulacao.caixa_final_brl, 200);
 });
 
 test("detecta divergência clássica usando os pivôs recentes da janela", () => {
@@ -116,10 +166,13 @@ test("detecta divergência clássica usando os pivôs recentes da janela", () =>
 test("carrega o histórico uma vez e só executa quando chamado para um ativo", async () => {
   const historico = criarHistorico(50, "TEST_BROWSER");
   let chamadas = 0;
-  const fetch = async url => {
+  const fetch = async (url, opcoes) => {
     chamadas += 1;
     assert.match(url, /historicos_backtest\/b3\/TEST_BROWSER\.json/);
-    return { ok: true, json: async () => historico };
+    assert.equal(opcoes.cache, chamadas === 1 ? "default" : "no-cache");
+    const dados = JSON.parse(JSON.stringify(historico));
+    if (chamadas > 1) dados.dados[dados.dados.length - 1].close = 500;
+    return { ok: true, json: async () => dados };
   };
   const primeiro = await Backtest.executarAtivo(
     "acoes_b3", "TEST_BROWSER", perfil, config,
@@ -131,6 +184,12 @@ test("carrega o histórico uma vez e só executa quando chamado para um ativo", 
   );
   assert.equal(chamadas, 1);
   assert.equal(primeiro.resultado.sinais, segundo.resultado.sinais);
+  const atualizado = await Backtest.executarAtivo(
+    "acoes_b3", "TEST_BROWSER", perfil, config,
+    { fetch, baseUrl: "https://example.test/radar/ativo.html", atualizar: true }
+  );
+  assert.equal(chamadas, 2);
+  assert.equal(atualizado.graficos.precos.at(-1).valor, 500);
 });
 
 test("erro HTTP do histórico não vira resultado de sucesso", async () => {

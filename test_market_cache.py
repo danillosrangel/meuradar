@@ -69,6 +69,31 @@ class MarketCacheTests(unittest.TestCase):
         os.remove(os.path.join(diretorio, "painel_mercado.md"))
         self.assertFalse(painel_cache.painel_compativel(monitor.CFG_CONFIG, diretorio))
 
+    def test_confirmacao_de_fechamento_nao_reutiliza_historico_sem_atualizacao(self):
+        anterior = pd.DataFrame({"Close": [10.0, 11.0]})
+        with patch.object(monitor, "ler_cache_historico", return_value=(anterior, "inalterado")):
+            resultado = monitor.obter_historico_diario_cacheado(
+                "b3", "TESTE", "2027-01-04", 11.0,
+                lambda: pd.DataFrame(), lambda: pd.DataFrame(),
+                minimo_barras=2, exigir_atualizacao=True,
+            )
+        self.assertIsNone(resultado)
+        anterior = pd.DataFrame({"Close": [11.0]}, index=pd.to_datetime(["2027-01-04"]))
+        antigo = pd.DataFrame({"Close": [10.0]}, index=pd.to_datetime(["2026-12-31"]))
+        with patch.object(monitor, "ler_cache_historico", return_value=(anterior, "inalterado")):
+            resultado = monitor.obter_historico_diario_cacheado(
+                "b3", "TESTE", "2027-01-04", 11.0,
+                lambda: antigo, lambda: antigo, exigir_atualizacao=True,
+            )
+        self.assertIsNone(resultado)
+
+    def test_janela_de_alerta_de_fechamento(self):
+        self.assertFalse(monitor.janela_alerta_fechamento("acoes_b3", datetime(2027, 1, 4, 17, 59)))
+        self.assertTrue(monitor.janela_alerta_fechamento("acoes_b3", datetime(2027, 1, 4, 18)))
+        self.assertFalse(monitor.janela_alerta_fechamento("acoes_b3", datetime(2027, 1, 4, 20)))
+        self.assertTrue(monitor.janela_alerta_fechamento("acoes_sp500", datetime(2027, 1, 4, 16)))
+        self.assertFalse(monitor.janela_alerta_fechamento("acoes_sp500", datetime(2027, 1, 3, 16)))
+
     def test_workflow_comparison_detects_a_filter_changed_during_scan(self):
         anterior = os.path.join(self.temp_dir.name, "anterior.json")
         atual = os.path.join(self.temp_dir.name, "atual.json")
@@ -1207,7 +1232,7 @@ class MarketCacheTests(unittest.TestCase):
             index=pd.date_range(end="2026-12-29", periods=80),
         )
 
-        def avaliar(_sem, _dia, info, *_args):
+        def avaliar(_sem, _dia, info, *_args, **_kwargs):
             return {
                 "Classe": classe_id,
                 "Ativo": info["nome"],

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radar de Mercado — Monitoramento Técnico & Fundamentalista</title>
   <script src="app.js?v=6"></script>
-  <script src="estrategias_ui.js"></script>
+  <script src="estrategias_ui.js?v=2"></script>
 
   <style>
     .legenda-box {
@@ -168,7 +168,7 @@
   <div id="estrategias-ativas">Carregando estratégias...</div>
   <details class="filter-settings">
     <summary>⚙️ Gerenciar estratégias de compra</summary>
-    <p>As condições de cada etapa são avaliadas em conjunto; a última etapa é o gatilho. Estratégias novas começam desativadas.</p>
+    <p>As condições de cada etapa são avaliadas em conjunto; a última etapa é o gatilho. A confirmação pode ocorrer em cada varredura horária ou após o fechamento diário. Estratégias novas começam desativadas.</p>
     <form id="form-estrategias">
       <div id="editor-estrategias"></div>
       <button type="button" class="secondary" id="adicionar-estrategia">+ Nova estratégia</button>
@@ -207,7 +207,7 @@
   </details>
   <details class="filter-settings" id="algoritmo-alertas">
     <summary>📖 Como funcionam as estratégias</summary>
-    <p>As estratégias ativas são avaliadas a cada hora. Resultados de candles em formação podem mudar; divergências usam candles fechados. Histórico insuficiente é indicado como indisponível. Dados de mercados fechados podem permanecer desatualizados.</p>
+    <p>As varreduras ocorrem a cada hora; a confirmação de cada estratégia pode aguardar o fechamento diário. Resultados de candles em formação podem mudar; divergências usam candles fechados. Histórico insuficiente é indicado como indisponível. Dados de mercados fechados podem permanecer desatualizados.</p>
   </details>
   <div class="legenda-box" id="legenda-box"></div>
   <p>✅ atendido · ❌ não atendido · ⚪ histórico insuficiente. Abra os detalhes de cada estratégia para ver as condições.</p>

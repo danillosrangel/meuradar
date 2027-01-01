@@ -20,7 +20,7 @@ const config = {
   simulacao_acumulacao: { capital_inicial_brl: 10000, aporte_mensal_brl: 3000 }
 };
 const resultado = {
-  versao: 2,
+  versao: 3,
   inicio: "2020-01-01",
   fim: "2020-12-31",
   periodos: 200,
@@ -39,6 +39,8 @@ const resultado = {
       [periodo, { amostra: 1, positivos: 1, retorno_medio: 5 }])
     ),
     acumulacao: {
+      modo_caixa: "limitado",
+      valor_compra_brl: 10000,
       capital_inicial_brl: 10000,
       aporte_mensal_brl: 3000,
       total_aportado_brl: 16000,
@@ -64,7 +66,7 @@ const resultado = {
   graficos: {
     precos: [
       { data: "2023-12-01", valor: 100, gatilho: true, compra: false },
-      { data: "2023-12-31", valor: 110, gatilho: false, compra: true }
+      { data: "2023-12-31", valor: 110, gatilho: false, compra: true, preco_compra: 105 }
     ],
     patrimonio: [
       { data: "2023-12-01", aportado_brl: 10000, patrimonio_brl: 10000 },
@@ -77,7 +79,9 @@ test("renderiza botões sem executar o backtest automaticamente", () => {
   const html = contexto.renderizarBacktest(config, "acoes_b3");
   assert.match(html, /data-backtest-id="perfil_teste"/);
   assert.match(html, /data-backtest-capital\s+value="10000"/);
-  assert.match(html, /data-backtest-aporte\s+value="3000"/);
+  assert.match(html, /data-backtest-valor\s+value="3000"/);
+  assert.match(html, /data-backtest-aporte\s+value="0"/);
+  assert.match(html, /<option value="ilimitado">/);
   assert.match(html, /Testar estratégia/);
   assert.doesNotMatch(html, /R\$ 19\.000,00/);
   assert.match(contexto.renderizarBacktest({
@@ -85,15 +89,46 @@ test("renderiza botões sem executar o backtest automaticamente", () => {
   }, "acoes_b3"), /Não há estratégias ativas/);
 });
 
+test("editor oferece confirmação horária ou no fechamento para cada estratégia", () => {
+  const editor = { innerHTML: "" };
+  contexto.document = { getElementById: () => editor };
+  contexto.iniciarEditorEstrategias({
+    estrategias: [{ ...perfil, confirmacao_gatilho: "fechamento" }]
+  });
+  assert.match(editor.innerHTML, /data-campo="confirmacao_gatilho"/);
+  assert.match(editor.innerHTML, /value="fechamento" selected/);
+  assert.match(editor.innerHTML, /A cada varredura horária/);
+  const html = contexto.renderizarResultadosEstrategias([{
+    ...resultado.resultado, compra: true, etapas: resultado.resultado.etapas_atuais,
+    data_fechamento: "2027-01-02"
+  }], config);
+  assert.match(html, /fechamento 02\/01\/2027/);
+});
+
 test("só executa a estratégia selecionada após o clique e apresenta o resultado", async () => {
   let executar = 0;
   let aoClicar;
   const status = { textContent: "" };
   const saida = { innerHTML: "" };
-  const capital = { valueAsNumber: 25000, focus() { this.focado = true; } };
-  const aporte = { valueAsNumber: 0, focus() { this.focado = true; } };
+  const campoNumero = valor => ({
+    value: String(valor),
+    get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); },
+    set valueAsNumber(valor) { this.value = String(valor); },
+    focus() { this.focado = true; }
+  });
+  const capital = campoNumero(25000);
+  const aporte = campoNumero(0);
+  const valor = campoNumero(3000);
+  const modo = { value: "limitado" };
+  const caixa = { hidden: true };
+  const dadosSalvos = new Map();
+  const armazenamento = {
+    getItem: chave => dadosSalvos.get(chave) || null,
+    setItem: (chave, valor) => dadosSalvos.set(chave, valor)
+  };
   const painelAgente = { innerHTML: "" };
   saida.querySelector = seletor => seletor === "[data-backtest-agente]" ? painelAgente : null;
+  saida.querySelectorAll = () => [];
   const cartao = {
     scrollado: false,
     scrollIntoView() { this.scrollado = true; },
@@ -101,7 +136,10 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
       "[data-backtest-status]": status,
       "[data-backtest-resultado]": saida,
       "[data-backtest-capital]": capital,
-      "[data-backtest-aporte]": aporte
+      "[data-backtest-aporte]": aporte,
+      "[data-backtest-valor]": valor,
+      "[data-backtest-modo]": modo,
+      "[data-backtest-caixa]": caixa
     })[seletor]
   };
   const botao = {
@@ -110,9 +148,9 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     closest: seletor => seletor === ".backtest-perfil" ? cartao : null
   };
   const container = {
+    querySelectorAll: () => [botao],
     addEventListener: (evento, callback) => {
-      assert.equal(evento, "click");
-      aoClicar = callback;
+      if (evento === "click") aoClicar = callback;
     }
   };
   contexto.Backtest = {
@@ -123,6 +161,8 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
       assert.equal(selecionado.id, perfil.id);
       assert.equal(configuracao.simulacao_acumulacao.capital_inicial_brl, capital.valueAsNumber);
       assert.equal(configuracao.simulacao_acumulacao.aporte_mensal_brl, aporte.valueAsNumber);
+      assert.equal(configuracao.simulacao_acumulacao.valor_compra_brl, valor.valueAsNumber);
+      assert.equal(configuracao.simulacao_acumulacao.modo_caixa, "limitado");
       return resultado;
     }
   };
@@ -135,6 +175,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
       alertas: ["Volatilidade elevada."]
     })
   }, {
+    armazenamento,
     carregarAgente: async () => ({
       licoes: [{
         titulo: "Backtests são probabilísticos",
@@ -161,13 +202,22 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.equal(botao.disabled, false);
   assert.equal(config.simulacao_acumulacao.capital_inicial_brl, 10000);
   assert.equal(config.simulacao_acumulacao.aporte_mensal_brl, 3000);
+  assert.equal(dadosSalvos.size, 1);
+  assert.equal(botao.textContent, "Atualizar teste");
+
+  saida.innerHTML = "";
+  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, { armazenamento });
+  assert.equal(executar, 1);
+  assert.match(saida.innerHTML, /R\$ 19\.000,00/);
+  assert.match(status.textContent, /Resultado salvo em/);
+  assert.equal(caixa.hidden, false);
 
   capital.valueAsNumber = NaN;
   await aoClicar({ target: { closest: () => botao } });
   assert.equal(executar, 1);
-  assert.match(status.textContent, /capital inicial maior que zero/);
+  assert.match(status.textContent, /capital inicial igual ou maior que zero/);
   assert.equal(capital.focado, true);
-  assert.equal(saida.innerHTML, "");
+  assert.match(saida.innerHTML, /R\$ 19\.000,00/);
 
   capital.valueAsNumber = 100;
   aporte.valueAsNumber = -1;
@@ -177,8 +227,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.equal(aporte.focado, true);
 
   aporte.valueAsNumber = 50;
-  await aoClicar({ target: { closest: () => botao } });
-  assert.equal(executar, 2);
+  assert.equal(executar, 1);
 });
 
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {
@@ -201,7 +250,7 @@ test("mostra condições compactas com detalhes de grupos no mouse e na expansã
 test("preserva todos os gatilhos e compras na amostragem e suas posições no tempo", () => {
   const precos = Array.from({ length: 1000 }, (_, indice) => ({
     data: `dia-${indice}`, valor: 100, gatilho: indice === 1 || indice === 999,
-    compra: indice === 2
+    gatilho_isolado: indice === 3, compra: indice === 2, preco_compra: indice === 2 ? 110 : null
   }));
   const patrimonio = precos.map(item => ({
     data: item.data, patrimonio_brl: 100, aportado_brl: 100
@@ -209,11 +258,26 @@ test("preserva todos os gatilhos e compras na amostragem e suas posições no te
   const html = contexto.renderizarGraficosBacktest({ graficos: { precos, patrimonio } });
   assert.equal((html.match(/class="grafico-gatilho"/g) || []).length, 2);
   assert.equal((html.match(/class="grafico-compra"/g) || []).length, 1);
-  assert.match(html, /Gatilho de compra no fechamento de dia-1/);
-  assert.match(html, /Gatilho de compra no fechamento de dia-999/);
-  assert.match(html, /Compra simulada na abertura de dia-2/);
-  const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*><title>Gatilho de compra no fechamento de dia-1/)[1]);
+  assert.equal((html.match(/class="grafico-gatilho-isolado"/g) || []).length, 1);
+  assert.match(html, /Sinal confirmado · dia-1/);
+  assert.match(html, /Sinal confirmado · dia-999/);
+  assert.match(html, /Compra · dia-2/);
+  assert.match(html, /Gatilho isolado · dia-3/);
+  assert.match(html, /<path d="M [^ ]+ 22 l -7 -12 h 14 Z" class="grafico-compra"/);
+  const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*data-dica="Sinal confirmado · dia-1/)[1]);
   assert.ok(Math.abs(posicao - (78 + 664 / 999)) < 1e-9);
+});
+
+test("dica de compra inclui valor investido e rentabilidade individual", () => {
+  const dados = JSON.parse(JSON.stringify(resultado));
+  dados.graficos.precos[1].detalhes_compra = {
+    preco_cotacao: 105, valor_brl: 1050, unidades: 10,
+    rentabilidade_brl: 100, rentabilidade_percentual: 9.5238
+  };
+  const html = contexto.renderizarGraficosBacktest(dados);
+  assert.match(html, /Investido: R\$ 1\.050,00/);
+  assert.match(html, /Retorno até 31\/12\/2020: R\$ 100,00/);
+  assert.match(html, /tabindex="0" data-dica=/);
 });
 
 test("gráficos e análise do agente avisam quando o histórico não tem operações", () => {

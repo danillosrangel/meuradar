@@ -1401,11 +1401,12 @@ def obter_historico_diario_cacheado(
     max_barras=1300,
     minimo_barras=60,
     atualizar_volume=False,
+    exigir_atualizacao=False,
 ):
     historico, estado = ler_cache_historico(
         fonte, ticker, data_referencia, preco_referencia
     )
-    if estado == "inalterado" and not atualizar_volume:
+    if estado == "inalterado" and not atualizar_volume and not exigir_atualizacao:
         return historico
     if estado == "falha_cacheada":
         return None
@@ -1415,6 +1416,9 @@ def obter_historico_diario_cacheado(
         or atualizacao.empty
         or "Close" not in atualizacao.columns
     ):
+        if exigir_atualizacao:
+            print(f"Histórico atualizado indisponível para {ticker}; confirmação adiada.")
+            return None
         if historico is not None:
             print(f"Histórico recente indisponível para {ticker}; mantendo o cache.")
             return historico
@@ -1428,6 +1432,9 @@ def obter_historico_diario_cacheado(
             motivo_falha="sem_historico",
         )
         print(f"{ticker}: histórico indisponível; consulta adiada por {CFG_CACHE_MERCADO['dias_sem_historico']} dias.")
+        return None
+    if exigir_atualizacao and pd.Timestamp(atualizacao.index[-1]).date().isoformat() != data_referencia:
+        print(f"Histórico atualizado de {ticker} não inclui o fechamento de {data_referencia}.")
         return None
     historico = mesclar_historicos(historico, atualizacao, max_barras)
     historico = historico.dropna(subset=["Close"])
@@ -1693,6 +1700,21 @@ def obter_fechamentos_diarios_confirmados(serie, fonte, agora):
         em_formacao = data_indice == agora.date() and not mercado_fechado
 
     return serie.iloc[:-1] if em_formacao else serie
+
+
+def obter_semanais_com_diario_confirmado(df_sem, diario_confirmado, fonte):
+    semanal = df_sem["Close"]
+    if diario_confirmado.empty or semanal.empty:
+        return semanal.iloc[:0]
+    frequencia = "W-SUN" if fonte == "cripto_binance" else "W-FRI"
+    ultimo_dia = pd.Timestamp(diario_confirmado.index[-1]).tz_localize(None)
+    periodo_atual = ultimo_dia.to_period(frequencia)
+    periodos = pd.DatetimeIndex(semanal.index).tz_localize(None).to_period(frequencia)
+    semanal = semanal.loc[periodos <= periodo_atual].copy()
+    if semanal.empty or periodos[periodos <= periodo_atual][-1] != periodo_atual:
+        raise ValueError("Histórico semanal não contém o período do último diário confirmado.")
+    semanal.iloc[-1] = diario_confirmado.iloc[-1]
+    return semanal
 
 
 def calcular_metricas_sinal(serie):
@@ -2300,14 +2322,6 @@ def avaliar_perfis_estrategia(
             except (OSError, ValueError, TypeError, AttributeError) as erro:
                 print(f"Cache de estratégias inválido para {ticker}: {erro}")
 
-    def obter_serie(tempo, candle):
-        serie = obter_fechamentos_tempo_grafico(df_sem, df_dia, tempo)
-        if candle == "fechado":
-            if tempo == "1d":
-                return obter_fechamentos_diarios_confirmados(serie, fonte, agora)
-            return _remover_periodo_em_formacao(serie, tempo, fonte, agora)
-        return serie
-
     def divergencia(serie, rsi, regra):
         config = CFG_SINAIS_ENTRADA["divergencia_rsi"]
         tempo = regra["tempo"]
@@ -2324,10 +2338,35 @@ def avaliar_perfis_estrategia(
         )
         return bool(resultado), resultado
 
-    resultados = avaliar_estrategias(
-        perfis_ativos, obter_serie, divergencia,
-        (K_SUAVIZACAO, D_SUAVIZACAO),
-    )
+    diario_confirmado = obter_fechamentos_diarios_confirmados(df_dia["Close"], fonte, agora)
+    resultados = []
+    for perfil in perfis_ativos:
+        if not perfil["ativa"]:
+            continue
+        somente_fechamento = perfil.get("confirmacao_gatilho", "horaria") == "fechamento"
+        diario = df_dia.iloc[:len(diario_confirmado)] if somente_fechamento else df_dia
+
+        def obter_serie(tempo, candle):
+            if somente_fechamento and tempo == "1wk":
+                serie = obter_semanais_com_diario_confirmado(df_sem, diario_confirmado, fonte)
+            else:
+                serie = obter_fechamentos_tempo_grafico(df_sem, diario, tempo)
+            if candle == "fechado":
+                if tempo == "1d":
+                    return diario_confirmado
+                return _remover_periodo_em_formacao(serie, tempo, fonte, agora)
+            return serie
+
+        avaliados = avaliar_estrategias(
+            [perfil], obter_serie, divergencia, (K_SUAVIZACAO, D_SUAVIZACAO),
+        )
+        if somente_fechamento:
+            for resultado in avaliados:
+                resultado["data_fechamento"] = (
+                    pd.Timestamp(diario_confirmado.index[-1]).date().isoformat()
+                    if not diario_confirmado.empty else None
+                )
+        resultados.extend(avaliados)
     if caminho_cache is not None:
         os.makedirs(os.path.dirname(caminho_cache), exist_ok=True)
         temporario = f"{caminho_cache}.tmp"
@@ -2712,7 +2751,8 @@ def configuracao_atual_para_alerta():
 
 
 def avaliar_ativo_mtf(
-    df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True
+    df_sem, df_dia, info, historico, hoje_str, hora_atual, permitir_alerta=True,
+    permitir_alerta_fechamento=None,
 ):
     if df_sem.empty or len(df_dia) < 2:
         return None
@@ -2799,16 +2839,35 @@ def avaliar_ativo_mtf(
     perfis = {perfil["id"]: perfil for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]}
     for resultado in resultados:
         perfil = perfis[resultado["id"]]
+        alerta_permitido = permitir_alerta
+        if perfil.get("confirmacao_gatilho", "horaria") == "fechamento":
+            if permitir_alerta_fechamento is not None:
+                alerta_permitido = permitir_alerta_fechamento
+            elif cfg_classe["fonte"] == "cripto_binance":
+                agora_fonte = _obter_agora_fonte(cfg_classe["fonte"])
+                confirmados = obter_fechamentos_diarios_confirmados(
+                    df_dia["Close"], cfg_classe["fonte"], agora_fonte
+                )
+                alerta_permitido = (
+                    permitir_alerta and not confirmados.empty
+                    and pd.Timestamp(confirmados.index[-1]).date()
+                    >= agora_fonte.date() - timedelta(days=1)
+                )
         estados = alertas_ativos.setdefault(perfil["id"], {})
         if estados.get("_revisao") != perfil["revisao"]:
             estados.clear()
             estados["_revisao"] = perfil["revisao"]
         if not resultado["compra"]:
             estados.pop(chave_alerta, None)
-        elif permitir_alerta:
+        elif alerta_permitido:
+            referencia = (
+                f"Fechamento diário: {resultado['data_fechamento']}\n"
+                if resultado.get("data_fechamento") else ""
+            )
             msg = (
                 f"{info['emoji']} SINAL DE ENTRADA [{cfg_classe.get('nome', info['classe'])}] ({hora_atual})\n"
                 f"Estratégia: {perfil['nome']}\n"
+                f"{referencia}"
                 f"Ativo: {info['nome']} | Cotação: {preco_fmt}\n"
                 f"{perfil['mensagem']}\n"
                 "Agente: sem bloqueio quantitativo; valide os fatores qualitativos manualmente."
@@ -3542,6 +3601,11 @@ def obter_cotacoes_sp500_lote(simbolos):
     return cotacoes
 
 
+def janela_alerta_fechamento(fonte, agora):
+    hora = 16 if fonte == "acoes_sp500" else 18
+    return agora.weekday() < 5 and hora <= agora.hour < hora + 2
+
+
 def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     classes = [
         (classe_id, cfg)
@@ -3554,8 +3618,12 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
     agora_ny = datetime.now(ZoneInfo("America/New_York"))
     minuto_ny = agora_ny.hour * 60 + agora_ny.minute
     mercado_aberto = agora_ny.weekday() < 5 and 570 <= minuto_ny < 960
+    confirmar_fechamento = janela_alerta_fechamento("acoes_sp500", agora_ny) and any(
+        perfil["ativa"] and perfil.get("confirmacao_gatilho", "horaria") == "fechamento"
+        for perfil in CFG_CONFIG["estrategias"]
+    )
     hoje_ny = agora_ny.strftime("%Y-%m-%d")
-    if not mercado_aberto:
+    if not mercado_aberto and not confirmar_fechamento:
         cache = carregar_registros_cache_painel(
             {classe_id for classe_id, _ in classes}
         )
@@ -3732,6 +3800,10 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 atualizacao = extrair_historico_ticker(lote, simbolo)
                 anterior = historicos_anteriores.get(simbolo)
                 if atualizacao.empty or "Close" not in atualizacao.columns:
+                    if confirmar_fechamento and anterior is not None:
+                        print(f"Histórico atualizado indisponível para {simbolo}; confirmação adiada.")
+                        historicos[simbolo] = pd.DataFrame()
+                        continue
                     if anterior is not None:
                         print(
                             f"Histórico recente indisponível para {simbolo}; mantendo o cache."
@@ -3750,6 +3822,12 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                     )
                     continue
                 atualizacao = ajustar_historico_yahoo(atualizacao)
+                if confirmar_fechamento and (
+                    atualizacao.empty or pd.Timestamp(atualizacao.index[-1]).date().isoformat() != hoje_ny
+                ):
+                    print(f"Histórico atualizado de {simbolo} não inclui o fechamento de {hoje_ny}.")
+                    historicos[simbolo] = pd.DataFrame()
+                    continue
                 if tipo == "recente" and not atualizacao.empty:
                     atualizacao = mesclar_historicos(anterior, atualizacao, 1300)
                 atualizacao = atualizacao.dropna(subset=["Close"])
@@ -3826,6 +3904,10 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
                 df_sem, df_dia, info, historico, hoje_str, hora_atual,
                 permitir_alerta=(
                     mercado_aberto
+                    and str(df_dia.index[-1].date()) == hoje_ny
+                ),
+                permitir_alerta_fechamento=(
+                    confirmar_fechamento
                     and str(df_dia.index[-1].date()) == hoje_ny
                 ),
             )
@@ -3931,7 +4013,13 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         for classe_id, cfg in CONFIG_CLASSES.items()
         if cfg.get("fonte") in ("acoes_b3", "fii_b3", "etf_b3")
     }
-    if not pregao_aberto:
+    confirmar_fechamento = janela_alerta_fechamento(
+        "acoes_b3", _obter_agora_fonte("acoes_b3")
+    ) and any(
+        perfil["ativa"] and perfil.get("confirmacao_gatilho", "horaria") == "fechamento"
+        for perfil in CFG_CONFIG["estrategias"]
+    )
+    if not pregao_aberto and not confirmar_fechamento:
         cache = carregar_registros_cache_painel(classes_b3)
         if cache is not None:
             return cache
@@ -3975,6 +4063,8 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
                     lambda: buscar_historico("5y"),
                     lambda: buscar_historico("5d"),
                     minimo_barras=2,
+                    atualizar_volume=confirmar_fechamento,
+                    exigir_atualizacao=confirmar_fechamento,
                 )
             df_dia = historicos_por_ticker[ticker]
             if df_dia is None or len(df_dia) < 2:
@@ -4015,6 +4105,9 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             item = avaliar_ativo_mtf(
                 df_sem, df_dia, info, historico, hoje_str, hora_atual,
                 permitir_alerta,
+                permitir_alerta_fechamento=(
+                    confirmar_fechamento and str(df_dia.index[-1].date()) == hoje_str
+                ),
             )
             if item:
                 registros.append(item)

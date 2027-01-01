@@ -7,22 +7,34 @@ function renderizarBacktest(config, fonte) {
     <h3>${escaparEstrategia(perfil.nome)}</h3>
     <p>${escaparEstrategia(perfil.descricao)}</p>
     <div class="backtest-parametros">
+      <label>Compra por gatilho (R$)
+        <input type="number" min="0" step="any" required data-backtest-valor
+          value="${escaparEstrategia(config.simulacao_acumulacao?.aporte_mensal_brl)}">
+      </label>
+      <label>Caixa
+        <select data-backtest-modo>
+          <option value="ilimitado">Ilimitado</option>
+          <option value="limitado">Limitado</option>
+        </select>
+      </label>
+    </div>
+    <div class="backtest-parametros" data-backtest-caixa hidden>
       <label>Capital inicial (R$)
         <input type="number" min="0" step="any" required data-backtest-capital
           value="${escaparEstrategia(config.simulacao_acumulacao?.capital_inicial_brl)}">
       </label>
-      <label>Aporte mensal (R$)
+      <label>Aporte mensal ao caixa (R$)
         <input type="number" min="0" step="any" required data-backtest-aporte
-          value="${escaparEstrategia(config.simulacao_acumulacao?.aporte_mensal_brl)}">
+          value="0">
       </label>
     </div>
-    <p class="backtest-parametros-ajuda">Altere os valores e execute novamente para simular outro cenário.</p>
+    <p class="backtest-parametros-ajuda">Aportes não geram compras sozinhos. Altere os valores e execute novamente para simular outro cenário.</p>
     <button type="button" data-backtest-id="${escaparEstrategia(perfil.id)}"
       ${fonte ? "" : "disabled"}>Testar estratégia</button>
     <p data-backtest-status role="status" aria-live="polite"></p>
     <div data-backtest-resultado></div>
   </article>`).join("");
-  return `<p>No navegador, o histórico só é carregado e calculado ao solicitar o teste.</p>${botoes}`;
+  return `<p>O teste só é executado ao clicar; resultados ficam salvos neste navegador.</p>${botoes}`;
 }
 
 async function carregarConfigAgenteBacktest() {
@@ -61,6 +73,57 @@ async function carregarConfigAgenteBacktest() {
 
 function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opcoes = {}) {
   const perfis = (config.estrategias || []).filter(perfil => perfil.ativa);
+  const armazenamento = () => opcoes.armazenamento || localStorage;
+  const chave = perfil => `backtest:v1:${JSON.stringify([fonte, ticker, perfil.id])}`;
+  const assinatura = perfil => JSON.stringify([
+    perfil.revisao, config.geral?.k_suavizacao, config.geral?.d_suavizacao,
+    config.sinais_entrada?.divergencia_rsi
+  ]);
+  const sincronizarCaixa = cartao => {
+    cartao.querySelector("[data-backtest-caixa]").hidden =
+      cartao.querySelector("[data-backtest-modo]").value !== "limitado";
+  };
+  for (const botao of container.querySelectorAll("button[data-backtest-id]")) {
+    const perfil = perfis.find(item => item.id === botao.dataset.backtestId);
+    if (!perfil) continue;
+    const cartao = botao.closest(".backtest-perfil");
+    const status = cartao.querySelector("[data-backtest-status]");
+    try {
+      const texto = armazenamento().getItem(chave(perfil));
+      if (!texto) continue;
+      const salvo = JSON.parse(texto);
+      if (salvo.versao !== 1 || salvo.backtest?.versao !== 3 ||
+          salvo.perfil?.id !== perfil.id || !salvo.parametros ||
+          !Number.isFinite(Date.parse(salvo.criado_em))) {
+        throw new Error("O resultado salvo está em formato inválido ou desatualizado.");
+      }
+      const parametros = salvo.parametros;
+      cartao.querySelector("[data-backtest-modo]").value = parametros.modo_caixa;
+      cartao.querySelector("[data-backtest-valor]").value = parametros.valor_compra_brl;
+      cartao.querySelector("[data-backtest-capital]").value = salvo.entradas?.capital ?? parametros.capital_inicial_brl;
+      cartao.querySelector("[data-backtest-aporte]").value = salvo.entradas?.aporte ?? parametros.aporte_mensal_brl;
+      sincronizarCaixa(cartao);
+      const resultado = cartao.querySelector("[data-backtest-resultado]");
+      resultado.innerHTML = renderizarResultadoBacktest(salvo.backtest, salvo.perfil, config, ativo);
+      const painelAgente = resultado.querySelector("[data-backtest-agente]");
+      if (painelAgente) painelAgente.innerHTML = renderizarAnaliseAgente(
+        salvo.backtest, ativo, salvo.config_agente, { message: salvo.erro_agente || "configuração indisponível" }
+      );
+      instalarDicasGrafico(resultado);
+      botao.textContent = "Atualizar teste";
+      const alterada = salvo.assinatura !== assinatura(perfil)
+        ? " A estratégia ou os parâmetros do motor foram alterados desde este teste." : "";
+      status.textContent = `Resultado salvo em ${new Date(salvo.criado_em).toLocaleString("pt-BR")}.${alterada}`;
+    } catch (erro) {
+      console.error("Não foi possível recuperar o backtest salvo.", erro);
+      status.textContent = `Não foi possível recuperar o teste salvo: ${erro.message}`;
+    }
+  }
+  container.addEventListener("change", evento => {
+    if (evento.target.matches("[data-backtest-modo]")) {
+      sincronizarCaixa(evento.target.closest(".backtest-perfil"));
+    }
+  });
   container.addEventListener("click", async evento => {
     const botao = evento.target.closest("button[data-backtest-id]");
     if (!botao || botao.disabled) return;
@@ -69,17 +132,28 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
     const cartao = botao.closest(".backtest-perfil");
     const status = cartao.querySelector("[data-backtest-status]");
     const resultado = cartao.querySelector("[data-backtest-resultado]");
+    const campoValor = cartao.querySelector("[data-backtest-valor]");
+    const modo = cartao.querySelector("[data-backtest-modo]").value;
     const campoCapital = cartao.querySelector("[data-backtest-capital]");
     const campoAporte = cartao.querySelector("[data-backtest-aporte]");
     const capital = campoCapital.valueAsNumber;
     const aporte = campoAporte.valueAsNumber;
-    resultado.innerHTML = "";
-    if (!Number.isFinite(capital) || capital <= 0) {
-      status.textContent = "Informe um capital inicial maior que zero.";
+    const valor = campoValor.valueAsNumber;
+    if (!Number.isFinite(valor) || valor <= 0) {
+      status.textContent = "Informe um valor de compra maior que zero.";
+      campoValor.focus();
+      return;
+    }
+    if (modo !== "ilimitado" && modo !== "limitado") {
+      status.textContent = "Selecione um modo de caixa válido.";
+      return;
+    }
+    if (modo === "limitado" && (!Number.isFinite(capital) || capital < 0)) {
+      status.textContent = "Informe um capital inicial igual ou maior que zero.";
       campoCapital.focus();
       return;
     }
-    if (!Number.isFinite(aporte) || aporte < 0) {
+    if (modo === "limitado" && (!Number.isFinite(aporte) || aporte < 0)) {
       status.textContent = "Informe um aporte mensal igual ou maior que zero.";
       campoAporte.focus();
       return;
@@ -88,34 +162,53 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       ...config,
       simulacao_acumulacao: {
         ...config.simulacao_acumulacao,
-        capital_inicial_brl: capital,
-        aporte_mensal_brl: aporte
+        modo_caixa: modo,
+        valor_compra_brl: valor,
+        capital_inicial_brl: modo === "limitado" ? capital : 0,
+        aporte_mensal_brl: modo === "limitado" ? aporte : 0
       }
     };
     botao.disabled = true;
     status.textContent = "Carregando histórico e calculando a estratégia...";
     try {
-      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, configSimulacao);
+      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, configSimulacao, { atualizar: true });
       resultado.innerHTML = renderizarResultadoBacktest(backtest, perfil, configSimulacao, ativo);
+      instalarDicasGrafico(resultado);
+      botao.textContent = "Atualizar teste";
       status.textContent = "Backtest concluído; atualizando a análise do agente...";
       if (typeof cartao.scrollIntoView === "function") {
         cartao.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+      let configAgente = null;
+      let erroAgente = null;
       try {
         const carregarAgente = opcoes.carregarAgente || carregarConfigAgenteBacktest;
-        const configAgente = await carregarAgente();
+        configAgente = await carregarAgente();
         const painelAgente = resultado.querySelector("[data-backtest-agente]");
         if (painelAgente) {
           painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, configAgente);
         }
         status.textContent = "Backtest e análise do agente concluídos.";
-      } catch (erroAgente) {
-        console.error("Não foi possível carregar a política do agente.", erroAgente);
+      } catch (erro) {
+        erroAgente = erro;
+        console.error("Não foi possível carregar a política do agente.", erro);
         const painelAgente = resultado.querySelector("[data-backtest-agente]");
         if (painelAgente) {
           painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, null, erroAgente);
         }
         status.textContent = "Backtest concluído; a configuração das lições do agente não foi carregada.";
+      }
+      try {
+        armazenamento().setItem(chave(perfil), JSON.stringify({
+          versao: 1, criado_em: new Date().toISOString(), perfil,
+          assinatura: assinatura(perfil),
+          parametros: configSimulacao.simulacao_acumulacao, backtest,
+          entradas: { capital: campoCapital.value, aporte: campoAporte.value },
+          config_agente: configAgente, erro_agente: erroAgente?.message || null
+        }));
+      } catch (erro) {
+        console.error("Não foi possível salvar o backtest no navegador.", erro);
+        status.textContent += ` Não foi possível salvar o resultado neste navegador: ${erro.message}`;
       }
     } catch (erro) {
       console.error("Erro ao executar o backtest sob demanda.", erro);
@@ -143,11 +236,12 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
   }).join("");
   const acumulacao = dados.acumulacao;
   const moedaCotacao = escaparEstrategia(acumulacao.moeda_cotacao);
-  const ultimasCompras = acumulacao.ultimas_compras.length
-    ? `<ul>${acumulacao.ultimas_compras.map(item =>
-      `<li>${data(item.data)}: ${moeda(item.valor_brl)} na cotação ${quantidade(item.preco_cotacao)} ${moedaCotacao} · ${quantidade(item.unidades)} unidades</li>`
-    ).join("")}</ul>`
-    : "<p>Nenhuma compra executada; o capital permanece em caixa aguardando sinal.</p>";
+  const compras = acumulacao.detalhes_compras || acumulacao.ultimas_compras;
+  const resumoCompras = compras.length
+    ? `<details><summary>Rentabilidade de cada compra (${compras.length})</summary><ul>${compras.map(item =>
+      `<li>${data(item.data)}: ${moeda(item.valor_brl)} · ${quantidade(item.unidades)} unidades a ${quantidade(item.preco_cotacao)} ${moedaCotacao} · retorno ${moeda(item.rentabilidade_brl)} (${percentual(item.rentabilidade_percentual)})</li>`
+    ).join("")}</ul></details>`
+    : "<p>Nenhuma compra executada no período.</p>";
   const insuficiente = !dados.dias_avaliaveis
     ? "<p>Histórico insuficiente para avaliar todas as etapas.</p>" : "";
   const estrategiaHtml = dados.etapas_atuais && typeof renderizarResultadoRegra === "function"
@@ -166,15 +260,15 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
       <tbody>${linhas}</tbody>
     </table></div>
     <h4>Simulação de acumulação de patrimônio</h4>
-    <p>Capital inicial: ${moeda(acumulacao.capital_inicial_brl)} · aporte mensal: ${moeda(acumulacao.aporte_mensal_brl)} · total aportado: ${moeda(acumulacao.total_aportado_brl)}.</p>
+    <p>Caixa: ${acumulacao.modo_caixa === "ilimitado" ? "ilimitado" : `limitado · capital inicial ${moeda(acumulacao.capital_inicial_brl)} · aporte mensal ${moeda(acumulacao.aporte_mensal_brl)}`} · compra por gatilho: ${moeda(acumulacao.valor_compra_brl)} · total aportado: ${moeda(acumulacao.total_aportado_brl)}.</p>
     <p>Compras: ${acumulacao.compras} · investido: ${moeda(acumulacao.total_investido_brl)} · caixa final: ${moeda(acumulacao.caixa_final_brl)}.</p>
     <p>Posição final: ${moeda(acumulacao.valor_posicao_brl)} · patrimônio final: ${moeda(acumulacao.patrimonio_final_brl)}.</p>
     <p>Valorização acumulada: ${moeda(acumulacao.valorizacao_brl)} (${percentual(acumulacao.valorizacao_percentual)} sobre o total aportado).</p>
-    <p>Últimas compras simuladas:</p>${ultimasCompras}
+    ${resumoCompras}
     <section class="analise-agente" data-backtest-agente aria-live="polite">
       ${renderizarAnaliseAgente(backtest, ativo, null, null, true)}
     </section>
-    <p>O sinal é avaliado no fechamento e as compras ocorrem na abertura seguinte. Os aportes mensais são creditados no primeiro candle disponível do mês; o caixa aguarda uma confirmação e não rende juros. As posições são mantidas sem vendas técnicas. Compras internacionais usam a última cotação BCB anterior à abertura; a avaliação final usa a última taxa diária disponível. USD é convertido para reais e USDT é aproximado pela paridade com USD.</p>
+    <p>O backtest usa candles diários fechados e supõe uma compra no mesmo preço de fechamento quando surge um novo sinal. Essa é uma aproximação otimista: não há garantia de executar nesse preço depois da confirmação. Sinais intradiários não podem ser reconstruídos sem histórico intradiário. No caixa limitado, aportes são creditados no primeiro candle do mês e não geram compras sozinhos. As posições são mantidas sem vendas técnicas. Compras internacionais usam a última cotação BCB anterior ao dia; a avaliação final usa a última taxa diária disponível. USD é convertido para reais e USDT é aproximado pela paridade com USD.</p>
     <p>Cada ativo é simulado separadamente com o mesmo capital; não some os resultados entre ativos. Compras consideram unidades inteiras, exceto cripto com precisão aproximada de 8 casas; lotes mínimos e regras da corretora não são reproduzidos. Custos, impostos e proventos não são simulados separadamente. Os limiares são heurísticos, não otimizados por ativo; filtros da classe não são reconstruídos e sinais podem se sobrepor. O candle diário fechado aproxima, mas não reproduz, alertas intradiários. Amostras pequenas são pouco confiáveis; resultados passados não garantem resultados futuros.</p>`;
 }
 
@@ -211,20 +305,41 @@ function renderizarGraficosBacktest(backtest) {
   const indices = new Set([0, total - 1]);
   for (let indice = 0; indice < total; indice += passo) indices.add(indice);
   graficos.precos.slice(0, total).forEach((item, indice) => {
-    if (item.gatilho || item.compra) indices.add(indice);
+    if (item.gatilho || item.gatilho_isolado || item.compra) indices.add(indice);
   });
   const indicesExibidos = [...indices].sort((a, b) => a - b);
   const precos = indicesExibidos.map(indice => graficos.precos[indice]);
   const patrimonio = indicesExibidos.map(indice => graficos.patrimonio[indice]);
+  const moeda = valor => Number.isFinite(valor)
+    ? `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—";
+  const numero = valor => Number.isFinite(valor)
+    ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 8 }) : "—";
+  const dicas = precos.map(item => {
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(item.data)
+      ? item.data.split("-").reverse().join("/") : item.data;
+    const etapas = (item.etapas_gatilho || []).map(etapa =>
+      `${etapa.atendida === true ? "✓" : etapa.atendida === false ? "✕" : "?"} ${etapa.nome}`
+    ).join("\n");
+    const compra = item.detalhes_compra;
+    return {
+      gatilho: `Sinal confirmado · ${data}\n${etapas}`,
+      isolado: `Gatilho isolado · ${data}\nPré-requisitos não confirmados\n${etapas}`,
+      compra: compra
+        ? `Compra · ${data}\nPreço: ${numero(compra.preco_cotacao)} ${backtest.resultado.acumulacao.moeda_cotacao}\nInvestido: ${moeda(compra.valor_brl)} · ${numero(compra.unidades)} unidades\nRetorno até ${backtest.fim.split("-").reverse().join("/")}: ${moeda(compra.rentabilidade_brl)} (${numero(compra.rentabilidade_percentual)}%)`
+        : `Compra · ${data}`
+    };
+  });
   const linhas = renderizarGraficoSvg(
     "Preço, gatilhos e compras simuladas",
     ["Fechamento"],
     [precos.map(item => item.valor)],
-    [precos.map(item => item.gatilho), precos.map(item => item.compra)],
+    [precos.map(item => item.gatilho), precos.map(item => item.compra ? item.preco_compra : null),
+      precos.map(item => item.gatilho_isolado)],
     precos.map(item => item.data),
     ["#2f81f7"],
     valor => valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
-    indicesExibidos
+    indicesExibidos,
+    dicas
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -241,16 +356,16 @@ function renderizarGraficosBacktest(backtest) {
   );
   return `<section class="graficos-backtest" aria-label="Gráficos do backtest">
     <h4>Visualização do backtest</h4>
-    <p>Gatilhos marcam cada fechamento com todas as condições atendidas; sinais consecutivos contam como um sinal distinto. Compras simuladas ocorrem na abertura seguinte, quando há caixa suficiente; os marcadores usam o preço de fechamento do dia.</p>
+    <p>Passe o mouse ou selecione um ponto para ver detalhes. O gatilho isolado não gera compra; o sinal exige todas as etapas. Compras usam o fechamento do novo sinal, quando há caixa suficiente.</p>
     ${linhas}${evolucaoPatrimonial}
   </section>`;
 }
 
-function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes) {
+function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = []) {
   const largura = 760;
   const altura = 260;
   const margem = { esquerda: 78, direita: 18, topo: 22, baixo: 36 };
-  const valores = series.flat().filter(Number.isFinite);
+  const valores = [...series.flat(), ...(marcadores[1] || [])].filter(Number.isFinite);
   if (!valores.length || !datas.length) return "";
   let minimo = Math.min(...valores);
   let maximo = Math.max(...valores);
@@ -279,26 +394,54 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
     ).filter(Boolean).join(" ");
     return pontos ? `<polyline points="${pontos}" fill="none" stroke="${cores[indiceSerie]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "";
   }).join("");
+  const atributosDica = texto => `tabindex="0" data-dica="${escaparEstrategia(texto)}" aria-label="${escaparEstrategia(texto)}"`;
   const pontosGatilho = (marcadores[0] || []).map((gatilho, indice) => gatilho
-    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="4" class="grafico-gatilho"><title>Gatilho de compra no fechamento de ${escaparEstrategia(datas[indice])}</title></circle>`
+    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho" ${atributosDica(dicas[indice].gatilho)}><title>${escaparEstrategia(dicas[indice].gatilho)}</title></circle>`
     : "").join("");
-  const pontosCompra = (marcadores[1] || []).map((compra, indice) => compra
-    ? `<path d="M ${x(indice)} ${y(series[0][indice]) - 5} l -5 -8 h 10 Z" class="grafico-compra"><title>Compra simulada na abertura de ${escaparEstrategia(datas[indice])}</title></path>`
+  const pontosIsolados = (marcadores[2] || []).map((gatilho, indice) => gatilho
+    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho-isolado" ${atributosDica(dicas[indice].isolado)}><title>${escaparEstrategia(dicas[indice].isolado)}</title></circle>`
+    : "").join("");
+  const pontosCompra = (marcadores[1] || []).map((preco, indice) => Number.isFinite(preco)
+    ? `<path d="M ${x(indice)} ${y(preco)} l -7 -12 h 14 Z" class="grafico-compra" ${atributosDica(dicas[indice].compra)}><title>${escaparEstrategia(dicas[indice].compra)}</title></path>`
     : "").join("");
   const legenda = nomesSeries.map((nome, indice) =>
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
   ).join("") + (marcadores.length
-    ? '<span><i class="legenda-gatilho"></i>Gatilho de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
+    ? '<span><i class="legenda-gatilho-isolado"></i>Gatilho isolado</span><span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
   const primeiro = escaparEstrategia(datas[0]);
   const ultimo = escaparEstrategia(datas[datas.length - 1]);
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
     <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${escaparEstrategia(titulo)}">
-      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosGatilho}${pontosCompra}
+      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosIsolados}${pontosGatilho}${pontosCompra}
       <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
-    </svg><div class="legenda-grafico">${legenda}</div>
+    </svg><div class="grafico-dica" hidden></div><div class="legenda-grafico">${legenda}</div>
   </figure>`;
+}
+
+function instalarDicasGrafico(container) {
+  for (const figura of container.querySelectorAll(".grafico-backtest")) {
+    const dica = figura.querySelector(".grafico-dica");
+    const mostrar = evento => {
+      const ponto = evento.target.closest("[data-dica]");
+      if (!ponto) return;
+      dica.textContent = ponto.dataset.dica;
+      dica.hidden = false;
+      const area = figura.getBoundingClientRect();
+      const alvo = ponto.getBoundingClientRect();
+      const centro = alvo.left + alvo.width / 2 - area.left;
+      dica.style.left = `${Math.max(10, Math.min(area.width - 10, centro))}px`;
+      dica.style.top = `${alvo.top - area.top}px`;
+    };
+    const ocultar = evento => {
+      if (evento.target.closest("[data-dica]")) dica.hidden = true;
+    };
+    figura.addEventListener("pointerover", mostrar);
+    figura.addEventListener("pointerout", ocultar);
+    figura.addEventListener("focusin", mostrar);
+    figura.addEventListener("focusout", ocultar);
+  }
 }
 
 function renderizarAnaliseAgente(backtest, ativo, configAgente, erroAgente, carregando = false) {

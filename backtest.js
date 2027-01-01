@@ -41,20 +41,23 @@ class Backtest {
     const caminho = `historicos_backtest/${grupo}/${encodeURIComponent(ticker)}.json`;
     const url = new URL(caminho, base);
     const chaveCache = `${url.origin}${url.pathname}`;
+    if (opcoes.atualizar) historicosEmCache.delete(chaveCache);
     let requisicao = historicosEmCache.get(chaveCache);
     if (!requisicao) {
       const buscar = opcoes.fetch || globalThis.fetch;
       if (typeof buscar !== "function") {
         throw new Error("A busca do histórico não está disponível neste navegador.");
       }
-      requisicao = buscar(url.href, { cache: "default" }).then(resposta => {
+      requisicao = buscar(url.href, { cache: opcoes.atualizar ? "no-cache" : "default" }).then(resposta => {
         if (!resposta.ok) {
           throw new Error(`Histórico indisponível para ${ticker} (HTTP ${resposta.status}).`);
         }
         return resposta.json();
       });
       historicosEmCache.set(chaveCache, requisicao);
-      requisicao.catch(() => historicosEmCache.delete(chaveCache));
+      requisicao.catch(() => {
+        if (historicosEmCache.get(chaveCache) === requisicao) historicosEmCache.delete(chaveCache);
+      });
     }
     const historico = await requisicao;
     if (historico.fonte !== fonte || historico.ticker !== ticker) {
@@ -304,15 +307,25 @@ class Backtest {
 
   executar() {
     const sinais = [];
-    const confirmacoes = [];
+    const gatilhosIsolados = [];
+    const detalhesGatilhos = new Map();
     let diasAvaliaveis = 0;
     let sinalAnterior = false;
     let avaliacaoAtual = null;
     for (let indice = 0; indice < this.dados.length; indice += 1) {
       const resultado = this.avaliar(indice);
       if (resultado.avaliavel) diasAvaliaveis += 1;
-      if (resultado.compra) confirmacoes.push(indice);
+      if (!resultado.compra && resultado.etapas.length &&
+        resultado.etapas[resultado.etapas.length - 1].resultado.atendida === true) {
+        gatilhosIsolados.push(indice);
+      }
       if (resultado.compra && !sinalAnterior) sinais.push(indice);
+      if ((resultado.compra && !sinalAnterior) || gatilhosIsolados[gatilhosIsolados.length - 1] === indice) {
+        detalhesGatilhos.set(indice, resultado.etapas.map((etapa, posicao) => ({
+          nome: etapa.nome || `Etapa ${posicao + 1}`,
+          atendida: etapa.resultado.atendida
+        })));
+      }
       sinalAnterior = resultado.compra;
       avaliacaoAtual = resultado;
     }
@@ -322,7 +335,7 @@ class Backtest {
       const retornos = sinais
         .filter(indice => indice + horizonte < this.dados.length)
         .map(indice =>
-          (this.dados[indice + horizonte].close / this.dados[indice + 1].open - 1) * 100
+          (this.dados[indice + horizonte].close / this.dados[indice].close - 1) * 100
         );
       horizontes[String(horizonte)] = {
         amostra: retornos.length,
@@ -332,11 +345,12 @@ class Backtest {
       };
     }
 
-    const acumulacao = this.simularAcumulacao(confirmacoes);
-    const datasCompras = new Set(acumulacao.datas_compras);
-    const indicesConfirmacoes = new Set(confirmacoes);
+    const acumulacao = this.simularAcumulacao(sinais);
+    const comprasPorData = new Map(acumulacao.detalhes_compras.map(compra => [compra.data, compra]));
+    const indicesConfirmacoes = new Set(sinais);
+    const indicesGatilhosIsolados = new Set(gatilhosIsolados);
     return {
-      versao: 2,
+      versao: 3,
       inicio: this.dados[0].data,
       fim: this.dados[this.dados.length - 1].data,
       periodos: this.dados.length,
@@ -365,30 +379,37 @@ class Backtest {
           data: item.data,
           valor: item.close,
           gatilho: indicesConfirmacoes.has(indice),
-          compra: datasCompras.has(item.data)
+          gatilho_isolado: indicesGatilhosIsolados.has(indice),
+          etapas_gatilho: detalhesGatilhos.get(indice) || [],
+          compra: comprasPorData.has(item.data),
+          preco_compra: comprasPorData.has(item.data) ? item.close : null,
+          detalhes_compra: comprasPorData.get(item.data) || null
         })),
         patrimonio: acumulacao.serie_patrimonio
       }
     };
   }
 
-  simularAcumulacao(confirmacoes) {
+  simularAcumulacao(sinais) {
     const parametros = this.config?.simulacao_acumulacao || {};
+    const modoCaixa = parametros.modo_caixa;
+    const valorCompra = parametros.valor_compra_brl;
     const capitalInicial = parametros.capital_inicial_brl;
     const aporteMensal = parametros.aporte_mensal_brl;
     if (
-      !Number.isFinite(capitalInicial) || capitalInicial <= 0 ||
-      !Number.isFinite(aporteMensal) || aporteMensal < 0
+      !["ilimitado", "limitado"].includes(modoCaixa) ||
+      !Number.isFinite(valorCompra) || valorCompra <= 0 ||
+      (modoCaixa === "limitado" && (
+        !Number.isFinite(capitalInicial) || capitalInicial < 0 ||
+        !Number.isFinite(aporteMensal) || aporteMensal < 0
+      ))
     ) {
       throw new Error("Os parâmetros de acumulação são inválidos.");
     }
     const incremento = this.fonte === "cripto_binance" ? 1e-8 : 1;
-    const diasCompra = new Set(
-      confirmacoes.filter(indice => indice < this.dados.length - 1)
-        .map(indice => indice + 1)
-    );
-    let caixa = capitalInicial;
-    let totalAportado = capitalInicial;
+    const diasCompra = new Set(sinais);
+    let caixa = modoCaixa === "limitado" ? capitalInicial : 0;
+    let totalAportado = caixa;
     let unidades = 0;
     let totalInvestido = 0;
     let mesAnterior = null;
@@ -399,28 +420,30 @@ class Backtest {
       const item = this.dados[indice];
       const [ano, mes] = item.data.split("-").map(Number);
       const mesAtual = ano * 12 + mes;
-      if (mesAnterior !== null && aporteMensal) {
+      if (modoCaixa === "limitado" && mesAnterior !== null && aporteMensal) {
         const mesesPulados = mesAtual - mesAnterior;
         caixa += aporteMensal * mesesPulados;
         totalAportado += aporteMensal * mesesPulados;
         mesesComAporte += mesesPulados;
       }
       mesAnterior = mesAtual;
-      if (diasCompra.has(indice) && caixa > 0) {
-        const unidadesBrutas = caixa / (item.cambioAbertura * item.open);
+      if (diasCompra.has(indice) && (modoCaixa === "ilimitado" || caixa > 0)) {
+        const disponivel = modoCaixa === "ilimitado" ? valorCompra : Math.min(caixa, valorCompra);
+        const unidadesBrutas = disponivel / (item.cambioAbertura * item.close);
         const compradas = Math.floor(unidadesBrutas / incremento) * incremento;
         if (compradas > 0) {
-          const valorBrl = compradas * item.cambioAbertura * item.open;
+          const valorBrl = compradas * item.cambioAbertura * item.close;
           unidades += compradas;
           totalInvestido += valorBrl;
           compras.push({
             data: item.data,
             valor_brl: valorBrl,
-            preco_cotacao: item.open,
+            preco_cotacao: item.close,
             cambio_brl: item.cambioAbertura,
             unidades: compradas
           });
-          caixa = Math.max(0, caixa - valorBrl);
+          if (modoCaixa === "limitado") caixa = Math.max(0, caixa - valorBrl);
+          else totalAportado += valorBrl;
         }
       }
       seriePatrimonio.push({
@@ -432,9 +455,16 @@ class Backtest {
     const ultima = this.dados[this.dados.length - 1];
     const valorPosicao = unidades * ultima.close * ultima.cambioFechamento;
     const patrimonio = valorPosicao + caixa;
+    for (const compra of compras) {
+      compra.valor_atual_brl = compra.unidades * ultima.close * ultima.cambioFechamento;
+      compra.rentabilidade_brl = compra.valor_atual_brl - compra.valor_brl;
+      compra.rentabilidade_percentual = (compra.valor_atual_brl / compra.valor_brl - 1) * 100;
+    }
     return {
-      capital_inicial_brl: capitalInicial,
-      aporte_mensal_brl: aporteMensal,
+      modo_caixa: modoCaixa,
+      valor_compra_brl: valorCompra,
+      capital_inicial_brl: modoCaixa === "limitado" ? capitalInicial : 0,
+      aporte_mensal_brl: modoCaixa === "limitado" ? aporteMensal : 0,
       moeda_cotacao: this.fonte === "cripto_binance" ? "USDT"
         : this.fonte === "acoes_sp500" ? "USD" : "BRL",
       meses_com_aporte: mesesComAporte,
@@ -445,9 +475,10 @@ class Backtest {
       valor_posicao_brl: valorPosicao,
       patrimonio_final_brl: patrimonio,
       valorizacao_brl: patrimonio - totalAportado,
-      valorizacao_percentual: (patrimonio / totalAportado - 1) * 100,
+      valorizacao_percentual: totalAportado ? (patrimonio / totalAportado - 1) * 100 : null,
       compras: compras.length,
       ultimas_compras: compras.slice(-5),
+      detalhes_compras: compras,
       datas_compras: compras.map(item => item.data),
       serie_patrimonio: seriePatrimonio
     };

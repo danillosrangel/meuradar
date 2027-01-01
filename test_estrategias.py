@@ -93,6 +93,13 @@ class EstrategiasTests(unittest.TestCase):
                 estrategias.validar_estrategias(perfis)
 
     def test_grupos_sinal_e_indisponibilidade(self):
+        perfil = copy.deepcopy(self.perfis[0])
+        for etapa, tempo in zip(perfil["etapas"][:2], ("1mo", "1wk")):
+            etapa["regra"] = {"tipo": "grupo", "modo": "ou", "condicoes": [etapa["regra"], {
+                "tipo": "DIVERGENCIA_RSI", "periodo": 14, "tempo": tempo,
+                "candle": "fechado", "operador": "alta",
+            }]}
+
         def serie(_tempo, _candle):
             return pd.Series(range(100), dtype=float)
 
@@ -107,7 +114,7 @@ class EstrategiasTests(unittest.TestCase):
             ]
             stoch.return_value.stochrsi_d.return_value = pd.Series([0.25, 0.25])
             resultado = estrategias.avaliar_estrategias(
-                self.perfis, serie, lambda *_: (None, None)
+                [perfil], serie, lambda *_: (None, None)
             )[0]
         self.assertIsNone(resultado["etapas"][0]["resultado"]["atendida"])
         self.assertIsNone(resultado["etapas"][1]["resultado"]["atendida"])
@@ -115,7 +122,8 @@ class EstrategiasTests(unittest.TestCase):
         self.assertFalse(resultado["compra"])
 
     def test_estrategias_inativas_nao_sao_avaliadas(self):
-        self.perfis[0]["ativa"] = False
+        for perfil in self.perfis:
+            perfil["ativa"] = False
         self.assertEqual(
             estrategias.avaliar_estrategias(
                 self.perfis, lambda *_: self.fail("Estratégia inativa avaliada"), None
@@ -152,14 +160,11 @@ class EstrategiasTests(unittest.TestCase):
                     pd.Series(valores) for valores in d_values
                 ]
                 resultado = estrategias.avaliar_estrategias(
-                    self.perfis, serie,
+                    self.perfis[:1], serie,
                     lambda _serie, _rsi, regra: (divergencias.get(regra["tempo"], False), None),
                 )[0]
             self.assertEqual(
-                set(requisicoes), {
-                    ("1mo", "fechado"), ("1wk", "fechado"),
-                    ("1d", "atual"), ("1d", "fechado"),
-                }
+                set(requisicoes), {("1mo", "fechado"), ("1wk", "fechado"), ("1d", "atual")}
             )
             return resultado
 
@@ -167,14 +172,23 @@ class EstrategiasTests(unittest.TestCase):
         self.assertTrue(confirmado["compra"])
         self.assertTrue(all(etapa["resultado"]["atendida"] for etapa in confirmado["etapas"]))
         self.assertFalse(avaliar(
-            rsi_values=([71, 72], [40, 41], [39, 41], [38, 40])
+            rsi_values=([71, 72], [40, 41], [39, 41])
         )["compra"])
-        self.assertTrue(avaliar(
-            rsi_values=([39, 40], [40, 41], [39, 41], [38, 40]),
-            k_values=([0.45, 0.48], [0.25, 0.30], [0.20, 0.30], [0.18, 0.25]),
-            d_values=([0.50, 0.50], [0.35, 0.35], [0.35, 0.35], [0.30, 0.32]),
+        self.assertFalse(avaliar(
+            k_values=([0.45, 0.48], [0.25, 0.30], [0.20, 0.30]),
+            d_values=([0.50, 0.50], [0.35, 0.35], [0.35, 0.35]),
             divergencias={"1mo": True, "1wk": True, "1d": True},
         )["compra"])
+
+    def test_estrategia_de_divergencia_exige_os_tres_tempos(self):
+        serie = lambda *_: pd.Series(range(100), dtype=float)
+        for ausente in (None, "1mo", "1wk", "1d"):
+            with self.subTest(ausente=ausente):
+                resultado = estrategias.avaliar_estrategias(
+                    self.perfis[1:], serie,
+                    lambda _serie, _rsi, regra: (regra["tempo"] != ausente, None),
+                )[0]
+                self.assertEqual(resultado["compra"], ausente is None)
 
     def test_agente_bloqueia_sinal_e_expoe_o_motivo_no_registro(self):
         classe_id = next(

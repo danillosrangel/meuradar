@@ -16,41 +16,28 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_2",
+      "revisao": "confluencia_acumulacao_3",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
-      "descricao": "Combina RSI, StochRSI e divergências mensais, semanais e diárias. O backtest acumula caixa até a confirmação e mantém as compras.",
+      "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
       "mensagem": "Confluência mensal, semanal e diária confirmada; compra simulada na próxima abertura.",
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "RSI mensal entre 45 e 70 ou divergência de alta; StochRSI K mensal até 80 com K cruzando D para cima no mensal ou divergência de alta.",
+          "descricao": "RSI mensal entre 45 e 70; StochRSI K mensal até 80 com K cruzando D para cima no mensal.",
           "exemplo": "RSI mensal 52, K mensal 48 e K cruzando D para cima no mensal aprovam o contexto de longo prazo.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
             "condicoes": [
               {
-                "tipo": "grupo",
-                "modo": "ou",
-                "condicoes": [
-                  {
-                    "tipo": "RSI",
-                    "periodo": 14,
-                    "tempo": "1mo",
-                    "candle": "fechado",
-                    "operador": "between",
-                    "min": 45,
-                    "max": 70
-                  },
-                  {
-                    "tipo": "DIVERGENCIA_RSI",
-                    "periodo": 14,
-                    "tempo": "1mo",
-                    "candle": "fechado",
-                    "operador": "alta"
-                  }
-                ]
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "between",
+                "min": 45,
+                "max": 70
               },
               {
                 "tipo": "SRSI_K",
@@ -61,31 +48,18 @@
                 "valor": 80
               },
               {
-                "tipo": "grupo",
-                "modo": "ou",
-                "condicoes": [
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1mo",
-                    "candle": "fechado",
-                    "operador": "cruza_acima"
-                  },
-                  {
-                    "tipo": "DIVERGENCIA_RSI",
-                    "periodo": 14,
-                    "tempo": "1mo",
-                    "candle": "fechado",
-                    "operador": "alta"
-                  }
-                ]
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "cruza_acima"
               }
             ]
           }
         },
         {
           "nome": "Correção semanal",
-          "descricao": "RSI semanal entre 30 e 55, K semanal até 45 e K cruzando D para cima no semanal ou divergência de alta.",
+          "descricao": "RSI semanal entre 30 e 55, K semanal até 45 e K cruzando D para cima no semanal.",
           "exemplo": "RSI semanal 41, K 30 e K cruzando D para cima no semanal confirmam a correção.",
           "regra": {
             "tipo": "grupo",
@@ -109,31 +83,18 @@
                 "valor": 45
               },
               {
-                "tipo": "grupo",
-                "modo": "ou",
-                "condicoes": [
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1wk",
-                    "candle": "fechado",
-                    "operador": "cruza_acima"
-                  },
-                  {
-                    "tipo": "DIVERGENCIA_RSI",
-                    "periodo": 14,
-                    "tempo": "1wk",
-                    "candle": "fechado",
-                    "operador": "alta"
-                  }
-                ]
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1wk",
+                "candle": "fechado",
+                "operador": "cruza_acima"
               }
             ]
           }
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário ou divergência de alta.",
+          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário.",
           "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
@@ -164,26 +125,59 @@
                 "operador": "sobe"
               },
               {
-                "tipo": "grupo",
-                "modo": "ou",
-                "condicoes": [
-                  {
-                    "tipo": "SRSI_K",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "atual",
-                    "operador": "cruza_acima"
-                  },
-                  {
-                    "tipo": "DIVERGENCIA_RSI",
-                    "periodo": 14,
-                    "tempo": "1d",
-                    "candle": "fechado",
-                    "operador": "alta"
-                  }
-                ]
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "cruza_acima"
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "divergencia_rsi_mtf",
+      "revisao": "divergencia_alta_1",
+      "nome": "Divergência de alta multitemporal",
+      "ativa": true,
+      "descricao": "Usa somente divergências de alta do RSI no mensal, no semanal e no diário, nessa ordem de dependência.",
+      "mensagem": "Divergências de alta mensal, semanal e diária confirmadas.",
+      "etapas": [
+        {
+          "nome": "Divergência mensal",
+          "descricao": "Divergência de alta do RSI no gráfico mensal, em candle fechado.",
+          "exemplo": "O preço mensal faz um fundo menor e o RSI mensal faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1mo",
+            "candle": "fechado",
+            "operador": "alta"
+          }
+        },
+        {
+          "nome": "Divergência semanal",
+          "descricao": "Divergência de alta do RSI no gráfico semanal, em candle fechado.",
+          "exemplo": "O preço semanal faz um fundo menor e o RSI semanal faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1wk",
+            "candle": "fechado",
+            "operador": "alta"
+          }
+        },
+        {
+          "nome": "Divergência diária",
+          "descricao": "Divergência de alta recente do RSI no gráfico diário, em candle fechado.",
+          "exemplo": "O preço diário faz um fundo menor e o RSI diário faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1d",
+            "candle": "fechado",
+            "operador": "alta"
           }
         }
       ]

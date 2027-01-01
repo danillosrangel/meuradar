@@ -918,6 +918,7 @@ class MarketCacheTests(unittest.TestCase):
         datas = pd.date_range("2026-01-01", periods=100, freq="D")
         diario = pd.DataFrame({"Close": range(1, 101)}, index=datas)
         agora = datetime(2026, 4, 10, 12)
+        ativas = sum(perfil["ativa"] for perfil in monitor.CFG_CONFIG["estrategias"])
         with (
             patch.object(monitor, "_obter_agora_fonte", return_value=agora),
             patch.object(
@@ -931,14 +932,14 @@ class MarketCacheTests(unittest.TestCase):
                 diario, diario, "acoes_b3", ticker="TESTE"
             )
             self.assertEqual(primeira, segunda)
-            self.assertEqual(avaliar.call_count, 1)
+            self.assertEqual(avaliar.call_count, ativas)
 
             alterado = diario.copy()
             alterado.iloc[-1, alterado.columns.get_loc("Close")] = 102
             monitor.avaliar_perfis_estrategia(
                 alterado, alterado, "acoes_b3", ticker="TESTE"
             )
-            self.assertEqual(avaliar.call_count, 2)
+            self.assertEqual(avaliar.call_count, ativas * 2)
 
     def test_sp500_fundamentals_are_cached_until_expiration(self):
         dados = {

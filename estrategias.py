@@ -15,6 +15,24 @@ TIPOS = {
 TEMPOS = {"1d", "1wk", "1mo"}
 
 
+def encadear_etapas(etapas):
+    """Retorna (etapa, bloqueada_por), do tempo gráfico maior para o menor."""
+    ordem = {"1mo": 3, "1wk": 2, "1d": 1}
+
+    def prioridade(regra):
+        if regra.get("tipo") == "grupo":
+            return max((prioridade(item) for item in regra["condicoes"]), default=0)
+        return ordem.get(regra.get("tempo"), 0)
+
+    cadeia, bloqueada_por = [], None
+    for etapa in sorted(etapas, key=lambda item: -prioridade(item.get("resultado") or item["regra"])):
+        cadeia.append((etapa, bloqueada_por))
+        resultado = etapa.get("resultado")
+        if resultado and resultado["atendida"] is not True:
+            bloqueada_por = bloqueada_por or etapa["nome"]
+    return cadeia
+
+
 def validar_estrategias(perfis):
     if not isinstance(perfis, list):
         raise ValueError("Os perfis de estratégia devem formar uma lista.")

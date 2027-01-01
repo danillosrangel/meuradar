@@ -113,7 +113,7 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       const texto = armazenamento().getItem(chave(perfil));
       if (!texto) continue;
       const salvo = JSON.parse(texto);
-      if (salvo.versao !== 1 || ![3, 4].includes(salvo.backtest?.versao) ||
+      if (salvo.versao !== 1 || ![3, 4, 5].includes(salvo.backtest?.versao) ||
           salvo.perfil?.id !== perfil.id || !salvo.parametros ||
           !Number.isFinite(Date.parse(salvo.criado_em))) {
         throw new Error("O resultado salvo está em formato inválido ou desatualizado.");
@@ -136,8 +136,8 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       botao.textContent = "Atualizar teste";
       const alterada = salvo.assinatura !== assinatura(perfil)
         ? " A estratégia ou os parâmetros do motor foram alterados desde este teste." : "";
-      const detalhesAntigos = salvo.backtest.versao === 3
-        ? " Atualize o teste para consultar os valores históricos dos pré-requisitos." : "";
+      const detalhesAntigos = salvo.backtest.versao < 5
+        ? " Atualize o teste para mapear as liberações da cadeia de pré-requisitos." : "";
       status.textContent = `Resultado salvo em ${new Date(salvo.criado_em).toLocaleString("pt-BR")}.${alterada}${detalhesAntigos}`;
     } catch (erro) {
       console.error("Não foi possível recuperar o backtest salvo.", erro);
@@ -270,7 +270,7 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
   const acumulacao = dados.acumulacao;
   const semCompras = acumulacao.compras === 0
     ? dados.sinais === 0
-      ? `Nenhum sinal confirmou todos os pré-requisitos no período; gatilhos isolados não geram compras. ${acumulacao.modo_caixa === "ilimitado"
+      ? `Nenhum sinal confirmou todos os pré-requisitos no período; o gatilho diário só vale com os tempos maiores atendidos. ${acumulacao.modo_caixa === "ilimitado"
         ? "Sem compras, não há aportes nem patrimônio acumulado no caixa ilimitado."
         : "O capital inicial e os aportes mensais permanecem em caixa."}`
       : "Houve sinais confirmados, mas nenhuma compra foi executada. Confira se o valor por compra e o caixa disponível permitem adquirir a quantidade mínima."
@@ -323,30 +323,17 @@ function detalhesRegraBacktest(regra) {
 }
 
 function renderizarEtapasBacktest(etapas) {
-  return `<div class="etapas-backtest">${etapas.map((etapa, indice) => {
-    const estado = etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪";
+  return `<div class="etapas-backtest">${encadearEtapas(etapas).map(({ etapa, bloqueadaPor }, indice) => {
+    const estado = bloqueadaPor ? "🔒" : etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪";
+    const aguarda = bloqueadaPor ? ` — aguarda ${escaparEstrategia(bloqueadaPor)}` : "";
     const detalhes = [etapa.descricao, etapa.exemplo ? `Exemplo: ${etapa.exemplo}` : "", detalhesRegraBacktest(etapa.resultado)]
       .filter(Boolean).join("\n");
     return `<details class="etapa-backtest">
-      <summary title="${escaparEstrategia(detalhes)}">${estado} ${escaparEstrategia(etapa.nome)}${indice === etapas.length - 1 ? " (gatilho)" : ""}</summary>
+      <summary title="${escaparEstrategia(detalhes)}">${estado} ${escaparEstrategia(etapa.nome)}${indice === etapas.length - 1 ? " (gatilho)" : ""}${aguarda}</summary>
       <p>${escaparEstrategia(etapa.descricao)} ${etapa.exemplo ? `Exemplo: ${escaparEstrategia(etapa.exemplo)}` : ""}</p>
       <ul>${renderizarResultadoRegra(etapa.resultado)}</ul>
     </details>`;
   }).join("")}</div><p class="etapas-ajuda">Passe o mouse ou selecione uma condição para ver detalhes.</p>`;
-}
-
-function temposRegraBacktest(regra) {
-  if (!regra) return [];
-  if (regra.tipo === "grupo") return regra.condicoes.flatMap(temposRegraBacktest);
-  return regra.tempo ? [regra.tempo] : [];
-}
-
-function ordenarEtapasGatilho(etapas) {
-  const ordem = { "1mo": 3, "1wk": 2, "1d": 1 };
-  return etapas.map((etapa, indice) => {
-    const tempos = [...new Set(temposRegraBacktest(etapa.resultado))].sort((a, b) => (ordem[b] || 0) - (ordem[a] || 0));
-    return { etapa, indice, tempos, prioridade: Math.max(0, ...tempos.map(tempo => ordem[tempo] || 0)) };
-  }).sort((a, b) => b.prioridade - a.prioridade || a.indice - b.indice);
 }
 
 function renderizarGraficosBacktest(backtest) {
@@ -360,7 +347,7 @@ function renderizarGraficosBacktest(backtest) {
   const indices = new Set([0, total - 1]);
   for (let indice = 0; indice < total; indice += passo) indices.add(indice);
   graficos.precos.slice(0, total).forEach((item, indice) => {
-    if (item.gatilho || item.gatilho_isolado || item.compra) indices.add(indice);
+    if (item.gatilho || item.liberacoes?.length || item.compra) indices.add(indice);
   });
   const indicesExibidos = [...indices].sort((a, b) => a - b);
   const precos = indicesExibidos.map(indice => graficos.precos[indice]);
@@ -373,21 +360,23 @@ function renderizarGraficosBacktest(backtest) {
     const data = /^\d{4}-\d{2}-\d{2}$/.test(item.data)
       ? item.data.split("-").reverse().join("/") : item.data;
     const etapasGatilho = item.etapas_gatilho || [];
-    const etapas = ordenarEtapasGatilho(etapasGatilho);
+    const etapas = encadearEtapas(etapasGatilho);
     const rotulosTempo = { "1mo": "Mensal", "1wk": "Semanal", "1d": "Diário" };
-    const estado = atendida => atendida === true ? "Atendida" : atendida === false ? "Não atendida" : "Indisponível";
-    const classeEstado = atendida => atendida === true ? "atendida" : atendida === false ? "nao-atendida" : "indisponivel";
-    const resumoEtapas = etapas.map(({ etapa, tempos }) => {
-      const icone = etapa.atendida === true ? "✓" : etapa.atendida === false ? "×" : "?";
+    const estado = (atendida, bloqueadaPor) => bloqueadaPor ? `Aguarda ${bloqueadaPor}`
+      : atendida === true ? "Atendida" : atendida === false ? "Não atendida" : "Indisponível";
+    const resumoEtapas = etapas.map(({ etapa, tempos, bloqueadaPor }) => {
+      const atendida = bloqueadaPor ? null : etapa.atendida;
+      const classe = atendida === true ? "atendida" : atendida === false ? "nao-atendida" : "indisponivel";
+      const icone = bloqueadaPor ? "🔒" : atendida === true ? "✓" : atendida === false ? "×" : "?";
       const tempo = tempos.map(item => rotulosTempo[item] || item).join(" · ");
-      return `<li><span class="grafico-estado ${classeEstado(etapa.atendida)}" aria-hidden="true">${icone}</span>` +
+      return `<li><span class="grafico-estado ${classe}" aria-hidden="true">${icone}</span>` +
         `<span>${escaparEstrategia(etapa.nome)}${tempo ? `<small>${escaparEstrategia(tempo)}</small>` : ""}</span>` +
-        `<span class="grafico-estado-texto">${estado(etapa.atendida)}</span></li>`;
+        `<span class="grafico-estado-texto">${bloqueadaPor ? "Aguarda" : estado(atendida)}</span></li>`;
     }).join("");
     const detalhesAntigos = backtest.versao === 3 || etapasGatilho.some(etapa => !etapa.resultado)
       ? "<p>Atualize o teste para ver os valores históricos dos pré-requisitos.</p>" : "";
-    const detalhesEtapas = etapas.map(({ etapa, tempos }) => `<section class="grafico-detalhe-etapa">
-      <h4>${escaparEstrategia(etapa.nome)} <span>${escaparEstrategia(tempos.map(item => rotulosTempo[item] || item).join(" · "))} · ${estado(etapa.atendida)}</span></h4>
+    const detalhesEtapas = etapas.map(({ etapa, tempos, bloqueadaPor }) => `<section class="grafico-detalhe-etapa">
+      <h4>${escaparEstrategia(etapa.nome)} <span>${escaparEstrategia(tempos.map(item => rotulosTempo[item] || item).join(" · "))} · ${escaparEstrategia(estado(etapa.atendida, bloqueadaPor))}</span></h4>
       ${etapa.resultado ? `<ul>${renderizarResultadoRegra(etapa.resultado)}</ul>` : ""}
     </section>`).join("");
     const compra = item.detalhes_compra;
@@ -405,23 +394,39 @@ function renderizarGraficosBacktest(backtest) {
         `<small class="grafico-dica-acao">Clique para ver detalhes →</small>`;
       const detalhes = `<h3>${escaparEstrategia(cabecalho)}</h3>` +
         (compraSelecionada ? compraDetalhes : "") +
-        `<p>Condições na data do gatilho</p>${detalhesEtapas}${detalhesAntigos}`;
-      const estados = etapas.map(({ etapa }) => `${etapa.nome}: ${estado(etapa.atendida)}`).join(". ");
+        `<p>Condições nesta data</p>${detalhesEtapas}${detalhesAntigos}`;
+      const estados = etapas.map(({ etapa, bloqueadaPor }) => `${etapa.nome}: ${estado(etapa.atendida, bloqueadaPor)}`).join(". ");
       return { resumo, detalhes, rotulo: `${cabecalho}. ${estados}${estados ? ". " : ""}Abra para ver detalhes.` };
     };
-    return { gatilho: criarDica("Sinal confirmado"), isolado: criarDica("Gatilho isolado"), compra: criarDica("Compra", true) };
+    return {
+      gatilho: criarDica("Sinal confirmado"),
+      compra: criarDica("Compra", true),
+      liberacoes: (item.liberacoes || []).map(nivel =>
+        [nivel, criarDica(`Liberação: ${backtest.resultado.cadeia[nivel].nome}`)])
+    };
   });
+  const cadeia = backtest.resultado?.cadeia || [];
+  const niveis = cadeia.slice(0, -1).map((elo, nivel) => ({
+    nome: elo.nome,
+    indices: precos.map((item, indice) => item.liberacoes?.includes(nivel) ? indice : null).filter(indice => indice !== null)
+  }));
+  const travada = cadeia.find(elo => !elo.dias);
+  const funil = cadeia.length
+    ? `<p class="cadeia-funil"><strong>Cadeia (dias liberados):</strong> ${cadeia.map(elo =>
+      `${escaparEstrategia(elo.nome)} <b>${elo.dias}</b>`).join(" → ")}.${travada
+      ? ` Trava em ${escaparEstrategia(travada.nome)}, por isso não há sinal.` : ""}</p>`
+    : "";
   const linhas = renderizarGraficoSvg(
     "Preço, gatilhos e compras simuladas",
     ["Fechamento"],
     [precos.map(item => item.valor)],
-    [precos.map(item => item.gatilho), precos.map(item => item.compra ? item.preco_compra : null),
-      precos.map(item => item.gatilho_isolado)],
+    [precos.map(item => item.gatilho), precos.map(item => item.compra ? item.preco_compra : null)],
     precos.map(item => item.data),
     ["#2f81f7"],
     valor => valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
     indicesExibidos,
-    dicas
+    dicas,
+    niveis
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -441,12 +446,12 @@ function renderizarGraficosBacktest(backtest) {
   );
   return `<section class="graficos-backtest" aria-label="Gráficos do backtest">
     <h4>Visualização do backtest</h4>
-    <p>Passe o mouse sobre um ponto para ver o resumo e clique para abrir os detalhes. O gatilho isolado não gera compra; o sinal exige todas as etapas. Compras usam o fechamento do novo sinal, quando há caixa suficiente.</p>
-    ${linhas}${linhasCoincidem ? "<p>As linhas do patrimônio e do total aportado coincidem neste período.</p>" : ""}${evolucaoPatrimonial}
+    <p>Passe o mouse sobre um ponto para ver o resumo e clique para abrir os detalhes. O gatilho diário depende do semanal, que depende do mensal: só há sinal com a cadeia completa. Compras usam o fechamento do novo sinal, quando há caixa suficiente.</p>
+    ${funil}${linhas}${linhasCoincidem ? "<p>As linhas do patrimônio e do total aportado coincidem neste período.</p>" : ""}${evolucaoPatrimonial}
   </section>`;
 }
 
-function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = []) {
+function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = []) {
   const largura = 760;
   const altura = 260;
   const margem = { esquerda: 78, direita: 18, topo: 22, baixo: 36 };
@@ -484,27 +489,37 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
   const pontosGatilho = (marcadores[0] || []).map((gatilho, indice) => gatilho
     ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho" ${atributosDica(dicas[indice].gatilho)}></circle>`
     : "").join("");
-  const pontosIsolados = (marcadores[2] || []).map((gatilho, indice) => gatilho
-    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho-isolado" ${atributosDica(dicas[indice].isolado)}></circle>`
-    : "").join("");
+  const coresNivel = ["#a371f7", "#39c5cf", "#db61a2"];
+  const corNivel = nivel => coresNivel[nivel % coresNivel.length];
+  const pontosLiberacao = niveis.map(({ indices }, nivel) =>
+    `<g data-nivel="${nivel}" style="display:none">${indices.map(indice => {
+      const dica = dicas[indice].liberacoes.find(([item]) => item === nivel)[1];
+      return `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="${Math.max(4, 8 - nivel * 3)}" class="grafico-liberacao" stroke="${corNivel(nivel)}" ${atributosDica(dica)}></circle>`;
+    }).join("")}</g>`
+  ).join("");
+  const filtros = niveis.length
+    ? `<div class="grafico-niveis">Mapear liberações: ${niveis.map(({ nome, indices }, nivel) =>
+      `<label style="color:${corNivel(nivel)}"><input type="checkbox" data-nivel-filtro="${nivel}"> ${escaparEstrategia(nome)} (${indices.length})</label>`
+    ).join("")}</div>`
+    : "";
   const pontosCompra = (marcadores[1] || []).map((preco, indice) => Number.isFinite(preco)
     ? `<path d="M ${x(indice)} ${y(preco)} l -7 -12 h 14 Z" class="grafico-compra" ${atributosDica(dicas[indice].compra)}></path>`
     : "").join("");
   const legenda = nomesSeries.map((nome, indice) =>
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
   ).join("") + (marcadores.length
-    ? '<span><i class="legenda-gatilho-isolado"></i>Gatilho isolado</span><span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
+    ? '<span><i class="legenda-gatilho"></i>Sinal de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
   const primeiro = escaparEstrategia(datas[0]);
   const ultimo = escaparEstrategia(datas[datas.length - 1]);
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
     <svg viewBox="0 0 ${largura} ${altura}" role="${marcadores.length ? "group" : "img"}" aria-label="${escaparEstrategia(titulo)}">
-      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosIsolados}${pontosGatilho}${pontosCompra}
+      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosLiberacao}${pontosGatilho}${pontosCompra}
       <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
     </svg><div class="grafico-dica" tabindex="0" hidden></div>
     <dialog class="grafico-detalhes" aria-label="Detalhes do ponto"><button type="button" class="grafico-fechar" aria-label="Fechar detalhes">×</button><div class="grafico-detalhes-conteudo"></div></dialog>
-    <div class="legenda-grafico">${legenda}</div>
+    <div class="legenda-grafico">${legenda}</div>${filtros}
   </figure>`;
 }
 
@@ -525,6 +540,11 @@ function instalarDicasGrafico(container) {
       const acima = alvo.top >= dica.offsetHeight;
       dica.style.top = `${acima ? alvo.top - area.top - dica.offsetHeight : alvo.bottom - area.top}px`;
     };
+    figura.addEventListener("change", evento => {
+      const filtro = evento.target.closest("[data-nivel-filtro]");
+      if (!filtro) return;
+      figura.querySelector(`[data-nivel="${filtro.dataset.nivelFiltro}"]`).style.display = filtro.checked ? "" : "none";
+    });
     figura.addEventListener("pointerover", mostrar);
     figura.addEventListener("pointerleave", () => {
       if (!figura.contains(document.activeElement)) dica.hidden = true;

@@ -21,7 +21,7 @@ from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
 from painel_cache import hash_config_geracao, hash_busca, painel_compativel, registrar_painel
-from estrategias import validar_estrategias, avaliar_estrategias
+from estrategias import validar_estrategias, avaliar_estrategias, encadear_etapas
 from backtest import executar_backtest
 from agente import Agente
 
@@ -2826,7 +2826,7 @@ def avaliar_ativo_mtf(
         len(resultado["etapas"]) > 1
         and all(
             etapa["resultado"]["atendida"] is True
-            for etapa in resultado["etapas"][:-1]
+            for etapa, _ in encadear_etapas(resultado["etapas"])[:-1]
         )
         for resultado in resultados
     )
@@ -4249,11 +4249,13 @@ def formatar_estrategias_markdown(valor):
     partes = []
     for resultado in resultados:
         etapas = []
-        for etapa in resultado["etapas"]:
+        for etapa, bloqueada_por in encadear_etapas(resultado["etapas"]):
             atendida = etapa["resultado"]["atendida"]
-            icone = "✅" if atendida is True else "❌" if atendida is False else "⚪"
+            icone = "🔒" if bloqueada_por else "✅" if atendida is True else "❌" if atendida is False else "⚪"
             texto = f"{icone} {etapa['nome']}"
             ajuda = f"{etapa['descricao']} Exemplo: {etapa['exemplo']}"
+            if bloqueada_por:
+                ajuda = f"Aguarda {bloqueada_por}. {ajuda}"
             etapas.append(f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto).replace("|", "&#124;")}</span>')
         partes.append(f"{escape(resultado['nome']).replace('|', '&#124;')}: {' '.join(etapas)}")
     return "<br>".join(partes)

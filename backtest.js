@@ -307,20 +307,37 @@ class Backtest {
 
   executar() {
     const sinais = [];
-    const gatilhosIsolados = [];
+    const encadear = typeof encadearEtapas === "function"
+      ? encadearEtapas : require("./estrategias_ui.js").encadearEtapas;
     const detalhesGatilhos = new Map();
+    const liberacoes = new Map();
+    let cadeia = [];
+    let diasPorNivel = [];
+    let nivelAnterior = 0;
     let diasAvaliaveis = 0;
     let sinalAnterior = false;
     let avaliacaoAtual = null;
     for (let indice = 0; indice < this.dados.length; indice += 1) {
       const resultado = this.avaliar(indice);
       if (resultado.avaliavel) diasAvaliaveis += 1;
-      if (!resultado.compra && resultado.etapas.length &&
-        resultado.etapas[resultado.etapas.length - 1].resultado.atendida === true) {
-        gatilhosIsolados.push(indice);
+      if (!cadeia.length) {
+        cadeia = encadear(resultado.etapas);
+        diasPorNivel = cadeia.map(() => 0);
       }
+      let nivel = 0;
+      while (nivel < cadeia.length && resultado.etapas[cadeia[nivel].indice].resultado.atendida === true) {
+        diasPorNivel[nivel] += 1;
+        nivel += 1;
+      }
+      // O último nível é o próprio sinal; os anteriores são liberações mapeáveis.
+      const novas = [];
+      for (let liberado = nivelAnterior; liberado < Math.min(nivel, cadeia.length - 1); liberado += 1) {
+        novas.push(liberado);
+      }
+      if (novas.length) liberacoes.set(indice, novas);
+      nivelAnterior = nivel;
       if (resultado.compra && !sinalAnterior) sinais.push(indice);
-      if ((resultado.compra && !sinalAnterior) || gatilhosIsolados[gatilhosIsolados.length - 1] === indice) {
+      if ((resultado.compra && !sinalAnterior) || novas.length) {
         detalhesGatilhos.set(indice, resultado.etapas.map((etapa, posicao) => ({
           nome: etapa.nome || `Etapa ${posicao + 1}`,
           atendida: etapa.resultado.atendida,
@@ -349,9 +366,8 @@ class Backtest {
     const acumulacao = this.simularAcumulacao(sinais);
     const comprasPorData = new Map(acumulacao.detalhes_compras.map(compra => [compra.data, compra]));
     const indicesConfirmacoes = new Set(sinais);
-    const indicesGatilhosIsolados = new Set(gatilhosIsolados);
     return {
-      versao: 4,
+      versao: 5,
       inicio: this.dados[0].data,
       fim: this.dados[this.dados.length - 1].data,
       periodos: this.dados.length,
@@ -363,6 +379,9 @@ class Backtest {
         sinais: sinais.length,
         compra_atual: avaliacaoAtual.compra,
         etapas_atuais: avaliacaoAtual.etapas,
+        cadeia: cadeia.map(({ etapa, indice, tempos }, nivel) => ({
+          nome: etapa.nome || `Etapa ${indice + 1}`, tempos, dias: diasPorNivel[nivel]
+        })),
         horizontes,
         operacoes: {
           fechadas: 0,
@@ -380,7 +399,7 @@ class Backtest {
           data: item.data,
           valor: item.close,
           gatilho: indicesConfirmacoes.has(indice),
-          gatilho_isolado: indicesGatilhosIsolados.has(indice),
+          liberacoes: liberacoes.get(indice) || [],
           etapas_gatilho: detalhesGatilhos.get(indice) || [],
           compra: comprasPorData.has(item.data),
           preco_compra: comprasPorData.has(item.data) ? item.close : null,

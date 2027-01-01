@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Detalhes do ativo — Radar de Mercado</title>
   <script src="app.js?v=6"></script>
-  <script src="estrategias_ui.js?v=2"></script>
-  <script src="backtest.js?v=6"></script>
-  <script src="backtest_ui.js?v=11"></script>
+  <script src="estrategias_ui.js?v=3"></script>
+  <script src="backtest.js?v=7"></script>
+  <script src="backtest_ui.js?v=12"></script>
   <style>
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
@@ -50,7 +50,10 @@
     .grafico-grade { stroke: var(--border); stroke-width: 1; }
     .grafico-eixo { fill: var(--muted); font-size: 11px; }
     .grafico-gatilho { fill: #f0ad4e; stroke: var(--bg); stroke-width: 1; }
-    .grafico-gatilho-isolado { fill: var(--bg); stroke: #f0ad4e; stroke-width: 2; }
+    .grafico-liberacao { fill: transparent; stroke-width: 2; }
+    .grafico-niveis { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.82rem; }
+    .grafico-niveis label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .backtest-perfil .cadeia-funil { margin: 0; font-size: 0.86rem; }
     .grafico-compra { fill: var(--green); stroke: var(--bg); stroke-width: 1; }
     .grafico-backtest [data-dica] { cursor: pointer; }
     .grafico-backtest [data-dica]:focus-visible { outline: 2px solid #fff; }
@@ -78,7 +81,6 @@
     .legenda-grafico span { display: inline-flex; align-items: center; gap: 6px; }
     .legenda-grafico i { display: inline-block; width: 14px; height: 3px; background: var(--cor-serie); }
     .legenda-grafico i.legenda-gatilho { width: 9px; height: 9px; border-radius: 50%; background: #f0ad4e; }
-    .legenda-grafico i.legenda-gatilho-isolado { width: 9px; height: 9px; border-radius: 50%; background: transparent; border: 2px solid #f0ad4e; }
     .legenda-grafico i.legenda-compra { width: 0; height: 0; background: transparent; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 9px solid var(--green); }
     .analise-agente { border-left: 3px solid var(--accent); padding: 0 12px; margin: 18px 0; }
     .analise-agente details { margin-top: 12px; }

@@ -232,7 +232,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   dadosSalvos.set(chave, JSON.stringify(anterior));
   contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, { armazenamento });
   assert.equal(executar, 1);
-  assert.match(status.textContent, /Atualize o teste para consultar os valores históricos/);
+  assert.match(status.textContent, /Atualize o teste para mapear as liberações/);
   assert.match(saida.innerHTML, /Atualize o teste para ver os valores históricos/);
 
   capital.valueAsNumber = NaN;
@@ -348,19 +348,22 @@ test("mostra condições compactas com detalhes de grupos no mouse e na expansã
 test("preserva todos os gatilhos e compras na amostragem e suas posições no tempo", () => {
   const precos = Array.from({ length: 1000 }, (_, indice) => ({
     data: `dia-${indice}`, valor: 100, gatilho: indice === 1 || indice === 999,
-    gatilho_isolado: indice === 3, compra: indice === 2, preco_compra: indice === 2 ? 110 : null
+    liberacoes: indice === 3 ? [0] : [], compra: indice === 2, preco_compra: indice === 2 ? 110 : null
   }));
   const patrimonio = precos.map(item => ({
     data: item.data, patrimonio_brl: 100, aportado_brl: 100
   }));
-  const html = contexto.renderizarGraficosBacktest({ graficos: { precos, patrimonio } });
+  const cadeia = [{ nome: "Mensal", dias: 1 }, { nome: "Diário", dias: 0 }];
+  const html = contexto.renderizarGraficosBacktest({ resultado: { cadeia }, graficos: { precos, patrimonio } });
   assert.equal((html.match(/class="grafico-gatilho"/g) || []).length, 2);
   assert.equal((html.match(/class="grafico-compra"/g) || []).length, 1);
-  assert.equal((html.match(/class="grafico-gatilho-isolado"/g) || []).length, 1);
+  assert.equal((html.match(/class="grafico-liberacao"/g) || []).length, 1);
+  assert.match(html, /<g data-nivel="0" style="display:none">/);
+  assert.match(html, /Trava em Diário/);
   assert.match(html, /Sinal confirmado · dia-1/);
   assert.match(html, /Sinal confirmado · dia-999/);
   assert.match(html, /Compra · dia-2/);
-  assert.match(html, /Gatilho isolado · dia-3/);
+  assert.match(html, /Liberação: Mensal · dia-3/);
   assert.match(html, /<path d="M [^ ]+ 22 l -7 -12 h 14 Z" class="grafico-compra"/);
   const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*aria-label="Sinal confirmado · dia-1/)[1]);
   assert.ok(Math.abs(posicao - (78 + 664 / 999)) < 1e-9);
@@ -396,7 +399,8 @@ test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupo
       }]
     } }
   ];
-  dados.graficos.precos[0].gatilho_isolado = true;
+  dados.graficos.precos[0].liberacoes = [0];
+  dados.resultado.cadeia = [{ nome: "Mensal", dias: 1 }, { nome: "Semanal", dias: 0 }];
   dados.graficos.precos[0].gatilho = false;
   dados.graficos.precos[0].etapas_gatilho = etapas;
   dados.graficos.precos[1].gatilho = true;
@@ -406,15 +410,17 @@ test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupo
     rentabilidade_brl: 100, rentabilidade_percentual: 9.5
   };
   const html = contexto.renderizarGraficosBacktest(dados);
-  for (const classe of ["grafico-gatilho-isolado", "grafico-gatilho", "grafico-compra"]) {
+  for (const classe of ["grafico-liberacao", "grafico-gatilho", "grafico-compra"]) {
     const marcador = html.match(new RegExp(`class="${classe}"[^>]*`))[0];
     const resumo = marcador.match(/data-dica="([^"]*)"/)[1];
     const detalhes = marcador.match(/data-detalhes="([^"]*)"/)[1];
     assert.ok(resumo.indexOf("Mensal") < resumo.indexOf("Semanal"));
     assert.ok(resumo.indexOf("Semanal") < resumo.indexOf("Diário"));
     assert.match(resumo, /Indisponível/);
-    assert.match(resumo, /Não atendida/);
-    assert.match(resumo, /Atendida/);
+    // Mensal indisponível bloqueia os tempos menores, mesmo o diário atendido.
+    assert.equal((resumo.match(/Aguarda/g) || []).length, 2);
+    assert.doesNotMatch(resumo, /Atendida|Não atendida/);
+    assert.match(detalhes, /Aguarda Mensal/);
     assert.doesNotMatch(resumo, /valor:/);
     assert.match(detalhes, /RSI 14 mensal.*valor: indisponível/);
     assert.match(detalhes, /Qualquer condição/);

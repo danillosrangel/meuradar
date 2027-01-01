@@ -29,6 +29,30 @@ function renderizarResultadoRegra(regra) {
   return `<li>${icone} ${escaparEstrategia(textoRegra(regra))}</li>`;
 }
 
+function temposRegra(regra) {
+  if (!regra) return [];
+  if (regra.tipo === "grupo") return regra.condicoes.flatMap(temposRegra);
+  return regra.tempo ? [regra.tempo] : [];
+}
+
+// Cada etapa depende das de tempo gráfico maior; no mesmo tempo, vale a ordem configurada.
+function encadearEtapas(etapas) {
+  const ordem = { "1mo": 3, "1wk": 2, "1d": 1 };
+  let bloqueadaPor = null;
+  return etapas.map((etapa, indice) => {
+    const tempos = [...new Set(temposRegra(etapa.resultado || etapa.regra))]
+      .sort((a, b) => (ordem[b] || 0) - (ordem[a] || 0));
+    return { etapa, indice, tempos, prioridade: ordem[tempos[0]] || 0 };
+  }).sort((a, b) => b.prioridade - a.prioridade || a.indice - b.indice).map(item => {
+    const elo = { ...item, bloqueadaPor };
+    const atendida = item.etapa.resultado ? item.etapa.resultado.atendida : item.etapa.atendida;
+    if (atendida !== true) bloqueadaPor = bloqueadaPor || item.etapa.nome || `Etapa ${item.indice + 1}`;
+    return elo;
+  });
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { encadearEtapas };
+
 function lerResultadosEstrategias(linha) {
   if (!linha.Resultados_Estrategias || linha.Resultados_Estrategias === "—") return [];
   const resultados = JSON.parse(linha.Resultados_Estrategias);
@@ -49,9 +73,9 @@ function renderizarResultadosEstrategias(resultados, config) {
     return `<details class="resultado-estrategia">
     <summary>${bloqueiosAgente.length ? "⛔" : resultado.compra ? "🚀" : "🔎"} ${escaparEstrategia(resultado.nome)}${dataFechamento ? ` · fechamento ${dataFechamento}` : ""}</summary>
     ${bloqueiosAgente.length ? `<p><strong>Bloqueada pelo agente:</strong> ${escaparEstrategia(bloqueiosAgente.join(" "))}</p>` : ""}
-    ${resultado.etapas.map((etapa, indice) => `<div class="etapa-estrategia">
-      <strong>${etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪"}
-      ${escaparEstrategia(etapa.nome)}${indice === resultado.etapas.length - 1 ? " (gatilho)" : ""}</strong>
+    ${encadearEtapas(resultado.etapas).map(({ etapa, bloqueadaPor }, indice) => `<div class="etapa-estrategia">
+      <strong>${bloqueadaPor ? "🔒" : etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪"}
+      ${escaparEstrategia(etapa.nome)}${indice === resultado.etapas.length - 1 ? " (gatilho)" : ""}${bloqueadaPor ? ` — aguarda ${escaparEstrategia(bloqueadaPor)}` : ""}</strong>
       <p>${escaparEstrategia(etapa.descricao)} Exemplo: ${escaparEstrategia(etapa.exemplo)}</p>
       <ul>${renderizarResultadoRegra(etapa.resultado)}</ul>
     </div>`).join("")}
@@ -264,7 +288,7 @@ function instalarEditorEstrategias(config) {
       document.getElementById("estrategias-ativas").innerHTML = perfis.length
         ? perfis.map(perfil => `<article class="card"><strong>${escaparEstrategia(perfil.nome)}</strong>
             <p>${escaparEstrategia(perfil.descricao)}</p>
-            <ol>${perfil.etapas.map((etapa, i) => `<li title="${escaparEstrategia(etapa.exemplo)}">
+            <ol>${encadearEtapas(perfil.etapas).map(({ etapa }, i) => `<li title="${escaparEstrategia(etapa.exemplo)}">
               ${escaparEstrategia(etapa.nome)}${i === perfil.etapas.length - 1 ? " (gatilho)" : ""}: ${escaparEstrategia(etapa.descricao)}
             </li>`).join("")}</ol></article>`).join("")
         : "<p>Nenhuma estratégia ativa; os ativos filtrados continuam visíveis, sem alertas.</p>";

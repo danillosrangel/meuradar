@@ -76,19 +76,24 @@ test("calcula sinais, horizontes e acumulação sem usar candles futuros", () =>
     backtest.resultado.acumulacao.patrimonio_final_brl);
 });
 
-test("mostra gatilho isolado sem sinal de compra se pré-requisito falhar", () => {
-  const motor = new Backtest(criarHistorico(3), perfil, config);
+test("só mapeia liberações em cadeia: o diário sozinho não aparece", () => {
+  const regra = tempo => ({ tipo: "RSI", periodo: 3, tempo, candle: "fechado", operador: "gte", valor: 50 });
+  const perfilCadeia = { ...perfil, etapas: ["1d", "1wk", "1mo"].map(tempo => ({ nome: tempo, regra: regra(tempo) })) };
+  const motor = new Backtest(criarHistorico(5), perfilCadeia, config);
+  // [diário, semanal, mensal] por dia, na ordem configurada (invertida de propósito)
+  const dias = [[true, true, false], [true, false, true], [false, true, true], [true, true, true], [true, false, false]];
   motor.avaliar = indice => ({
-    compra: indice === 1,
+    compra: dias[indice].every(Boolean),
     avaliavel: true,
-    etapas: [{ resultado: { atendida: indice === 1 } }, { resultado: { atendida: true } }]
+    etapas: perfilCadeia.etapas.map((etapa, posicao) => ({ ...etapa, resultado: { ...etapa.regra, atendida: dias[indice][posicao] } }))
   });
-  const precos = motor.executar().graficos.precos;
-  assert.equal(precos[0].gatilho_isolado, true);
-  assert.equal(precos[1].gatilho, true);
-  assert.equal(precos[1].gatilho_isolado, false);
-  assert.equal(precos[1].compra, true);
-  assert.equal(precos[2].gatilho_isolado, true);
+  const backtest = motor.executar();
+  const precos = backtest.graficos.precos;
+  assert.deepEqual(backtest.resultado.cadeia.map(({ nome, dias: total }) => [nome, total]),
+    [["1mo", 3], ["1wk", 2], ["1d", 1]]);
+  assert.deepEqual(precos.map(item => item.liberacoes), [[], [0], [1], [], []]);
+  assert.deepEqual(precos.map(item => item.gatilho), [false, false, false, true, false]);
+  assert.deepEqual(precos[0].etapas_gatilho, []);
 });
 
 test("guarda as condições semanais e mensais da data de cada gatilho", () => {
@@ -115,9 +120,7 @@ test("guarda as condições semanais e mensais da data de cada gatilho", () => {
   };
   const resultado = motor.executar();
   const precos = JSON.parse(JSON.stringify(resultado.graficos.precos));
-  assert.equal(precos[0].gatilho_isolado, true);
-  assert.equal(precos[0].etapas_gatilho[0].resultado.valor_atual, null);
-  assert.equal(precos[0].etapas_gatilho[1].resultado.condicoes[0].valor_atual, 40);
+  assert.deepEqual(precos[0].etapas_gatilho, []);
   assert.equal(precos[1].gatilho, true);
   assert.equal(precos[1].etapas_gatilho[0].resultado.valor_atual, 52);
   assert.equal(precos[1].etapas_gatilho[1].resultado.condicoes[0].valor_atual, 41);

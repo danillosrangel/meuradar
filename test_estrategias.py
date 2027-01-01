@@ -23,6 +23,16 @@ class EstrategiasTests(unittest.TestCase):
         self.assertTrue(perfil["ativa"])
         self.assertEqual(len(perfil["etapas"]), 3)
 
+    def test_cadeia_bloqueia_tempos_menores_ate_o_maior_ser_atendido(self):
+        etapas = [
+            {"nome": tempo, "resultado": {"tipo": "RSI", "tempo": tempo, "atendida": atendida}}
+            for tempo, atendida in (("1d", True), ("1mo", True), ("1wk", False))
+        ]
+        self.assertEqual(
+            [(etapa["nome"], bloqueio) for etapa, bloqueio in estrategias.encadear_etapas(etapas)],
+            [("1mo", None), ("1wk", None), ("1d", "1wk")],
+        )
+
     def test_confirmacao_de_fechamento_usa_apenas_diario_confirmado(self):
         horario = copy.deepcopy(self.perfis[0])
         horario["etapas"] = [{

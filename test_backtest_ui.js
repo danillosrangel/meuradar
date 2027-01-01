@@ -20,7 +20,7 @@ const config = {
   simulacao_acumulacao: { capital_inicial_brl: 10000, aporte_mensal_brl: 3000 }
 };
 const resultado = {
-  versao: 3,
+  versao: 4,
   inicio: "2020-01-01",
   fim: "2020-12-31",
   periodos: 200,
@@ -212,6 +212,16 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.match(status.textContent, /Resultado salvo em/);
   assert.equal(caixa.hidden, false);
 
+  const chave = [...dadosSalvos.keys()][0];
+  const anterior = JSON.parse(dadosSalvos.get(chave));
+  anterior.backtest.versao = 3;
+  anterior.backtest.graficos.precos[0].etapas_gatilho = [{ nome: "Mensal", atendida: true }];
+  dadosSalvos.set(chave, JSON.stringify(anterior));
+  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, { armazenamento });
+  assert.equal(executar, 1);
+  assert.match(status.textContent, /Atualize o teste para consultar os valores históricos/);
+  assert.match(saida.innerHTML, /Atualize o teste para ver os valores históricos/);
+
   capital.valueAsNumber = NaN;
   await aoClicar({ target: { closest: () => botao } });
   assert.equal(executar, 1);
@@ -278,6 +288,43 @@ test("dica de compra inclui valor investido e rentabilidade individual", () => {
   assert.match(html, /Investido: R\$ 1\.050,00/);
   assert.match(html, /Retorno até 31\/12\/2020: R\$ 100,00/);
   assert.match(html, /tabindex="0" data-dica=/);
+});
+
+test("gatilhos e compras mostram os pré-requisitos históricos, inclusive grupos e dados indisponíveis", () => {
+  const dados = JSON.parse(JSON.stringify(resultado));
+  const etapas = [
+    { nome: "Mensal", atendida: null, resultado: {
+      tipo: "RSI", periodo: 14, tempo: "1mo", candle: "fechado",
+      operador: "gte", valor: 45, valor_atual: null, atendida: null
+    } },
+    { nome: "Semanal", atendida: false, resultado: {
+      tipo: "grupo", modo: "ou", atendida: false, condicoes: [{
+        tipo: "RSI", periodo: 14, tempo: "1wk", candle: "fechado",
+        operador: "lte", valor: 55, valor_atual: 62.4, atendida: false
+      }]
+    } },
+    { nome: "Diário", atendida: true, resultado: {
+      tipo: "RSI", periodo: 14, tempo: "1d", candle: "atual",
+      operador: "gte", valor: 50, valor_atual: 60, atendida: true
+    } }
+  ];
+  dados.graficos.precos[0].gatilho_isolado = true;
+  dados.graficos.precos[0].gatilho = false;
+  dados.graficos.precos[0].etapas_gatilho = etapas;
+  dados.graficos.precos[1].gatilho = true;
+  dados.graficos.precos[1].etapas_gatilho = etapas;
+  dados.graficos.precos[1].detalhes_compra = {
+    preco_cotacao: 105, valor_brl: 1050, unidades: 10,
+    rentabilidade_brl: 100, rentabilidade_percentual: 9.5
+  };
+  const html = contexto.renderizarGraficosBacktest(dados);
+  for (const classe of ["grafico-gatilho-isolado", "grafico-gatilho", "grafico-compra"]) {
+    const dica = html.match(new RegExp(`class="${classe}"[^>]*data-dica="([^"]*)"`))[1];
+    assert.match(dica, /Indisponível: RSI 14 mensal.*valor: indisponível/);
+    assert.match(dica, /Não atendida: Qualquer condição/);
+    assert.match(dica, /RSI 14 semanal.*valor: 62,4/);
+    assert.match(dica, /RSI 14 diário.*valor: 60/);
+  }
 });
 
 test("gráficos e análise do agente avisam quando o histórico não tem operações", () => {

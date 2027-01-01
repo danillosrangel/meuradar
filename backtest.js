@@ -323,7 +323,8 @@ class Backtest {
       if ((resultado.compra && !sinalAnterior) || gatilhosIsolados[gatilhosIsolados.length - 1] === indice) {
         detalhesGatilhos.set(indice, resultado.etapas.map((etapa, posicao) => ({
           nome: etapa.nome || `Etapa ${posicao + 1}`,
-          atendida: etapa.resultado.atendida
+          atendida: etapa.resultado.atendida,
+          resultado: etapa.resultado
         })));
       }
       sinalAnterior = resultado.compra;
@@ -350,7 +351,7 @@ class Backtest {
     const indicesConfirmacoes = new Set(sinais);
     const indicesGatilhosIsolados = new Set(gatilhosIsolados);
     return {
-      versao: 3,
+      versao: 4,
       inicio: this.dados[0].data,
       fim: this.dados[this.dados.length - 1].data,
       periodos: this.dados.length,

@@ -92,7 +92,7 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       const texto = armazenamento().getItem(chave(perfil));
       if (!texto) continue;
       const salvo = JSON.parse(texto);
-      if (salvo.versao !== 1 || salvo.backtest?.versao !== 3 ||
+      if (salvo.versao !== 1 || ![3, 4].includes(salvo.backtest?.versao) ||
           salvo.perfil?.id !== perfil.id || !salvo.parametros ||
           !Number.isFinite(Date.parse(salvo.criado_em))) {
         throw new Error("O resultado salvo está em formato inválido ou desatualizado.");
@@ -113,7 +113,9 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       botao.textContent = "Atualizar teste";
       const alterada = salvo.assinatura !== assinatura(perfil)
         ? " A estratégia ou os parâmetros do motor foram alterados desde este teste." : "";
-      status.textContent = `Resultado salvo em ${new Date(salvo.criado_em).toLocaleString("pt-BR")}.${alterada}`;
+      const detalhesAntigos = salvo.backtest.versao === 3
+        ? " Atualize o teste para consultar os valores históricos dos pré-requisitos." : "";
+      status.textContent = `Resultado salvo em ${new Date(salvo.criado_em).toLocaleString("pt-BR")}.${alterada}${detalhesAntigos}`;
     } catch (erro) {
       console.error("Não foi possível recuperar o backtest salvo.", erro);
       status.textContent = `Não foi possível recuperar o teste salvo: ${erro.message}`;
@@ -317,16 +319,22 @@ function renderizarGraficosBacktest(backtest) {
   const dicas = precos.map(item => {
     const data = /^\d{4}-\d{2}-\d{2}$/.test(item.data)
       ? item.data.split("-").reverse().join("/") : item.data;
-    const etapas = (item.etapas_gatilho || []).map(etapa =>
-      `${etapa.atendida === true ? "✓" : etapa.atendida === false ? "✕" : "?"} ${etapa.nome}`
-    ).join("\n");
+    const etapasGatilho = item.etapas_gatilho || [];
+    const etapas = etapasGatilho.map(etapa => {
+      const icone = etapa.atendida === true ? "✓" : etapa.atendida === false ? "✕" : "?";
+      const nome = `${icone} ${etapa.nome}`;
+      return etapa.resultado ? `${nome}\n${detalhesRegraBacktest(etapa.resultado)}` : nome;
+    }).join("\n\n");
+    const detalhesAntigos = backtest.versao === 3 || etapasGatilho.some(etapa => !etapa.resultado)
+      ? "\nAtualize o teste para ver os valores históricos dos pré-requisitos." : "";
+    const contexto = etapas ? `\n\nCondições na data do gatilho:\n${etapas}${detalhesAntigos}` : detalhesAntigos;
     const compra = item.detalhes_compra;
     return {
-      gatilho: `Sinal confirmado · ${data}\n${etapas}`,
-      isolado: `Gatilho isolado · ${data}\nPré-requisitos não confirmados\n${etapas}`,
+      gatilho: `Sinal confirmado · ${data}${contexto}`,
+      isolado: `Gatilho isolado · ${data}\nPré-requisitos não confirmados${contexto}`,
       compra: compra
-        ? `Compra · ${data}\nPreço: ${numero(compra.preco_cotacao)} ${backtest.resultado.acumulacao.moeda_cotacao}\nInvestido: ${moeda(compra.valor_brl)} · ${numero(compra.unidades)} unidades\nRetorno até ${backtest.fim.split("-").reverse().join("/")}: ${moeda(compra.rentabilidade_brl)} (${numero(compra.rentabilidade_percentual)}%)`
-        : `Compra · ${data}`
+        ? `Compra · ${data}\nPreço: ${numero(compra.preco_cotacao)} ${backtest.resultado.acumulacao.moeda_cotacao}\nInvestido: ${moeda(compra.valor_brl)} · ${numero(compra.unidades)} unidades\nRetorno até ${backtest.fim.split("-").reverse().join("/")}: ${moeda(compra.rentabilidade_brl)} (${numero(compra.rentabilidade_percentual)}%)${contexto}`
+        : `Compra · ${data}${contexto}`
     };
   });
   const linhas = renderizarGraficoSvg(
@@ -416,7 +424,7 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
       <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosIsolados}${pontosGatilho}${pontosCompra}
       <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
-    </svg><div class="grafico-dica" hidden></div><div class="legenda-grafico">${legenda}</div>
+    </svg><div class="grafico-dica" tabindex="0" hidden></div><div class="legenda-grafico">${legenda}</div>
   </figure>`;
 }
 
@@ -431,16 +439,22 @@ function instalarDicasGrafico(container) {
       const area = figura.getBoundingClientRect();
       const alvo = ponto.getBoundingClientRect();
       const centro = alvo.left + alvo.width / 2 - area.left;
-      dica.style.left = `${Math.max(10, Math.min(area.width - 10, centro))}px`;
-      dica.style.top = `${alvo.top - area.top}px`;
-    };
-    const ocultar = evento => {
-      if (evento.target.closest("[data-dica]")) dica.hidden = true;
+      const meiaLargura = dica.offsetWidth / 2;
+      dica.style.left = `${Math.max(meiaLargura, Math.min(area.width - meiaLargura, centro))}px`;
+      const acima = alvo.top >= dica.offsetHeight;
+      dica.style.top = `${acima ? alvo.top - area.top - dica.offsetHeight : alvo.bottom - area.top}px`;
     };
     figura.addEventListener("pointerover", mostrar);
-    figura.addEventListener("pointerout", ocultar);
+    figura.addEventListener("pointerleave", () => {
+      if (!figura.contains(document.activeElement)) dica.hidden = true;
+    });
     figura.addEventListener("focusin", mostrar);
-    figura.addEventListener("focusout", ocultar);
+    figura.addEventListener("focusout", evento => {
+      if (!figura.contains(evento.relatedTarget) && !figura.matches(":hover")) dica.hidden = true;
+    });
+    figura.addEventListener("keydown", evento => {
+      if (evento.key === "Escape") dica.hidden = true;
+    });
   }
 }
 

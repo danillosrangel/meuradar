@@ -91,6 +91,40 @@ test("mostra gatilho isolado sem sinal de compra se pré-requisito falhar", () =
   assert.equal(precos[2].gatilho_isolado, true);
 });
 
+test("guarda as condições semanais e mensais da data de cada gatilho", () => {
+  const motor = new Backtest(criarHistorico(3), perfil, config);
+  motor.avaliar = indice => {
+    const regra = (tempo, valor, atendida) => ({
+      tipo: "RSI", periodo: 14, tempo, candle: "fechado",
+      operador: "gte", valor: 50, valor_atual: valor, atendida
+    });
+    const mensal = indice === 0 ? null : indice === 1;
+    const semanal = indice !== 0;
+    return {
+      compra: indice === 1,
+      avaliavel: mensal !== null,
+      etapas: [
+        { nome: "Mensal", resultado: regra("1mo", indice === 0 ? null : 51 + indice, mensal) },
+        { nome: "Semanal", resultado: {
+          tipo: "grupo", modo: "ou", atendida: semanal,
+          condicoes: [regra("1wk", 40 + indice, semanal)]
+        } },
+        { nome: "Diário", resultado: regra("1d", 60, indice !== 2) }
+      ]
+    };
+  };
+  const resultado = motor.executar();
+  const precos = JSON.parse(JSON.stringify(resultado.graficos.precos));
+  assert.equal(precos[0].gatilho_isolado, true);
+  assert.equal(precos[0].etapas_gatilho[0].resultado.valor_atual, null);
+  assert.equal(precos[0].etapas_gatilho[1].resultado.condicoes[0].valor_atual, 40);
+  assert.equal(precos[1].gatilho, true);
+  assert.equal(precos[1].etapas_gatilho[0].resultado.valor_atual, 52);
+  assert.equal(precos[1].etapas_gatilho[1].resultado.condicoes[0].valor_atual, 41);
+  assert.equal(resultado.resultado.etapas_atuais[0].resultado.valor_atual, 53);
+  assert.deepEqual(precos[2].etapas_gatilho, []);
+});
+
 test("registra todos os gatilhos, mesmo sem caixa ou candle seguinte", () => {
   const historico = criarHistorico(8);
   const motor = new Backtest(historico, perfil, {

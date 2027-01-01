@@ -1034,7 +1034,7 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 1000000
+            "valor": 10000
           }
         },
         "DY": {

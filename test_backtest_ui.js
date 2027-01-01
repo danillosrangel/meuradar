@@ -108,7 +108,9 @@ test("editor oferece confirmação horária ou no fechamento para cada estratég
 test("só executa a estratégia selecionada após o clique e apresenta o resultado", async () => {
   let executar = 0;
   let aoClicar;
+  let aoAlterar;
   const status = { textContent: "" };
+  const aviso = { textContent: "", hidden: true };
   const saida = { innerHTML: "" };
   const campoNumero = valor => ({
     value: String(valor),
@@ -134,6 +136,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     scrollIntoView() { this.scrollado = true; },
     querySelector: seletor => ({
       "[data-backtest-status]": status,
+      "[data-backtest-aviso]": aviso,
       "[data-backtest-resultado]": saida,
       "[data-backtest-capital]": capital,
       "[data-backtest-aporte]": aporte,
@@ -151,6 +154,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     querySelectorAll: () => [botao],
     addEventListener: (evento, callback) => {
       if (evento === "click") aoClicar = callback;
+      if (evento === "input") aoAlterar = callback;
     }
   };
   contexto.Backtest = {
@@ -204,6 +208,15 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.equal(config.simulacao_acumulacao.aporte_mensal_brl, 3000);
   assert.equal(dadosSalvos.size, 1);
   assert.equal(botao.textContent, "Atualizar teste");
+  assert.equal(aviso.hidden, true);
+  valor.valueAsNumber = 4000;
+  aoAlterar({ target: { matches: seletor => seletor.includes("[data-backtest-valor]"), closest: () => cartao } });
+  assert.match(aviso.textContent, /resultado exibido ainda usa os parâmetros anteriores/i);
+  assert.equal(aviso.hidden, false);
+  assert.equal(executar, 1);
+  valor.valueAsNumber = 3000;
+  aoAlterar({ target: { matches: seletor => seletor.includes("[data-backtest-valor]"), closest: () => cartao } });
+  assert.equal(aviso.hidden, true);
 
   saida.innerHTML = "";
   contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, { armazenamento });
@@ -238,6 +251,81 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
 
   aporte.valueAsNumber = 50;
   assert.equal(executar, 1);
+});
+
+test("mantém o resultado e as entradas do cenário executado quando os campos mudam durante o cálculo", async () => {
+  const dadosSalvos = new Map();
+  const campo = valor => ({ value: String(valor), get valueAsNumber() { return Number(this.value); } });
+  const valor = campo(3000);
+  const capital = campo(10000);
+  const aporte = campo(0);
+  const modo = { value: "limitado" };
+  const aviso = { hidden: true, textContent: "" };
+  const status = { textContent: "" };
+  const saida = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+  const cartao = { querySelector: seletor => ({
+    "[data-backtest-status]": status, "[data-backtest-aviso]": aviso,
+    "[data-backtest-resultado]": saida, "[data-backtest-valor]": valor,
+    "[data-backtest-capital]": capital, "[data-backtest-aporte]": aporte,
+    "[data-backtest-modo]": modo, "[data-backtest-caixa]": { hidden: false }
+  })[seletor] };
+  const botao = { dataset: { backtestId: perfil.id }, closest: () => cartao };
+  const eventos = {};
+  const container = {
+    querySelectorAll: () => [botao],
+    addEventListener: (nome, callback) => { eventos[nome] = callback; }
+  };
+  let concluir;
+  contexto.Backtest = { executarAtivo: () => new Promise(resolve => { concluir = resolve; }) };
+  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, {
+    armazenamento: {
+      getItem: chave => dadosSalvos.get(chave) || null,
+      setItem: (chave, texto) => dadosSalvos.set(chave, texto)
+    },
+    carregarAgente: async () => ({ licoes: [] })
+  });
+  const pendente = eventos.click({ target: { closest: () => botao } });
+  valor.value = "4000";
+  capital.value = "25000";
+  eventos.input({ target: { matches: seletor => seletor.includes("[data-backtest-valor]"), closest: () => cartao } });
+  concluir(resultado);
+  await pendente;
+  assert.equal(aviso.hidden, false);
+  const salvo = JSON.parse([...dadosSalvos.values()][0]);
+  assert.equal(salvo.parametros.valor_compra_brl, 3000);
+  assert.equal(salvo.parametros.capital_inicial_brl, 10000);
+  assert.equal(salvo.entradas.capital, "10000");
+});
+
+test("explica o resultado sem compras para sinais ausentes ou recursos insuficientes", () => {
+  const dados = JSON.parse(JSON.stringify(resultado));
+  dados.resultado.sinais = 0;
+  dados.resultado.acumulacao.compras = 0;
+  dados.resultado.acumulacao.detalhes_compras = [];
+  dados.resultado.acumulacao.modo_caixa = "ilimitado";
+  let html = contexto.renderizarResultadoBacktest(dados, perfil, config, {});
+  assert.match(html, /Nenhum sinal confirmou todos os pré-requisitos/);
+  assert.match(html, /Sem compras, não há aportes nem patrimônio acumulado no caixa ilimitado/);
+  dados.resultado.acumulacao.modo_caixa = "limitado";
+  html = contexto.renderizarResultadoBacktest(dados, perfil, config, {});
+  assert.match(html, /capital inicial e os aportes mensais permanecem em caixa/);
+  dados.resultado.sinais = 1;
+  html = contexto.renderizarResultadoBacktest(dados, perfil, config, {});
+  assert.match(html, /Houve sinais confirmados, mas nenhuma compra foi executada/);
+});
+
+test("gráfico com patrimônio constante mostra apenas o valor real no eixo", () => {
+  const html = contexto.renderizarGraficoSvg("Patrimônio", ["Patrimônio"], [[0, 0]], [],
+    ["a", "b"], ["#fff"], valor => `R$ ${valor}`, [0, 1]);
+  const rotulos = [...html.matchAll(/class="grafico-eixo">([^<]+)<\/text>/g)].map(item => item[1]);
+  assert.deepEqual(rotulos, ["R$ 0", "a", "b"]);
+  const dados = JSON.parse(JSON.stringify(resultado));
+  dados.graficos.patrimonio.forEach(item => { item.patrimonio_brl = item.aportado_brl; });
+  const graficos = contexto.renderizarGraficosBacktest(dados);
+  assert.match(graficos, /As linhas do patrimônio e do total aportado coincidem/);
+  assert.match(graficos, /stroke-dasharray="6 4"/);
+  dados.graficos.patrimonio[0].patrimonio_brl += 1;
+  assert.doesNotMatch(contexto.renderizarGraficosBacktest(dados), /As linhas do patrimônio e do total aportado coincidem/);
 });
 
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {

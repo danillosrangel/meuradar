@@ -7,7 +7,7 @@
   <script src="app.js?v=6"></script>
   <script src="estrategias_ui.js?v=2"></script>
   <script src="backtest.js?v=6"></script>
-  <script src="backtest_ui.js?v=10"></script>
+  <script src="backtest_ui.js?v=11"></script>
   <style>
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
@@ -35,6 +35,8 @@
     .backtest-parametros label { display: flex; flex-direction: column; gap: 4px; }
     .backtest-parametros input, .backtest-parametros select { max-width: 180px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
     .backtest-perfil .backtest-parametros-ajuda { color: var(--muted); font-size: 0.82rem; }
+    .backtest-perfil .backtest-aviso-parametros, .backtest-perfil .backtest-sem-compras { padding: 10px 12px; border-left: 3px solid #d6a049; border-radius: 4px; background: #332b1c; }
+    .backtest-aviso-parametros[hidden] { display: none; }
     .etapas-backtest { display: flex; flex-wrap: wrap; gap: 8px; }
     .etapa-backtest { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
     .etapa-backtest summary { cursor: pointer; }

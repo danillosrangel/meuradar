@@ -187,6 +187,29 @@ test("aporte mensal não compra enquanto o mesmo gatilho permanece ativo", () =>
   assert.equal(acumulacao.caixa_final_brl, 200);
 });
 
+test("patrimônio acompanha compras, aportes, caixa e câmbio em cada data", () => {
+  const historico = criarHistorico(4);
+  historico.fonte = "acoes_sp500";
+  ["2020-01-30", "2020-01-31", "2020-02-01", "2020-02-02"].forEach((data, indice) => {
+    Object.assign(historico.dados[indice], {
+      data, close: 100 + 10 * indice, cambio_abertura: 5, cambio_fechamento: indice < 2 ? 5 : 6
+    });
+  });
+  const motor = new Backtest(historico, perfil, {
+    ...config, simulacao_acumulacao: {
+      modo_caixa: "limitado", valor_compra_brl: 1000, capital_inicial_brl: 1000, aporte_mensal_brl: 1000
+    }
+  });
+  motor.avaliar = indice => ({ compra: indice === 0 || indice === 2, avaliavel: true, etapas: [] });
+  const resultado = motor.executar();
+  assert.deepEqual(resultado.graficos.patrimonio.map(item => item.aportado_brl), [1000, 1000, 2000, 2000]);
+  assert.deepEqual(resultado.graficos.patrimonio.map(item => item.patrimonio_brl), [1000, 1100, 2560, 2740]);
+  assert.equal(resultado.resultado.acumulacao.total_investido_brl, 1600);
+  assert.equal(resultado.resultado.acumulacao.caixa_final_brl, 400);
+  assert.equal(resultado.resultado.acumulacao.patrimonio_final_brl, 2740);
+  assert.equal(resultado.resultado.acumulacao.valorizacao_brl, 740);
+});
+
 test("detecta divergência clássica usando os pivôs recentes da janela", () => {
   const serie = [5, 4, 5, 6, 5, 3, 5, 6, 7]
     .map((close, indice) => ({ data: `2020-01-${String(indice + 1).padStart(2, "0")}`, close }));

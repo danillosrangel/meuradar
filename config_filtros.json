@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_6",
+      "revisao": "confluencia_acumulacao_7",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -80,8 +80,8 @@
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário menor que 20 e K cruzando D para cima no diário.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 15.",
+          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -91,8 +91,8 @@
                 "periodo": 14,
                 "tempo": "1d",
                 "candle": "atual",
-                "operador": "lt",
-                "valor": 20
+                "operador": "lte",
+                "valor": 45
               },
               {
                 "tipo": "RSI",

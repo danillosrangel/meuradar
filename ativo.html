@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Detalhes do ativo — Radar de Mercado</title>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
   <script src="estrategias_ui.js?v=3"></script>
   <script src="backtest.js?v=8"></script>
-  <script src="backtest_ui.js?v=16"></script>
+  <script src="backtest_ui.js?v=17"></script>
   <script src="grafico_ativo.js?v=2"></script>
   <style>
     body { max-width: none; }
@@ -137,12 +137,47 @@
         const parametros = new URLSearchParams(location.search);
         const classeId = parametros.get("classe");
         const ticker = parametros.get("ativo");
-        const { config, ativos } = await carregarDadosRadar();
-        const classe = config.classes[classeId];
-        const ativo = ativos.find(item => item.Classe === classeId && item.Ativo === ticker);
-        if (!classe || !ativo) throw new Error("Ativo não encontrado no painel atual.");
+        const buscarAtivo = async opcoes => {
+          const { config, ativos } = await carregarDadosRadar(opcoes);
+          const classe = config.classes[classeId];
+          const ativo = ativos.find(item => item.Classe === classeId && item.Ativo === ticker);
+          if (!classe || !ativo) throw new Error("Ativo não encontrado no painel atual.");
+          return { config, classe, ativo };
+        };
+        const atualizarDados = async () => {
+          let dados, baseUrl, aviso = "";
+          try {
+            dados = await buscarAtivo({ publicado: true });
+            baseUrl = `${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/`;
+          } catch (erro) {
+            console.error("Erro ao consultar os dados publicados.", erro);
+            dados = await buscarAtivo();
+            aviso = " Não foi possível consultar os dados publicados no GitHub; foram usados os deste site.";
+          }
+          mostrarDados(dados);
+          return { config: dados.config, ativo: dados.ativo, baseUrl, aviso };
+        };
+        const dadosIniciais = await buscarAtivo();
+        const { config, classe, ativo } = dadosIniciais;
         document.title = `${ticker} — Radar de Mercado`;
         document.getElementById("titulo").textContent = ticker;
+        mostrarDados(dadosIniciais);
+        const areaBacktest = document.getElementById("backtest");
+        areaBacktest.innerHTML = renderizarBacktest(config, classe.fonte);
+        iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config, ativo, { atualizarDados });
+        const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
+          : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
+        document.getElementById("link-grafico").href =
+          `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(simbolo)}`;
+        document.getElementById("conteudo").hidden = false;
+        iniciarGraficoAtivo({
+          botoes: document.getElementById("grafico-tempos"),
+          regras: document.getElementById("grafico-regras"),
+          aviso: document.getElementById("grafico-aviso"),
+          area: document.getElementById("grafico")
+        }, config, simbolo);
+
+        function mostrarDados({ config, classe, ativo }) {
         const resultados = lerResultadosEstrategias(ativo);
         const perfisAtivos = (config.estrategias || []).filter(perfil => perfil.ativa);
         const atualizados = perfisAtivos.every(perfil => resultados.some(
@@ -176,20 +211,7 @@
           return linha(nome, ativo[id]);
         }).join("");
         document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);
-        const areaBacktest = document.getElementById("backtest");
-        areaBacktest.innerHTML = renderizarBacktest(config, classe.fonte);
-        iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config, ativo);
-        const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
-          : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
-        document.getElementById("link-grafico").href =
-          `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(simbolo)}`;
-        document.getElementById("conteudo").hidden = false;
-        iniciarGraficoAtivo({
-          botoes: document.getElementById("grafico-tempos"),
-          regras: document.getElementById("grafico-regras"),
-          aviso: document.getElementById("grafico-aviso"),
-          area: document.getElementById("grafico")
-        }, config, simbolo);
+        }
       } catch (erro) {
         console.error("Erro ao carregar ativo.", erro);
         document.getElementById("titulo").textContent = "Não foi possível carregar o ativo.";

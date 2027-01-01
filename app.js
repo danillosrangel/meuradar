@@ -169,9 +169,9 @@ function obterValorTotalExibicao(linha, config, classeId) {
   };
 }
 
-async function carregarDadosRadar() {
+async function carregarDadosRadar({ publicado = false } = {}) {
   const ts = Date.now();
-  const isLocal = typeof window !== "undefined" && (
+  const isLocal = !publicado && typeof window !== "undefined" && (
     window.location.protocol === "file:" ||
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1"

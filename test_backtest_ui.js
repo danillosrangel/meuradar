@@ -193,7 +193,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     target: { closest: seletor => seletor === "button[data-backtest-id]" ? botao : null }
   });
   assert.equal(executar, 1);
-  assert.equal(status.textContent, "Backtest e análise do agente concluídos.");
+  assert.match(status.textContent, /^Backtest e análise do agente concluídos\. Dados até /);
   assert.match(saida.innerHTML, /R\$ 19\.000,00/);
   assert.match(saida.innerHTML, /18,75%/);
   assert.match(saida.innerHTML, /Condições da estratégia no último candle/);
@@ -295,6 +295,18 @@ test("mantém o resultado e as entradas do cenário executado quando os campos m
   assert.equal(salvo.parametros.valor_compra_brl, 3000);
   assert.equal(salvo.parametros.capital_inicial_brl, 10000);
   assert.equal(salvo.entradas.capital, "10000");
+
+  let chamada;
+  contexto.Backtest = { executarAtivo: async (...args) => { chamada = args; return resultado; } };
+  const configNovo = { ...config, geral: { ...config.geral, k_suavizacao: 5 } };
+  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, {
+    armazenamento: { getItem: () => null, setItem: () => {} },
+    carregarAgente: async () => ({ licoes: [] }),
+    atualizarDados: async () => ({ config: configNovo, ativo: {}, baseUrl: "https://publicado.test/", aviso: "" })
+  });
+  await eventos.click({ target: { closest: () => botao } });
+  assert.equal(chamada[3].geral.k_suavizacao, 5);
+  assert.equal(chamada[4].baseUrl, "https://publicado.test/");
 });
 
 test("explica o resultado sem compras para sinais ausentes ou recursos insuficientes", () => {

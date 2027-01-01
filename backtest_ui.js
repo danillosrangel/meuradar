@@ -73,7 +73,7 @@ async function carregarConfigAgenteBacktest() {
 }
 
 function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opcoes = {}) {
-  const perfis = (config.estrategias || []).filter(perfil => perfil.ativa);
+  let perfis = (config.estrategias || []).filter(perfil => perfil.ativa);
   const armazenamento = () => opcoes.armazenamento || localStorage;
   const chave = perfil => `backtest:v1:${JSON.stringify([fonte, ticker, perfil.id])}`;
   const assinatura = perfil => JSON.stringify([
@@ -157,7 +157,7 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
   container.addEventListener("click", async evento => {
     const botao = evento.target.closest("button[data-backtest-id]");
     if (!botao || botao.disabled) return;
-    const perfil = perfis.find(item => item.id === botao.dataset.backtestId);
+    let perfil = perfis.find(item => item.id === botao.dataset.backtestId);
     if (!perfil) return;
     const cartao = botao.closest(".backtest-perfil");
     const status = cartao.querySelector("[data-backtest-status]");
@@ -188,21 +188,30 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       campoAporte.focus();
       return;
     }
-    const configSimulacao = {
-      ...config,
-      simulacao_acumulacao: {
-        ...config.simulacao_acumulacao,
-        modo_caixa: modo,
-        valor_compra_brl: valor,
-        capital_inicial_brl: modo === "limitado" ? capital : 0,
-        aporte_mensal_brl: modo === "limitado" ? aporte : 0
-      }
-    };
     const entradas = { capital: campoCapital.value, aporte: campoAporte.value };
     botao.disabled = true;
-    status.textContent = "Carregando histórico e calculando a estratégia...";
+    status.textContent = "Buscando os dados mais recentes e calculando a estratégia...";
     try {
-      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, configSimulacao, { atualizar: true });
+      const dados = opcoes.atualizarDados ? await opcoes.atualizarDados() : null;
+      if (dados) {
+        ({ config, ativo } = dados);
+        perfis = (config.estrategias || []).filter(item => item.ativa);
+        perfil = perfis.find(item => item.id === botao.dataset.backtestId);
+        if (!perfil) throw new Error("Esta estratégia não está mais ativa; recarregue a página.");
+      }
+      const configSimulacao = {
+        ...config,
+        simulacao_acumulacao: {
+          ...config.simulacao_acumulacao,
+          modo_caixa: modo,
+          valor_compra_brl: valor,
+          capital_inicial_brl: modo === "limitado" ? capital : 0,
+          aporte_mensal_brl: modo === "limitado" ? aporte : 0
+        }
+      };
+      const backtest = await Backtest.executarAtivo(fonte, ticker, perfil, configSimulacao,
+        { atualizar: true, baseUrl: dados?.baseUrl });
+      const resumoDados = ` Dados até ${String(backtest.fim).split("-").reverse().join("/")}, calculado às ${new Date().toLocaleTimeString("pt-BR")}.${dados?.aviso || ""}`;
       resultado.innerHTML = renderizarResultadoBacktest(backtest, perfil, configSimulacao, ativo);
       instalarDicasGrafico(resultado);
       parametrosExibidos.set(cartao, configSimulacao.simulacao_acumulacao);
@@ -221,7 +230,7 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
         if (painelAgente) {
           painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, configAgente);
         }
-        status.textContent = "Backtest e análise do agente concluídos.";
+        status.textContent = `Backtest e análise do agente concluídos.${resumoDados}`;
       } catch (erro) {
         erroAgente = erro;
         console.error("Não foi possível carregar a política do agente.", erro);
@@ -229,7 +238,7 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
         if (painelAgente) {
           painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, null, erroAgente);
         }
-        status.textContent = "Backtest concluído; a configuração das lições do agente não foi carregada.";
+        status.textContent = `Backtest concluído; a configuração das lições do agente não foi carregada.${resumoDados}`;
       }
       try {
         armazenamento().setItem(chave(perfil), JSON.stringify({

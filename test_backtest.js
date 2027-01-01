@@ -66,10 +66,28 @@ test("calcula sinais, horizontes e acumulação sem usar candles futuros", () =>
   assert.equal(backtest.resultado.compra_atual, true);
   assert.equal(backtest.resultado.etapas_atuais[0].resultado.valor_atual, 100);
   assert.equal(backtest.graficos.precos.length, 50);
+  assert.equal(backtest.graficos.precos[2].gatilho, true);
+  assert.equal(backtest.graficos.precos[49].gatilho, true);
+  assert.equal(backtest.graficos.precos[1].gatilho, false);
   assert.equal(backtest.graficos.precos[3].compra, true);
   assert.equal(backtest.graficos.patrimonio.length, 50);
   assert.equal(backtest.graficos.patrimonio[backtest.graficos.patrimonio.length - 1].patrimonio_brl,
     backtest.resultado.acumulacao.patrimonio_final_brl);
+});
+
+test("registra todos os gatilhos, mesmo sem caixa ou candle seguinte", () => {
+  const historico = criarHistorico(8);
+  const motor = new Backtest(historico, perfil, {
+    ...config,
+    simulacao_acumulacao: { capital_inicial_brl: 100, aporte_mensal_brl: 0 }
+  });
+  const estados = [false, true, true, false, true, false, false, true];
+  motor.avaliar = indice => ({ compra: estados[indice], avaliavel: true, etapas: [] });
+  const backtest = motor.executar();
+  assert.equal(backtest.resultado.sinais, 3);
+  assert.equal(backtest.resultado.acumulacao.compras, 0);
+  assert.deepEqual(backtest.graficos.precos.map(item => item.gatilho), estados);
+  assert.equal(backtest.graficos.precos.filter(item => item.compra).length, 0);
 });
 
 test("detecta divergência clássica usando os pivôs recentes da janela", () => {

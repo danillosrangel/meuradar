@@ -60,8 +60,8 @@ const resultado = {
   },
   graficos: {
     precos: [
-      { data: "2023-12-01", valor: 100, compra: true },
-      { data: "2023-12-31", valor: 110, compra: false }
+      { data: "2023-12-01", valor: 100, gatilho: true, compra: false },
+      { data: "2023-12-31", valor: 110, gatilho: false, compra: true }
     ],
     patrimonio: [
       { data: "2023-12-01", aportado_brl: 10000, patrimonio_brl: 10000 },
@@ -138,13 +138,48 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
   assert.match(saida.innerHTML, /R\$ 19\.000,00/);
   assert.match(saida.innerHTML, /18,75%/);
   assert.match(saida.innerHTML, /Condições da estratégia no último candle/);
-  assert.match(saida.innerHTML, /<details class="resultado-estrategia" open>/);
+  assert.match(saida.innerHTML, /<details class="etapa-backtest">/);
   assert.match(saida.innerHTML, /<svg/);
   assert.match(saida.innerHTML, /Compra simulada/);
   assert.match(painelAgente.innerHTML, /Backtests são probabilísticos/);
   assert.match(painelAgente.innerHTML, /revisão manual/i);
   assert.equal(cartao.scrollado, true);
   assert.equal(botao.disabled, false);
+});
+
+test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {
+  const etapas = [{
+    nome: "Filtro <teste>",
+    descricao: "Descrição do filtro",
+    exemplo: "Exemplo seguro",
+    resultado: {
+      tipo: "grupo", modo: "e", atendida: false,
+      condicoes: [{ ...perfil.etapas[0].regra, atendida: false, valor_atual: 40 }]
+    }
+  }, resultado.resultado.etapas_atuais[0]];
+  const html = contexto.renderizarEtapasBacktest(etapas);
+  assert.match(html, /title="Descrição do filtro\nExemplo: Exemplo seguro\nNão atendida: Todas as condições\nNão atendida: RSI/);
+  assert.match(html, /Filtro &lt;teste&gt;/);
+  assert.match(html, /RSI \(gatilho\)/);
+  assert.match(html, /<ul><li>❌ Todas as condições/);
+});
+
+test("preserva todos os gatilhos e compras na amostragem e suas posições no tempo", () => {
+  const precos = Array.from({ length: 1000 }, (_, indice) => ({
+    data: `dia-${indice}`, valor: 100, gatilho: indice === 1 || indice === 999,
+    compra: indice === 2
+  }));
+  const patrimonio = precos.map(item => ({
+    data: item.data, patrimonio_brl: 100, aportado_brl: 100
+  }));
+  const html = contexto.renderizarGraficosBacktest({ graficos: { precos, patrimonio } });
+  assert.equal((html.match(/class="grafico-gatilho"/g) || []).length, 2);
+  assert.equal((html.match(/class="grafico-compra"/g) || []).length, 1);
+  assert.match(html, /Gatilho de compra no fechamento de dia-1/);
+  assert.match(html, /Gatilho de compra no fechamento de dia-999/);
+  assert.match(html, /Compra simulada na abertura de dia-2/);
+  const posicao = Number(html.match(/<circle cx="([^"]+)"[^>]*><title>Gatilho de compra no fechamento de dia-1/)[1]);
+  assert.ok(Math.abs(posicao - (78 + 664 / 999)) < 1e-9);
 });
 
 test("gráficos e análise do agente avisam quando o histórico não tem operações", () => {

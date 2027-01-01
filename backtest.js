@@ -334,6 +334,7 @@ class Backtest {
 
     const acumulacao = this.simularAcumulacao(confirmacoes);
     const datasCompras = new Set(acumulacao.datas_compras);
+    const indicesConfirmacoes = new Set(confirmacoes);
     return {
       versao: 2,
       inicio: this.dados[0].data,
@@ -360,9 +361,10 @@ class Backtest {
         acumulacao
       },
       graficos: {
-        precos: this.dados.map(item => ({
+        precos: this.dados.map((item, indice) => ({
           data: item.data,
           valor: item.close,
+          gatilho: indicesConfirmacoes.has(indice),
           compra: datasCompras.has(item.data)
         })),
         patrimonio: acumulacao.serie_patrimonio

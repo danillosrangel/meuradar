@@ -117,20 +117,12 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
     : "<p>Nenhuma compra executada; o capital permanece em caixa aguardando sinal.</p>";
   const insuficiente = !dados.dias_avaliaveis
     ? "<p>Histórico insuficiente para avaliar todas as etapas.</p>" : "";
-  const resultadoEstrategia = {
-    id: dados.id,
-    revisao: dados.revisao,
-    nome: dados.nome,
-    compra: dados.compra_atual,
-    etapas: dados.etapas_atuais || []
-  };
-  const estrategiaHtml = dados.etapas_atuais && typeof renderizarResultadosEstrategias === "function"
-    ? renderizarResultadosEstrategias([resultadoEstrategia], { ...config, estrategias: [perfil] })
-      .replace('<details class="resultado-estrategia">', '<details class="resultado-estrategia" open>')
+  const estrategiaHtml = dados.etapas_atuais && typeof renderizarResultadoRegra === "function"
+    ? renderizarEtapasBacktest(dados.etapas_atuais)
     : "<p>O motor não retornou os detalhes das regras avaliadas.</p>";
   const graficos = renderizarGraficosBacktest(backtest);
   return `<p>Histórico: ${data(backtest.inicio)} a ${data(backtest.fim)} (${backtest.periodos} candles diários).</p>
-    <p>Sinais: ${dados.sinais} · dias com etapas avaliáveis: ${dados.dias_avaliaveis}.</p>
+    <p>Sinais distintos: ${dados.sinais} · dias com etapas avaliáveis: ${dados.dias_avaliaveis}.</p>
     ${insuficiente}
     <h4>Estratégia testada: ${escaparEstrategia(perfil.nome)}</h4>
     <h5>Condições da estratégia no último candle</h5>
@@ -153,6 +145,28 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
     <p>Cada ativo é simulado separadamente com o mesmo capital; não some os resultados entre ativos. Compras consideram unidades inteiras, exceto cripto com precisão aproximada de 8 casas; lotes mínimos e regras da corretora não são reproduzidos. Custos, impostos e proventos não são simulados separadamente. Os limiares são heurísticos, não otimizados por ativo; filtros da classe não são reconstruídos e sinais podem se sobrepor. O candle diário fechado aproxima, mas não reproduz, alertas intradiários. Amostras pequenas são pouco confiáveis; resultados passados não garantem resultados futuros.</p>`;
 }
 
+function detalhesRegraBacktest(regra) {
+  const estado = regra.atendida === true ? "Atendida" : regra.atendida === false ? "Não atendida" : "Indisponível";
+  if (regra.tipo === "grupo") {
+    const nome = regra.modo === "e" ? "Todas as condições" : "Qualquer condição";
+    return `${estado}: ${nome}\n${regra.condicoes.map(detalhesRegraBacktest).join("\n")}`;
+  }
+  return `${estado}: ${textoRegra(regra)}`;
+}
+
+function renderizarEtapasBacktest(etapas) {
+  return `<div class="etapas-backtest">${etapas.map((etapa, indice) => {
+    const estado = etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪";
+    const detalhes = [etapa.descricao, etapa.exemplo ? `Exemplo: ${etapa.exemplo}` : "", detalhesRegraBacktest(etapa.resultado)]
+      .filter(Boolean).join("\n");
+    return `<details class="etapa-backtest">
+      <summary title="${escaparEstrategia(detalhes)}">${estado} ${escaparEstrategia(etapa.nome)}${indice === etapas.length - 1 ? " (gatilho)" : ""}</summary>
+      <p>${escaparEstrategia(etapa.descricao)} ${etapa.exemplo ? `Exemplo: ${escaparEstrategia(etapa.exemplo)}` : ""}</p>
+      <ul>${renderizarResultadoRegra(etapa.resultado)}</ul>
+    </details>`;
+  }).join("")}</div><p class="etapas-ajuda">Passe o mouse ou selecione uma condição para ver detalhes.</p>`;
+}
+
 function renderizarGraficosBacktest(backtest) {
   const graficos = backtest.graficos;
   if (!graficos || !Array.isArray(graficos.precos) || !Array.isArray(graficos.patrimonio)) {
@@ -164,19 +178,20 @@ function renderizarGraficosBacktest(backtest) {
   const indices = new Set([0, total - 1]);
   for (let indice = 0; indice < total; indice += passo) indices.add(indice);
   graficos.precos.slice(0, total).forEach((item, indice) => {
-    if (item.compra) indices.add(indice);
+    if (item.gatilho || item.compra) indices.add(indice);
   });
   const indicesExibidos = [...indices].sort((a, b) => a - b);
   const precos = indicesExibidos.map(indice => graficos.precos[indice]);
   const patrimonio = indicesExibidos.map(indice => graficos.patrimonio[indice]);
   const linhas = renderizarGraficoSvg(
-    "Preço e compras simuladas",
+    "Preço, gatilhos e compras simuladas",
     ["Fechamento"],
     [precos.map(item => item.valor)],
-    [precos.map(item => item.compra)],
+    [precos.map(item => item.gatilho), precos.map(item => item.compra)],
     precos.map(item => item.data),
     ["#2f81f7"],
-    valor => valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+    valor => valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
+    indicesExibidos
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -188,14 +203,17 @@ function renderizarGraficosBacktest(backtest) {
     [],
     patrimonio.map(item => item.data),
     ["#3fb950", "#8b949e"],
-    valor => `R$ ${valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
+    valor => `R$ ${valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`,
+    indicesExibidos
   );
   return `<section class="graficos-backtest" aria-label="Gráficos do backtest">
-    <h4>Visualização do backtest</h4>${linhas}${evolucaoPatrimonial}
+    <h4>Visualização do backtest</h4>
+    <p>Gatilhos marcam cada fechamento com todas as condições atendidas; sinais consecutivos contam como um sinal distinto. Compras simuladas ocorrem na abertura seguinte, quando há caixa suficiente; os marcadores usam o preço de fechamento do dia.</p>
+    ${linhas}${evolucaoPatrimonial}
   </section>`;
 }
 
-function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor) {
+function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes) {
   const largura = 760;
   const altura = 260;
   const margem = { esquerda: 78, direita: 18, topo: 22, baixo: 36 };
@@ -209,8 +227,10 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
     maximo += espaco;
   }
   const amplitude = maximo - minimo;
-  const x = indice => margem.esquerda +
-    (datas.length === 1 ? 0 : indice / (datas.length - 1) * (largura - margem.esquerda - margem.direita));
+  const primeiraPosicao = posicoes[0];
+  const amplitudePosicoes = posicoes[posicoes.length - 1] - primeiraPosicao;
+  const x = indice => margem.esquerda + (amplitudePosicoes
+    ? (posicoes[indice] - primeiraPosicao) / amplitudePosicoes * (largura - margem.esquerda - margem.direita) : 0);
   const y = valor => margem.topo +
     (maximo - valor) / amplitude * (altura - margem.topo - margem.baixo);
   const grade = [0, 1, 2, 3].map(indice => {
@@ -226,19 +246,22 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
     ).filter(Boolean).join(" ");
     return pontos ? `<polyline points="${pontos}" fill="none" stroke="${cores[indiceSerie]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "";
   }).join("");
-  const pontosCompra = (marcadores[0] || []).map((compra, indice) => compra
-    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="4" class="grafico-compra"><title>Compra simulada em ${escaparEstrategia(datas[indice])}</title></circle>`
+  const pontosGatilho = (marcadores[0] || []).map((gatilho, indice) => gatilho
+    ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="4" class="grafico-gatilho"><title>Gatilho de compra no fechamento de ${escaparEstrategia(datas[indice])}</title></circle>`
+    : "").join("");
+  const pontosCompra = (marcadores[1] || []).map((compra, indice) => compra
+    ? `<path d="M ${x(indice)} ${y(series[0][indice]) - 5} l -5 -8 h 10 Z" class="grafico-compra"><title>Compra simulada na abertura de ${escaparEstrategia(datas[indice])}</title></path>`
     : "").join("");
   const legenda = nomesSeries.map((nome, indice) =>
     `<span><i style="--cor-serie:${cores[indice]}"></i>${escaparEstrategia(nome)}</span>`
   ).join("") + (marcadores.length
-    ? '<span><i class="legenda-compra"></i>Compra simulada</span>' : "");
+    ? '<span><i class="legenda-gatilho"></i>Gatilho de compra</span><span><i class="legenda-compra"></i>Compra simulada</span>' : "");
   const primeiro = escaparEstrategia(datas[0]);
   const ultimo = escaparEstrategia(datas[datas.length - 1]);
   return `<figure class="grafico-backtest">
     <figcaption>${escaparEstrategia(titulo)}</figcaption>
     <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${escaparEstrategia(titulo)}">
-      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosCompra}
+      <title>${escaparEstrategia(titulo)}</title>${grade}${polilinhas}${pontosGatilho}${pontosCompra}
       <text x="${margem.esquerda}" y="${altura - 8}" class="grafico-eixo">${primeiro}</text>
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
     </svg><div class="legenda-grafico">${legenda}</div>

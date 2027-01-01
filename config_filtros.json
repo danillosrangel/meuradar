@@ -1034,13 +1034,13 @@
           "filtro": {
             "ativo": true,
             "operador": "gte",
-            "valor": 10000000
+            "valor": 1000000
           }
         },
         "DY": {
           "exibir": true,
           "filtro": {
-            "ativo": true,
+            "ativo": false,
             "operador": "between",
             "min": 6,
             "max": 18

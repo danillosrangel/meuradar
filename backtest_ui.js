@@ -406,8 +406,10 @@ function renderizarGraficosBacktest(backtest) {
     };
   });
   const cadeia = backtest.resultado?.cadeia || [];
+  const coresTempo = { "1mo": "#db61a2", "1wk": "#39c5cf", "1d": "#e3b341" };
   const niveis = cadeia.slice(0, -1).map((elo, nivel) => ({
     nome: elo.nome,
+    cor: coresTempo[elo.tempos?.[0]] || Object.values(coresTempo)[nivel % 3],
     indices: precos.map((item, indice) => item.liberacoes?.includes(nivel) ? indice : null).filter(indice => indice !== null)
   }));
   const travada = cadeia.find(elo => !elo.dias);
@@ -427,7 +429,8 @@ function renderizarGraficosBacktest(backtest) {
     indicesExibidos,
     dicas,
     niveis,
-    renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos)
+    renderizarRegistroGatilhos(cadeia, niveis, precos) +
+      renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos, niveis)
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -456,6 +459,20 @@ const AREA_GRAFICO = { largura: 760, esquerda: 78, direita: 18 };
 
 const formatarDataGrafico = data => data.split("-").reverse().join("/");
 
+function renderizarRegistroGatilhos(cadeia, niveis, precos) {
+  if (!cadeia.length) return "";
+  const linhas = [...niveis, {
+    nome: `${cadeia[cadeia.length - 1].nome} (sinal de compra)`,
+    cor: "#f0ad4e",
+    indices: precos.map((item, indice) => item.gatilho ? indice : null).filter(indice => indice !== null)
+  }];
+  return `<div class="grafico-registro"><strong>Registro dos gatilhos</strong><ul>${linhas.map(({ nome, cor, indices }) =>
+    `<li style="--cor-serie:${cor}"><span>${escaparEstrategia(nome)} · ${indices.length}</span>${indices.length
+      ? indices.map(indice => `<time datetime="${escaparEstrategia(precos[indice].data)}">${escaparEstrategia(formatarDataGrafico(precos[indice].data))}</time>`).join("")
+      : "<em>nenhum no período</em>"}</li>`
+  ).join("")}</ul></div>`;
+}
+
 function renderizarEixoDatas(datas, x, topo, base) {
   const meses = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const mes = data => Number(data.slice(0, 4)) * 12 + Number(data.slice(5, 7)) - 1;
@@ -483,7 +500,7 @@ function renderizarLeituras(indices, x, altura, descrever) {
   }).join("");
 }
 
-function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
+function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = []) {
   if (!indicadores?.length) {
     return "<p>Execute o teste novamente para ver os indicadores da estratégia.</p>";
   }
@@ -496,6 +513,10 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
   const marcas = sinais.map(({ indice, compra }) =>
     `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" class="grafico-marca-${compra ? "compra" : "gatilho"}"/>`
   ).join("");
+  const liberacoes = niveis.map(({ cor }, nivel) => `<g data-nivel="${nivel}">${precos.map((item, indice) =>
+    item.liberacoes?.includes(nivel)
+      ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" stroke="${cor}" class="grafico-marca-liberacao"/>` : ""
+  ).join("")}</g>`).join("");
   const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
   const painel = (nome, linhas, limites) => {
     if (!linhas.some(({ valores }) => valores.some(Number.isFinite))) {
@@ -515,12 +536,14 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
     const leituras = renderizarLeituras(exibidos, x, altura, indice => {
       const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
       const sinal = precos[indice].compra ? " · Compra" : precos[indice].gatilho ? " · Sinal confirmado" : "";
-      return `${formatarDataGrafico(precos[indice].data)} · ${valores}${sinal}`;
+      const liberado = (precos[indice].liberacoes || []).filter(nivel => niveis[nivel])
+        .map(nivel => ` · Liberação: ${niveis[nivel].nome}`).join("");
+      return `${formatarDataGrafico(precos[indice].data)} · ${valores}${liberado}${sinal}`;
     });
     const eixo = renderizarEixoDatas(precos.map(item => item.data), x, y(100), y(0));
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
     return `<p class="grafico-indicador-nome">${nome} ${legenda}</p>
-      <svg viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
+      <svg viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${liberacoes}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
   };
   const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
     .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));
@@ -581,17 +604,16 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
   const pontosGatilho = (marcadores[0] || []).map((gatilho, indice) => gatilho
     ? `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="5" class="grafico-gatilho" ${atributosDica(dicas[indice].gatilho)}></circle>`
     : "").join("");
-  const coresNivel = ["#a371f7", "#39c5cf", "#db61a2"];
-  const corNivel = nivel => coresNivel[nivel % coresNivel.length];
-  const pontosLiberacao = niveis.map(({ indices }, nivel) =>
-    `<g data-nivel="${nivel}" style="display:none">${indices.map(indice => {
+  const pontosLiberacao = niveis.map(({ indices, cor }, nivel) =>
+    `<g data-nivel="${nivel}">${indices.map(indice => {
       const dica = dicas[indice].liberacoes.find(([item]) => item === nivel)[1];
-      return `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="${Math.max(4, 8 - nivel * 3)}" class="grafico-liberacao" stroke="${corNivel(nivel)}" ${atributosDica(dica)}></circle>`;
+      return `<line x1="${x(indice)}" y1="${margem.topo}" x2="${x(indice)}" y2="${altura - margem.baixo}" stroke="${cor}" class="grafico-marca-liberacao"/>` +
+        `<circle cx="${x(indice)}" cy="${y(series[0][indice])}" r="${Math.max(4, 8 - nivel * 3)}" class="grafico-liberacao" stroke="${cor}" ${atributosDica(dica)}></circle>`;
     }).join("")}</g>`
   ).join("");
   const filtros = niveis.length
-    ? `<div class="grafico-niveis">Mapear liberações: ${niveis.map(({ nome, indices }, nivel) =>
-      `<label style="color:${corNivel(nivel)}"><input type="checkbox" data-nivel-filtro="${nivel}"> ${escaparEstrategia(nome)} (${indices.length})</label>`
+    ? `<div class="grafico-niveis">Gatilhos no gráfico: ${niveis.map(({ nome, indices, cor }, nivel) =>
+      `<label style="color:${cor}"><input type="checkbox" checked data-nivel-filtro="${nivel}"> ${escaparEstrategia(nome)} (${indices.length})</label>`
     ).join("")}</div>`
     : "";
   const pontosCompra = (marcadores[1] || []).map((preco, indice) => Number.isFinite(preco)
@@ -636,7 +658,9 @@ function instalarDicasGrafico(container) {
     figura.addEventListener("change", evento => {
       const filtro = evento.target.closest("[data-nivel-filtro]");
       if (!filtro) return;
-      figura.querySelector(`[data-nivel="${filtro.dataset.nivelFiltro}"]`).style.display = filtro.checked ? "" : "none";
+      for (const grupo of figura.querySelectorAll(`g[data-nivel="${filtro.dataset.nivelFiltro}"]`)) {
+        grupo.style.display = filtro.checked ? "" : "none";
+      }
     });
     figura.addEventListener("pointerover", mostrar);
     figura.addEventListener("pointerleave", () => {

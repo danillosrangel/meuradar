@@ -7,7 +7,7 @@
   <script src="app.js?v=6"></script>
   <script src="estrategias_ui.js?v=3"></script>
   <script src="backtest.js?v=8"></script>
-  <script src="backtest_ui.js?v=15"></script>
+  <script src="backtest_ui.js?v=16"></script>
   <script src="grafico_ativo.js?v=2"></script>
   <style>
     body { max-width: none; }
@@ -57,7 +57,14 @@
     .grafico-eixo { fill: var(--muted); font-size: 11px; }
     .grafico-grade-data { stroke: var(--border); stroke-width: 1; opacity: 0.6; }
     .grafico-gatilho { fill: #f0ad4e; stroke: var(--bg); stroke-width: 1; }
-    .grafico-liberacao { fill: transparent; stroke-width: 2; }
+    .grafico-liberacao { fill: transparent; stroke-width: 2.5; }
+    .grafico-marca-liberacao { stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.75; }
+    .grafico-registro { margin-top: 12px; font-size: 0.82rem; }
+    .grafico-registro ul { margin: 6px 0 0; padding: 0; list-style: none; }
+    .grafico-registro li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+    .grafico-registro li span { color: var(--cor-serie); font-weight: 600; }
+    .grafico-registro time { padding: 2px 8px; border: 1px solid var(--cor-serie); border-radius: 999px; }
+    .grafico-registro em { color: var(--muted); }
     .grafico-niveis { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.82rem; }
     .grafico-niveis label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
     .backtest-perfil .cadeia-funil { margin: 0; font-size: 0.86rem; }

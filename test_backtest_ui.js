@@ -397,7 +397,9 @@ test("preserva todos os gatilhos e compras na amostragem e suas posições no te
   assert.equal((html.match(/class="grafico-gatilho"/g) || []).length, 2);
   assert.equal((html.match(/class="grafico-compra"/g) || []).length, 1);
   assert.equal((html.match(/class="grafico-liberacao"/g) || []).length, 1);
-  assert.match(html, /<g data-nivel="0" style="display:none">/);
+  assert.match(html, /<g data-nivel="0"><line [^>]*class="grafico-marca-liberacao"/);
+  assert.match(html, /Mensal · 1<\/span><time datetime="dia-3">/);
+  assert.match(html, /Diário \(sinal de compra\) · 2<\/span>/);
   assert.match(html, /Trava em Diário/);
   assert.match(html, /Sinal confirmado · dia-1/);
   assert.match(html, /Sinal confirmado · dia-999/);

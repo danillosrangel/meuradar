@@ -346,8 +346,16 @@ test("desenha os indicadores por tempo gráfico, com o semanal visível", () => 
   assert.ok(html.indexOf(">Semanal</button>") < html.indexOf(">Diário</button>"));
   assert.match(html, /<div data-indicadores="1wk">/);
   assert.match(html, /<div data-indicadores="1d" hidden>/);
-  assert.match(html, /K: 40 · D: 40<\/title>/);
+  assert.match(html, /K: 40 · D: 40/);
   assert.match(html, /RSI 14: histórico insuficiente/);
+
+  dados.graficos.precos.forEach(item => Object.assign(item, { gatilho: null, compra: false }));
+  dados.graficos.precos[0].gatilho = 10;
+  const comSinal = contexto.renderizarGraficosBacktest(dados);
+  // um ponto em cada linha desenhada: K, D e RSI diário
+  assert.equal(comSinal.match(/class="grafico-ponto-gatilho"/g).length, 3);
+  assert.match(comSinal, /class="grafico-marca-gatilho"/);
+  assert.match(comSinal, /D: 40 · Sinal confirmado<\/title>/);
 });
 
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {

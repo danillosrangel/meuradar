@@ -463,8 +463,9 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
   const ultimo = precos.length - 1;
   const x = indice => esquerda + (ultimo ? indice / ultimo * (largura - esquerda - direita) : 0);
   const y = valor => 8 + (100 - valor) / 100 * (altura - 16);
-  const compras = precos.map((item, indice) => item.compra
-    ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" class="grafico-marca-compra"/>` : ""
+  const sinais = precos.map((item, indice) => ({ ...item, indice })).filter(item => item.gatilho || item.compra);
+  const marcas = sinais.map(({ indice, compra }) =>
+    `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" class="grafico-marca-${compra ? "compra" : "gatilho"}"/>`
   ).join("");
   const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
   const painel = (nome, linhas, limites) => {
@@ -478,16 +479,21 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
     const polilinhas = linhas.map(({ valores, cor }) => `<polyline points="${valores.map((valor, indice) =>
       Number.isFinite(valor) ? `${x(indice)},${y(valor)}` : "").filter(Boolean).join(" ")}" fill="none" stroke="${cor}" stroke-width="1.5"/>`
     ).join("");
+    const pontos = linhas.flatMap(({ valores }) => sinais
+      .filter(({ gatilho, indice }) => gatilho && Number.isFinite(valores[indice]))
+      .map(({ indice }) => `<circle cx="${x(indice)}" cy="${y(valores[indice])}" r="3.5" class="grafico-ponto-gatilho"/>`)
+    ).join("");
     const leituras = exibidos.map((indice, posicao) => {
       const inicio = posicao ? (x(exibidos[posicao - 1]) + x(indice)) / 2 : x(indice);
       const fim = posicao < exibidos.length - 1 ? (x(indice) + x(exibidos[posicao + 1])) / 2 : x(indice);
       const data = precos[indice].data.split("-").reverse().join("/");
       const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
-      return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${data} · ${valores}</title></rect>`;
+      const sinal = precos[indice].compra ? " · Compra" : precos[indice].gatilho ? " · Sinal confirmado" : "";
+      return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${data} · ${valores}${sinal}</title></rect>`;
     }).join("");
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
     return `<p class="grafico-indicador-nome">${nome} ${legenda}</p>
-      <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${nome}">${grade}${compras}${polilinhas}${leituras}</svg>`;
+      <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${nome}">${grade}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
   };
   const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
     .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));

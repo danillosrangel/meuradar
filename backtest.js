@@ -276,8 +276,15 @@ class Backtest {
         between: () => regra.min <= valor && valor <= regra.max
       }[regra.operador]();
     } else if (regra.operador === "acima_d") {
-      const d = indicadores.SRSI_D[indice];
-      if (d !== null && Number.isFinite(d)) atendida = valor > d;
+      const k = indicadores.SRSI_K;
+      const d = indicadores.SRSI_D;
+      // Empate não é cruzamento: vale o lado do último candle em que K e D diferiram.
+      for (let i = indice; i >= 0 && k[i] !== null && d[i] !== null; i -= 1) {
+        if (Math.abs(k[i] - d[i]) > 1e-9) {
+          atendida = k[i] > d[i];
+          break;
+        }
+      }
     } else if (["sobe", "cai"].includes(regra.operador)) {
       const anterior = indice > 0 ? valores[indice - 1] : null;
       if (anterior !== null && Number.isFinite(anterior)) {

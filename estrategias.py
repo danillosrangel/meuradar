@@ -169,8 +169,11 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
                         "between": lambda: regra["min"] <= valor <= regra["max"],
                     }[operador]()
                 elif operador == "acima_d":
-                    if len(d) and pd.notna(d.iloc[-1]) and math.isfinite(float(d.iloc[-1])):
-                        atendida = bool(valor > d.iloc[-1])
+                    # Empate não é cruzamento: vale o lado do último candle em que K e D diferiram.
+                    diferencas = (k - d).dropna()
+                    diferencas = diferencas[diferencas.abs() > 1e-9]
+                    if len(d) and pd.notna(d.iloc[-1]) and len(diferencas):
+                        atendida = bool(diferencas.iloc[-1] > 0)
                 elif operador in ("sobe", "cai") and len(valores) > 1 and pd.notna(valores.iloc[-2]):
                     anterior = float(valores.iloc[-2])
                     if math.isfinite(anterior):

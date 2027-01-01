@@ -54,14 +54,17 @@ test("RSI e StochRSI mantêm a escala e a inicialização do monitor", () => {
 
 test("K acima do D trava a compra e registra cada cruzamento", () => {
   const regra = { tipo: "SRSI_K", periodo: 3, tempo: "1d", candle: "fechado", operador: "acima_d" };
-  const motor = new Backtest(criarHistorico(6), { ...perfil, etapas: [{ nome: "Trava", regra }] }, config);
-  const k = [null, 50, 40, 40, 60, 70];
-  motor.calcularIndicadores = () => ({ RSI: k, SRSI_K: k, SRSI_D: [null, 45, 45, 40, 50, 60] });
+  const motor = new Backtest(criarHistorico(7), { ...perfil, etapas: [{ nome: "Trava", regra }] }, config);
+  const k = [null, 50, 40, 40, 100, 100, 70];
+  motor.calcularIndicadores = () => ({ RSI: k, SRSI_K: k, SRSI_D: [null, 45, 45, 40, 50, 100, 80] });
 
+  // No índice 3 e no 5 há empate, que mantém o lado do cruzamento anterior.
   assert.deepEqual(k.map((_, indice) => motor.avaliarRegra(regra, indice).atendida),
-    [null, true, false, false, true, true]);
-  assert.deepEqual([...motor.registrarCruzamentos()],
-    [[2, [{ tempo: "1d", direcao: "baixo" }]], [4, [{ tempo: "1d", direcao: "cima" }]]]);
+    [null, true, false, false, true, true, false]);
+  assert.deepEqual([...motor.registrarCruzamentos()], [
+    [2, [{ tempo: "1d", direcao: "baixo" }]], [4, [{ tempo: "1d", direcao: "cima" }]],
+    [6, [{ tempo: "1d", direcao: "baixo" }]]
+  ]);
 });
 
 test("confirmação semanal libera o gatilho somente dentro da validade", () => {

@@ -10,7 +10,7 @@ function textoRegra(regra) {
   const operadores = {
     gt: ">", gte: "≥", lt: "<", lte: "≤", between: "entre",
     sobe: "subindo", cai: "caindo", cruza_acima: "cruza D para cima",
-    cruza_abaixo: "cruza D para baixo", acima_d: "acima do D", alta: "de alta", baixa: "de baixa"
+    cruza_abaixo: "cruza D para baixo", alta: "de alta", baixa: "de baixa"
   };
   const limite = regra.operador === "between" ? `${regra.min} e ${regra.max}`
     : ["gt", "gte", "lt", "lte"].includes(regra.operador) ? regra.valor : "";
@@ -18,7 +18,12 @@ function textoRegra(regra) {
     ? "indisponível" : typeof regra.valor_atual === "number"
       ? regra.valor_atual.toLocaleString("pt-BR", { maximumFractionDigits: 1 })
       : regra.valor_atual;
-  return `${nomes[regra.tipo] || regra.tipo} ${regra.periodo} ${tempos[regra.tempo] || regra.tempo} (${regra.candle === "fechado" ? "fechado" : "atual"}) ${operadores[regra.operador] || regra.operador} ${limite} — valor: ${valor}`;
+  const nome = `${nomes[regra.tipo] || regra.tipo} ${regra.periodo} ${tempos[regra.tempo] || regra.tempo} (${regra.candle === "fechado" ? "fechado" : "atual"})`;
+  if (regra.operador === "acima_d") {
+    const ultimo = regra.atendida === true ? "para cima" : regra.atendida === false ? "para baixo" : "indisponível";
+    return `${nome} — último cruzamento de K com D: ${ultimo}`;
+  }
+  return `${nome} ${operadores[regra.operador] || regra.operador} ${limite} — valor: ${valor}`;
 }
 
 function textoValidade(regra) {
@@ -97,7 +102,7 @@ const TIPOS_REGRAS = {
 const ROTULOS_OPERADORES = {
   gt: "Maior que", gte: "Maior ou igual a", lt: "Menor que", lte: "Menor ou igual a",
   between: "Entre", sobe: "Subindo", cai: "Caindo",
-  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo", acima_d: "K acima do D",
+  cruza_acima: "K cruza D para cima", cruza_abaixo: "K cruza D para baixo", acima_d: "Último cruzamento para cima",
   alta: "De alta", baixa: "De baixa"
 };
 let estrategiasEdicao = [];

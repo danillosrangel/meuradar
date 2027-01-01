@@ -83,7 +83,7 @@ class EstrategiasTests(unittest.TestCase):
     def test_regras_invalidas_sao_rejeitadas(self):
         for campo, valor in (("periodo", 1), ("tempo", "2mo"), ("candle", "fechado"), ("operador", "cruza_acima")):
             perfis = copy.deepcopy(self.perfis)
-            regra = perfis[0]["etapas"][0]["regra"]["condicoes"][1]["condicoes"][0]
+            regra = perfis[0]["etapas"][2]["regra"]["condicoes"][1]
             regra[campo] = valor
             if campo == "candle":
                 regra["tipo"] = "DIVERGENCIA_RSI"
@@ -109,7 +109,7 @@ class EstrategiasTests(unittest.TestCase):
         ):
             rsi.return_value.rsi.return_value = pd.Series([39.0, 41.0])
             stoch.return_value.stochrsi_k.side_effect = [
-                pd.Series([0.50, 0.90]), pd.Series([0.40, 0.50]),
+                pd.Series([0.05, 0.09]), pd.Series([0.40, 0.50]),
                 pd.Series([0.10, 0.19]), pd.Series([0.10, 0.19]),
             ]
             stoch.return_value.stochrsi_d.return_value = pd.Series([0.12, 0.12])
@@ -171,8 +171,9 @@ class EstrategiasTests(unittest.TestCase):
         confirmado = avaliar()
         self.assertTrue(confirmado["compra"])
         self.assertTrue(all(etapa["resultado"]["atendida"] for etapa in confirmado["etapas"]))
+        # Mensal com K abaixo do D: o último cruzamento foi para baixo.
         self.assertFalse(avaliar(
-            rsi_values=([71, 72], [40, 41], [39, 41])
+            k_values=([0.35, 0.38], [0.10, 0.15], [0.10, 0.19])
         )["compra"])
         self.assertFalse(avaliar(
             k_values=([0.45, 0.48], [0.10, 0.15], [0.10, 0.19]),

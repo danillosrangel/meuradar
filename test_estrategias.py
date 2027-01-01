@@ -83,7 +83,7 @@ class EstrategiasTests(unittest.TestCase):
     def test_regras_invalidas_sao_rejeitadas(self):
         for campo, valor in (("periodo", 1), ("tempo", "2mo"), ("candle", "fechado"), ("operador", "cruza_acima")):
             perfis = copy.deepcopy(self.perfis)
-            regra = perfis[0]["etapas"][1]["regra"]["condicoes"][0]
+            regra = perfis[0]["etapas"][0]["regra"]["condicoes"][1]["condicoes"][0]
             regra[campo] = valor
             if campo == "candle":
                 regra["tipo"] = "DIVERGENCIA_RSI"
@@ -109,7 +109,7 @@ class EstrategiasTests(unittest.TestCase):
         ):
             rsi.return_value.rsi.return_value = pd.Series([39.0, 41.0])
             stoch.return_value.stochrsi_k.side_effect = [
-                pd.Series([0.20, 0.30]), pd.Series([0.15, 0.20]),
+                pd.Series([0.50, 0.90]), pd.Series([0.40, 0.50]),
                 pd.Series([0.10, 0.19]), pd.Series([0.10, 0.19]),
             ]
             stoch.return_value.stochrsi_d.return_value = pd.Series([0.12, 0.12])

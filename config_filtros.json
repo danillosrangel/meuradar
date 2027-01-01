@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_7",
+      "revisao": "confluencia_acumulacao_8",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -24,63 +24,62 @@
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "RSI mensal entre 45 e 70 e StochRSI K mensal até 80.",
-          "exemplo": "RSI mensal 52 e K mensal 48 aprovam o contexto de longo prazo.",
+          "descricao": "StochRSI K mensal menor que 40; ou RSI mensal entre 45 e 70 com K até 80.",
+          "exemplo": "K mensal 21 aprova mesmo com RSI 43. RSI 52 com K 60 também aprova.",
           "regra": {
             "tipo": "grupo",
-            "modo": "e",
+            "modo": "ou",
             "condicoes": [
-              {
-                "tipo": "RSI",
-                "periodo": 14,
-                "tempo": "1mo",
-                "candle": "fechado",
-                "operador": "between",
-                "min": 45,
-                "max": 70
-              },
               {
                 "tipo": "SRSI_K",
                 "periodo": 14,
                 "tempo": "1mo",
                 "candle": "fechado",
-                "operador": "lte",
-                "valor": 80
+                "operador": "lt",
+                "valor": 40
+              },
+              {
+                "tipo": "grupo",
+                "modo": "e",
+                "condicoes": [
+                  {
+                    "tipo": "RSI",
+                    "periodo": 14,
+                    "tempo": "1mo",
+                    "candle": "fechado",
+                    "operador": "between",
+                    "min": 45,
+                    "max": 70
+                  },
+                  {
+                    "tipo": "SRSI_K",
+                    "periodo": 14,
+                    "tempo": "1mo",
+                    "candle": "fechado",
+                    "operador": "lte",
+                    "valor": 80
+                  }
+                ]
               }
             ]
           }
         },
         {
           "nome": "Correção semanal",
-          "descricao": "RSI semanal entre 30 e 55 e StochRSI K semanal menor que 20.",
-          "exemplo": "RSI semanal 41 e K 15 no semanal liberam o gatilho diário.",
+          "descricao": "StochRSI K semanal menor que 40, em candle fechado.",
+          "exemplo": "K 32 no semanal libera o gatilho diário.",
           "regra": {
-            "tipo": "grupo",
-            "modo": "e",
-            "condicoes": [
-              {
-                "tipo": "RSI",
-                "periodo": 14,
-                "tempo": "1wk",
-                "candle": "fechado",
-                "operador": "between",
-                "min": 30,
-                "max": 55
-              },
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1wk",
-                "candle": "fechado",
-                "operador": "lt",
-                "valor": 20
-              }
-            ]
+            "tipo": "SRSI_K",
+            "periodo": 14,
+            "tempo": "1wk",
+            "candle": "fechado",
+            "operador": "lt",
+            "valor": 40
           }
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário.",
+          "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e K cruzando D para cima no diário.",
           "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
@@ -99,9 +98,8 @@
                 "periodo": 14,
                 "tempo": "1d",
                 "candle": "atual",
-                "operador": "between",
-                "min": 30,
-                "max": 65
+                "operador": "lt",
+                "valor": 50
               },
               {
                 "tipo": "RSI",
@@ -164,71 +162,6 @@
             "tempo": "1d",
             "candle": "fechado",
             "operador": "alta"
-          }
-        }
-      ]
-    },
-    {
-      "id": "sobrevenda_mensal",
-      "revisao": "sobrevenda_mensal_1",
-      "nome": "Sobrevenda mensal",
-      "ativa": true,
-      "descricao": "Compra com o StochRSI mensal baixo, direto pelo gatilho diário, sem exigir o semanal.",
-      "mensagem": "StochRSI mensal baixo e gatilho diário confirmados.",
-      "etapas": [
-        {
-          "nome": "StochRSI mensal baixo",
-          "descricao": "StochRSI K mensal menor que 40, em candle fechado.",
-          "exemplo": "K mensal 21 libera o gatilho diário.",
-          "regra": {
-            "tipo": "SRSI_K",
-            "periodo": 14,
-            "tempo": "1mo",
-            "candle": "fechado",
-            "operador": "lt",
-            "valor": 40
-          }
-        },
-        {
-          "nome": "Gatilho diário",
-          "descricao": "RSI diário entre 30 e 65 em alta, K diário até 45 e K cruzando D para cima no diário.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
-          "regra": {
-            "tipo": "grupo",
-            "modo": "e",
-            "condicoes": [
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1d",
-                "candle": "atual",
-                "operador": "lte",
-                "valor": 45
-              },
-              {
-                "tipo": "RSI",
-                "periodo": 14,
-                "tempo": "1d",
-                "candle": "atual",
-                "operador": "between",
-                "min": 30,
-                "max": 65
-              },
-              {
-                "tipo": "RSI",
-                "periodo": 14,
-                "tempo": "1d",
-                "candle": "atual",
-                "operador": "sobe"
-              },
-              {
-                "tipo": "SRSI_K",
-                "periodo": 14,
-                "tempo": "1d",
-                "candle": "atual",
-                "operador": "cruza_acima"
-              }
-            ]
           }
         }
       ]

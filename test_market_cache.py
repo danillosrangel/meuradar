@@ -122,11 +122,14 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[]) as cripto,
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]) as b3,
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]) as americanas,
-            patch.object(monitor, "adicionar_backtests"),
+            patch.object(monitor, "adicionar_backtests") as backtest,
+            patch.object(monitor, "exportar_historicos_backtest") as exportar,
         ):
             monitor.main()
         for chamada in (juros, telegram, cripto, b3, americanas):
             chamada.assert_called_once()
+        backtest.assert_not_called()
+        exportar.assert_called_once_with([])
 
     def test_main_scans_and_records_only_after_panel_is_written(self):
         etapas = []
@@ -140,13 +143,15 @@ class MarketCacheTests(unittest.TestCase):
             patch.object(monitor, "coletar_e_alertar_criptos", return_value=[{"Ativo": "BTC"}]),
             patch.object(monitor, "coletar_e_alertar_b3", return_value=[]),
             patch.object(monitor, "coletar_e_alertar_acoes_americanas", return_value=[]),
-            patch.object(monitor, "adicionar_backtests"),
+            patch.object(monitor, "adicionar_backtests") as backtest,
+            patch.object(monitor, "exportar_historicos_backtest"),
             patch.object(monitor, "salvar_painel_e_resumo", side_effect=lambda *args: etapas.append("painel")),
             patch.object(monitor, "registrar_painel", side_effect=lambda *args: etapas.append("estado")),
             patch.object(monitor, "adicionar_valores_totais"),
         ):
             monitor.main()
         self.assertEqual(etapas, ["painel", "estado"])
+        backtest.assert_not_called()
 
     def test_closed_market_preserves_previous_data_as_stale_without_signals(self):
         anterior = os.getcwd()

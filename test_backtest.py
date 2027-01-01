@@ -1,4 +1,5 @@
 import copy
+import json
 import os
 import tempfile
 import unittest
@@ -164,9 +165,17 @@ class BacktestTests(unittest.TestCase):
         monitor._CAMBIO_USD_BRL_CACHE = None
         monitor._CAMBIO_USD_BRL_ERRO = None
         try:
-            with patch.object(monitor.requests, "get", return_value=resposta) as requisicao:
-                cambio = monitor.obter_historico_cambio_usd_brl()
+            with tempfile.TemporaryDirectory() as diretorio, patch.object(
+                monitor, "DIR_CACHE_MERCADO", diretorio
+            ):
+                with patch.object(monitor.requests, "get", return_value=resposta) as requisicao:
+                    cambio = monitor.obter_historico_cambio_usd_brl()
+                    monitor._CAMBIO_USD_BRL_CACHE = None
+                    reutilizado = monitor.obter_historico_cambio_usd_brl()
+                self.assertEqual(requisicao.call_count, 1)
+                self.assertTrue(os.path.exists(os.path.join(diretorio, "cambio_usd_brl.json")))
             self.assertEqual(cambio.tolist(), [6.1234, 6.2345])
+            self.assertEqual(reutilizado.tolist(), cambio.tolist())
             self.assertEqual(
                 cambio.index.tolist(),
                 [pd.Timestamp("2025-01-02"), pd.Timestamp("2025-01-03")],
@@ -218,6 +227,38 @@ class BacktestTests(unittest.TestCase):
             monitor.calcular_backtest_ativo(dados, "cripto_binance", "TESTE",
                                            pd.Timestamp("2025-01-01"))
         self.assertEqual(verificacoes, [True, True, True])
+
+    def test_exporta_historico_confirmado_para_backtest_no_navegador(self):
+        classe_id = next(
+            identificador for identificador, classe in monitor.CONFIG_CLASSES.items()
+            if classe["fonte"] == "acoes_b3"
+        )
+        historico = pd.DataFrame(
+            {"Open": [10.0, 11.0], "Close": [10.5, 11.5]},
+            index=pd.to_datetime(["2020-01-02", "2020-01-03"]),
+        )
+        indice = historico.index
+        cambio = pd.Series([1.0, 1.0], index=indice)
+        with (
+            tempfile.TemporaryDirectory() as diretorio,
+            patch.object(monitor, "ler_cache_historico", return_value=(historico, "inalterado")),
+            patch.object(monitor, "alinhar_cambio_backtest", return_value=(cambio, cambio)),
+        ):
+            total = monitor.exportar_historicos_backtest(
+                [{"Classe": classe_id, "Ativo": "TEST"}], diretorio
+            )
+            caminho = os.path.join(diretorio, "b3", "TEST.json")
+            with open(caminho, encoding="utf-8") as arquivo:
+                publicado = json.load(arquivo)
+        self.assertEqual(total, 1)
+        self.assertEqual(publicado["versao"], 1)
+        self.assertEqual(publicado["fonte"], "acoes_b3")
+        self.assertEqual(
+            [item["data"] for item in publicado["dados"]],
+            ["2020-01-02", "2020-01-03"],
+        )
+        self.assertEqual(publicado["dados"][1]["open"], 11.0)
+        self.assertEqual(publicado["dados"][1]["cambio_fechamento"], 1.0)
 
     def test_cache_reutiliza_historico_inalterado_e_invalida_perfil_alterado(self):
         config = copy.deepcopy(monitor.CFG_CONFIG)

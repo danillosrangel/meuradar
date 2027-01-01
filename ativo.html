@@ -6,7 +6,8 @@
   <title>Detalhes do ativo — Radar de Mercado</title>
   <script src="app.js?v=6"></script>
   <script src="estrategias_ui.js"></script>
-  <script src="backtest_ui.js?v=2"></script>
+  <script src="backtest.js?v=1"></script>
+  <script src="backtest_ui.js?v=3"></script>
   <style>
     body { max-width: none; }
     .ativo-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
@@ -24,6 +25,7 @@
     .backtest { grid-column: 1 / -1; }
     .backtest-tabela { overflow-x: auto; }
     .backtest-tabela table { width: 100%; }
+    .backtest-perfil { margin: 16px 0; }
     @media (max-width: 800px) { .ativo-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -92,7 +94,9 @@
           return linha(nome, ativo[id]);
         }).join("");
         document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);
-        document.getElementById("backtest").innerHTML = renderizarBacktest(ativo, config);
+        const areaBacktest = document.getElementById("backtest");
+        areaBacktest.innerHTML = renderizarBacktest(config, classe.fonte);
+        iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config);
         const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
           : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
         document.getElementById("link-grafico").href =

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [config_filtros.json, agente.py, agente_config.json, agente.html, app.js, estrategias.py, painel_cache.py, backtest.py, monitor_mercado.py]
+    paths: [config_filtros.json, agente.py, agente_config.json, agente.html, app.js, ativo.html, estrategias_ui.js, backtest.js, backtest_ui.js, estrategias.py, painel_cache.py, backtest.py, monitor_mercado.py]
 
 permissions:
   contents: write
@@ -64,7 +64,7 @@ jobs:
         run: |
           python -m py_compile monitor_mercado.py painel_cache.py estrategias.py backtest.py agente.py
           python -m unittest discover -s . -p 'test_*.py'
-          node --test test_csv_parser.js test_config_save.js test_backtest_ui.js test_tabela_filtros.js test_ativo_liquidez.js
+          node --test test_csv_parser.js test_config_save.js test_backtest.js test_backtest_ui.js test_tabela_filtros.js test_ativo_liquidez.js
 
       - name: Rodar varredura de mercado
         if: steps.painel.outputs.reutilizar != 'true'
@@ -80,7 +80,9 @@ jobs:
           git config --local user.name "github-actions[bot]"
 
           snapshot_dir="$(mktemp -d)"
+          mkdir -p historicos_backtest
           cp alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json agente_config.json "$snapshot_dir/"
+          cp -a historicos_backtest "$snapshot_dir/"
 
           # A publicação usa uma cópia isolada, sem descartar arquivos alterados pela varredura.
           git fetch origin main
@@ -98,6 +100,7 @@ jobs:
               exit 0
             fi
             cp "$snapshot_dir/alertas_enviados.json" "$snapshot_dir/painel_mercado.md" "$snapshot_dir/painel_mercado.csv" "$snapshot_dir/estado_painel.json" .
+            cp -a "$snapshot_dir/historicos_backtest" .
 
             JUROS_CONFIG="$snapshot_dir/config_filtros.json" python - <<'PY'
           import json
@@ -123,7 +126,7 @@ jobs:
               arquivo.write("\n")
           PY
 
-            git add alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json
+            git add alertas_enviados.json painel_mercado.md painel_mercado.csv estado_painel.json config_filtros.json historicos_backtest
             if git diff --cached --quiet; then
               echo "Nenhuma alteração para publicar."
               exit 0

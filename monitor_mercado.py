@@ -2349,6 +2349,27 @@ def obter_historico_cambio_usd_brl():
     if _CAMBIO_USD_BRL_CACHE is not None:
         return _CAMBIO_USD_BRL_CACHE.copy()
     hoje = datetime.now(timezone.utc).date()
+    caminho_cache = os.path.join(DIR_CACHE_MERCADO, "cambio_usd_brl.json")
+    if os.path.exists(caminho_cache):
+        try:
+            with open(caminho_cache, encoding="utf-8") as arquivo:
+                cache = json.load(arquivo)
+            if cache.get("data_referencia") == hoje.isoformat():
+                valores_cache = {
+                    pd.Timestamp(item["data"]): float(item["valor"])
+                    for item in cache["observacoes"]
+                }
+                cambio_cache = pd.Series(valores_cache, dtype=float).sort_index()
+                if (
+                    not cambio_cache.empty and cambio_cache.notna().all()
+                    and (cambio_cache > 0).all()
+                    and cambio_cache.map(lambda valor: math.isfinite(float(valor))).all()
+                ):
+                    _CAMBIO_USD_BRL_CACHE = cambio_cache
+                    return cambio_cache.copy()
+                raise ValueError("O cache USD/BRL contém valores inválidos.")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as erro:
+            print(f"Cache USD/BRL inválido; consultando o Banco Central: {erro}")
     try:
         inicio = hoje.replace(year=hoje.year - 10)
     except ValueError:
@@ -2385,6 +2406,20 @@ def obter_historico_cambio_usd_brl():
     except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as erro:
         _CAMBIO_USD_BRL_ERRO = erro
         raise
+    try:
+        os.makedirs(os.path.dirname(caminho_cache), exist_ok=True)
+        temporario = f"{caminho_cache}.tmp"
+        with open(temporario, "w", encoding="utf-8") as arquivo:
+            json.dump({
+                "data_referencia": hoje.isoformat(),
+                "observacoes": [
+                    {"data": data.date().isoformat(), "valor": float(valor)}
+                    for data, valor in cambio.items()
+                ],
+            }, arquivo, separators=(",", ":"), allow_nan=False)
+        os.replace(temporario, caminho_cache)
+    except OSError as erro:
+        print(f"Não foi possível persistir o cache USD/BRL: {erro}")
     _CAMBIO_USD_BRL_CACHE = cambio
     return cambio.copy()
 
@@ -2547,6 +2582,108 @@ def adicionar_backtests(registros):
             registro["Backtest_Erro"] = erro_formatado
             resultados_por_ativo[chave_ativo] = (None, erro_formatado)
             print(f"Backtest de {ativo} indisponível: {erro}")
+
+
+def exportar_historicos_backtest(registros, diretorio="historicos_backtest"):
+    os.makedirs(diretorio, exist_ok=True)
+    if not any(perfil["ativa"] for perfil in CFG_CONFIG["estrategias"]):
+        return 0
+
+    grupos = {
+        "acoes_b3": "b3",
+        "fii_b3": "b3",
+        "etf_b3": "b3",
+        "acoes_sp500": "sp500",
+        "cripto_binance": "cripto",
+    }
+    caches = {
+        "cripto_binance": lambda ativo: (
+            ("binance_daily_1000", f"{ativo}USDT"),
+            ("binance_daily", f"{ativo}USDT"),
+        ),
+        "acoes_sp500": lambda ativo: (
+            ("sp500_liquidez_v2", ativo),
+            ("sp500", ativo),
+        ),
+    }
+    caches_b3 = (
+        ("b3_liquidez_v2", "{}.SA"),
+        ("b3", "{}.SA"),
+    )
+    historicos = {}
+    exportados = 0
+    falhas_fonte = set()
+    agora_por_fonte = {}
+
+    for registro in registros:
+        classe = CONFIG_CLASSES[registro["Classe"]]
+        fonte = classe["fonte"]
+        grupo = grupos.get(fonte)
+        ticker = registro["Ativo"]
+        if not grupo or not re.fullmatch(r"[A-Za-z0-9._-]+", ticker):
+            continue
+        chave = (fonte, ticker)
+        caminho = os.path.join(diretorio, grupo, f"{ticker}.json")
+        if chave in historicos:
+            continue
+        historicos[chave] = None
+
+        if fonte == "cripto_binance":
+            opcoes_cache = caches[fonte](ticker)
+        elif fonte == "acoes_sp500":
+            opcoes_cache = caches[fonte](ticker)
+        else:
+            opcoes_cache = tuple((origem, simbolo.format(ticker)) for origem, simbolo in caches_b3)
+        historico = None
+        for origem, simbolo in opcoes_cache:
+            historico, _ = ler_cache_historico(origem, simbolo, "", None)
+            if historico is not None:
+                break
+        if historico is None or historico.empty or not {"Open", "Close"}.issubset(historico.columns):
+            print(f"Histórico para backtest indisponível: {ticker} ({fonte}).")
+            continue
+
+        try:
+            if fonte not in agora_por_fonte:
+                agora_por_fonte[fonte] = _obter_agora_fonte(fonte)
+            agora = agora_por_fonte[fonte]
+            datas = obter_fechamentos_diarios_confirmados(historico["Close"], fonte, agora).index
+            dados = historico.loc[datas, ["Open", "Close"]]
+            if dados.empty:
+                print(f"Histórico confirmado vazio para backtest: {ticker} ({fonte}).")
+                continue
+            cambio, cambio_fechamento = alinhar_cambio_backtest(dados.index, fonte)
+            conteudo = {
+                "versao": 1,
+                "fonte": fonte,
+                "ticker": ticker,
+                "dados": [
+                    {
+                        "data": pd.Timestamp(data).date().isoformat(),
+                        "open": float(linha.Open),
+                        "close": float(linha.Close),
+                        "cambio_abertura": float(cambio.loc[data]),
+                        "cambio_fechamento": float(cambio_fechamento.loc[data]),
+                    }
+                    for data, linha in dados.iterrows()
+                ],
+            }
+            os.makedirs(os.path.dirname(caminho), exist_ok=True)
+            temporario = f"{caminho}.tmp"
+            with open(temporario, "w", encoding="utf-8") as arquivo:
+                json.dump(conteudo, arquivo, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            os.replace(temporario, caminho)
+            historicos[chave] = caminho
+            exportados += 1
+        except (
+            requests.RequestException, ValueError, KeyError, TypeError, OSError, RuntimeError
+        ) as erro:
+            if fonte not in falhas_fonte:
+                print(f"Não foi possível exportar históricos de {fonte}: {erro}")
+                falhas_fonte.add(fonte)
+
+    print(f"Históricos exportados para backtests sob demanda: {exportados}.")
+    return exportados
 
 
 def configuracao_atual_para_alerta():
@@ -4233,7 +4370,7 @@ def main():
 
     registros = dados_cripto + dados_b3 + dados_americanas
     adicionar_valores_totais(registros)
-    adicionar_backtests(registros)
+    exportar_historicos_backtest(registros)
     salvar_painel_e_resumo(
         registros,
         historico,

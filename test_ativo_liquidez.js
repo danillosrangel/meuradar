@@ -27,7 +27,8 @@ async function renderizar(versao) {
     lerResultadosEstrategias: () => [],
     escaparEstrategia: String,
     renderizarResultadosEstrategias: () => "",
-    renderizarBacktest: () => ""
+    renderizarBacktest: () => "",
+    iniciarBacktestAtivo: () => {}
   });
   vm.runInContext(fs.readFileSync("app.js", "utf8"), contexto);
   contexto.injetarBaseUI = () => {};

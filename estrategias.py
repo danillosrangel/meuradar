@@ -29,7 +29,7 @@ def encadear_etapas(etapas):
         cadeia.append((etapa, bloqueada_por))
         resultado = etapa.get("resultado")
         if resultado and resultado["atendida"] is not True:
-            bloqueada_por = bloqueada_por or etapa["nome"]
+            bloqueada_por = bloqueada_por or etapa.get("nome") or "a etapa anterior"
     return cadeia
 
 

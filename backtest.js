@@ -292,6 +292,50 @@ class Backtest {
     return { ...regra, atendida, valor_atual: valor };
   }
 
+  seriesIndicadores() {
+    const grupos = new Map();
+    const visitar = regra => {
+      if (regra.tipo === "grupo") {
+        regra.condicoes.forEach(visitar);
+        return;
+      }
+      // No diário o candle atual e o fechado são o mesmo no backtest.
+      const candle = regra.tempo === "1d" ? "atual" : regra.candle;
+      const chave = `${regra.tempo}:${regra.periodo}:${candle}`;
+      if (!grupos.has(chave)) {
+        grupos.set(chave, {
+          tempo: regra.tempo, periodo: regra.periodo, candle,
+          tipos: new Set(), limitesRsi: new Set(), limitesSrsi: new Set()
+        });
+      }
+      const grupo = grupos.get(chave);
+      const estocastico = regra.tipo.startsWith("SRSI_");
+      grupo.tipos.add(estocastico ? "SRSI" : "RSI");
+      const limites = estocastico ? grupo.limitesSrsi : grupo.limitesRsi;
+      const valores = regra.operador === "between" ? [regra.min, regra.max]
+        : ["gt", "gte", "lt", "lte"].includes(regra.operador) ? [regra.valor] : [];
+      valores.forEach(valor => limites.add(valor));
+    };
+    this.perfil.etapas.forEach(etapa => visitar(etapa.regra));
+
+    return [...grupos.values()].map(({ tempo, periodo, candle, tipos, limitesRsi, limitesSrsi }) => {
+      const serie = tipo => this.dados.map((_, indice) => {
+        const { valor_atual: valor } = this.avaliarRegra(
+          { tipo, tempo, periodo, candle, operador: "gt", valor: 0 }, indice
+        );
+        return valor === null ? null : Math.round(valor * 100) / 100;
+      });
+      return {
+        tempo, periodo, candle,
+        rsi: tipos.has("RSI") ? serie("RSI") : null,
+        k: tipos.has("SRSI") ? serie("SRSI_K") : null,
+        d: tipos.has("SRSI") ? serie("SRSI_D") : null,
+        limites_rsi: [...limitesRsi],
+        limites_srsi: [...limitesSrsi]
+      };
+    });
+  }
+
   avaliar(indiceDiario) {
     const etapas = this.perfil.etapas.map(etapa => ({
       ...etapa,
@@ -405,7 +449,8 @@ class Backtest {
           preco_compra: comprasPorData.has(item.data) ? item.close : null,
           detalhes_compra: comprasPorData.get(item.data) || null
         })),
-        patrimonio: acumulacao.serie_patrimonio
+        patrimonio: acumulacao.serie_patrimonio,
+        indicadores: this.seriesIndicadores()
       }
     };
   }

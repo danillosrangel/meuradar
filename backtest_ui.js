@@ -426,7 +426,8 @@ function renderizarGraficosBacktest(backtest) {
     valor => valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }),
     indicesExibidos,
     dicas,
-    niveis
+    niveis,
+    renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos)
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
     "Patrimônio acumulado e total aportado",
@@ -451,10 +452,68 @@ function renderizarGraficosBacktest(backtest) {
   </section>`;
 }
 
-function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = []) {
-  const largura = 760;
+const AREA_GRAFICO = { largura: 760, esquerda: 78, direita: 18 };
+
+function renderizarIndicadoresBacktest(indicadores, precos, exibidos) {
+  if (!indicadores?.length) {
+    return "<p>Execute o teste novamente para ver os indicadores da estratégia.</p>";
+  }
+  const { largura, esquerda, direita } = AREA_GRAFICO;
+  const altura = 110;
+  const ultimo = precos.length - 1;
+  const x = indice => esquerda + (ultimo ? indice / ultimo * (largura - esquerda - direita) : 0);
+  const y = valor => 8 + (100 - valor) / 100 * (altura - 16);
+  const compras = precos.map((item, indice) => item.compra
+    ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" class="grafico-marca-compra"/>` : ""
+  ).join("");
+  const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
+  const painel = (nome, linhas, limites) => {
+    if (!linhas.some(({ valores }) => valores.some(Number.isFinite))) {
+      return `<p class="grafico-indicador-nome">${nome}: histórico insuficiente.</p>`;
+    }
+    const grade = (limites.length ? limites : [50]).map(limite =>
+      `<line x1="${esquerda}" y1="${y(limite)}" x2="${largura - direita}" y2="${y(limite)}" class="grafico-limite"/>` +
+      `<text x="${esquerda - 8}" y="${y(limite) + 4}" text-anchor="end" class="grafico-eixo">${numero(limite)}</text>`
+    ).join("");
+    const polilinhas = linhas.map(({ valores, cor }) => `<polyline points="${valores.map((valor, indice) =>
+      Number.isFinite(valor) ? `${x(indice)},${y(valor)}` : "").filter(Boolean).join(" ")}" fill="none" stroke="${cor}" stroke-width="1.5"/>`
+    ).join("");
+    const leituras = exibidos.map((indice, posicao) => {
+      const inicio = posicao ? (x(exibidos[posicao - 1]) + x(indice)) / 2 : x(indice);
+      const fim = posicao < exibidos.length - 1 ? (x(indice) + x(exibidos[posicao + 1])) / 2 : x(indice);
+      const data = precos[indice].data.split("-").reverse().join("/");
+      const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
+      return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${data} · ${valores}</title></rect>`;
+    }).join("");
+    const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
+    return `<p class="grafico-indicador-nome">${nome} ${legenda}</p>
+      <svg viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${nome}">${grade}${compras}${polilinhas}${leituras}</svg>`;
+  };
+  const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
+    .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));
+  const inicial = (tempos.find(([tempo]) => tempo === "1wk") || tempos[0])[0];
+  const botoes = tempos.map(([tempo, nome]) =>
+    `<button type="button" data-indicador-tempo="${tempo}" aria-pressed="${tempo === inicial}">${nome}</button>`
+  ).join("");
+  const paineis = tempos.map(([tempo]) =>
+    `<div data-indicadores="${tempo}"${tempo === inicial ? "" : " hidden"}>${indicadores
+      .filter(item => item.tempo === tempo).map(item => {
+        const formacao = tempo !== "1d" && item.candle === "atual" ? " (em formação)" : "";
+        return (item.rsi ? painel(`RSI ${item.periodo}${formacao}`,
+          [{ nome: "RSI", valores: item.rsi, cor: "#a371f7" }], item.limites_rsi) : "") +
+          (item.k ? painel(`StochRSI ${item.periodo}${formacao}`, [
+            { nome: "K", valores: item.k, cor: "#2f81f7" },
+            { nome: "D", valores: item.d, cor: "#f0883e" }
+          ], item.limites_srsi) : "");
+      }).join("")}</div>`
+  ).join("");
+  return `<div class="grafico-indicadores"><div class="grafico-indicadores-tempos" role="group" aria-label="Tempo dos indicadores">Indicadores ${botoes}</div>${paineis}</div>`;
+}
+
+function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = [], complemento = "") {
+  const { largura, esquerda, direita } = AREA_GRAFICO;
   const altura = 260;
-  const margem = { esquerda: 78, direita: 18, topo: 22, baixo: 36 };
+  const margem = { esquerda, direita, topo: 22, baixo: 36 };
   const valores = [...series.flat(), ...(marcadores[1] || [])].filter(Number.isFinite);
   if (!valores.length || !datas.length) return "";
   let minimo = Math.min(...valores);
@@ -519,7 +578,7 @@ function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, co
       <text x="${largura - margem.direita}" y="${altura - 8}" text-anchor="end" class="grafico-eixo">${ultimo}</text>
     </svg><div class="grafico-dica" tabindex="0" hidden></div>
     <dialog class="grafico-detalhes" aria-label="Detalhes do ponto"><button type="button" class="grafico-fechar" aria-label="Fechar detalhes">×</button><div class="grafico-detalhes-conteudo"></div></dialog>
-    <div class="legenda-grafico">${legenda}</div>${filtros}
+    <div class="legenda-grafico">${legenda}</div>${filtros}${complemento}
   </figure>`;
 }
 
@@ -559,6 +618,16 @@ function instalarDicasGrafico(container) {
       dialogo.showModal();
     };
     figura.addEventListener("click", evento => {
+      const tempo = evento.target.closest("[data-indicador-tempo]")?.dataset.indicadorTempo;
+      if (tempo) {
+        for (const botao of figura.querySelectorAll("[data-indicador-tempo]")) {
+          botao.setAttribute("aria-pressed", String(botao.dataset.indicadorTempo === tempo));
+        }
+        for (const painel of figura.querySelectorAll("[data-indicadores]")) {
+          painel.hidden = painel.dataset.indicadores !== tempo;
+        }
+        return;
+      }
       const ponto = evento.target.closest("[data-detalhes]");
       if (ponto) abrir(ponto);
       if (evento.target.closest(".grafico-fechar")) dialogo.close();

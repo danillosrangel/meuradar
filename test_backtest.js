@@ -76,6 +76,28 @@ test("calcula sinais, horizontes e acumulação sem usar candles futuros", () =>
     backtest.resultado.acumulacao.patrimonio_final_brl);
 });
 
+test("exporta os indicadores de cada tempo com o valor visto pelas regras", () => {
+  const regra = (tipo, tempo, extra) => ({ tipo, periodo: 3, tempo, candle: "fechado", ...extra });
+  const indicadoresPerfil = { ...perfil, etapas: [
+    { nome: "Semana", regra: regra("SRSI_K", "1wk", { operador: "lte", valor: 45 }) },
+    { nome: "Dia", regra: { tipo: "grupo", modo: "e", condicoes: [
+      regra("RSI", "1d", { operador: "between", min: 30, max: 65 }),
+      regra("RSI", "1d", { operador: "sobe", candle: "atual" })
+    ] } }
+  ] };
+  const motor = new Backtest(criarHistorico(50), indicadoresPerfil, config);
+  const [semanal, diario, ...resto] = motor.executar().graficos.indicadores;
+
+  assert.equal(resto.length, 0);
+  assert.equal(semanal.rsi, null);
+  assert.equal(semanal.k.length, 50);
+  assert.equal(semanal.d.length, 50);
+  assert.deepEqual(semanal.limites_srsi, [45]);
+  assert.equal(diario.k, null);
+  assert.deepEqual(diario.limites_rsi, [30, 65]);
+  assert.deepEqual(diario.rsi.slice(0, 3), [null, null, 100]);
+});
+
 test("só mapeia liberações em cadeia: o diário sozinho não aparece", () => {
   const regra = tempo => ({ tipo: "RSI", periodo: 3, tempo, candle: "fechado", operador: "gte", valor: 50 });
   const perfilCadeia = { ...perfil, etapas: ["1d", "1wk", "1mo"].map(tempo => ({ nome: tempo, regra: regra(tempo) })) };

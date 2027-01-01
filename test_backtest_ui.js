@@ -328,6 +328,28 @@ test("gráfico com patrimônio constante mostra apenas o valor real no eixo", ()
   assert.doesNotMatch(contexto.renderizarGraficosBacktest(dados), /As linhas do patrimônio e do total aportado coincidem/);
 });
 
+test("desenha os indicadores por tempo gráfico, com o semanal visível", () => {
+  const dados = JSON.parse(JSON.stringify(resultado));
+  assert.match(contexto.renderizarGraficosBacktest(dados), /Execute o teste novamente para ver os indicadores/);
+  const serie = (tempo, extra) => ({
+    tempo, periodo: 14, candle: "fechado", rsi: null, k: null, d: null,
+    limites_rsi: [], limites_srsi: [], ...extra
+  });
+  const valores = dados.graficos.precos.map(() => 40);
+  dados.graficos.indicadores = [
+    serie("1d", { rsi: valores, limites_rsi: [30, 65] }),
+    serie("1wk", { k: valores, d: valores, limites_srsi: [45] }),
+    serie("1mo", { rsi: valores.map(() => null) })
+  ];
+  const html = contexto.renderizarGraficosBacktest(dados);
+  assert.ok(html.indexOf(">Mensal</button>") < html.indexOf(">Semanal</button>"));
+  assert.ok(html.indexOf(">Semanal</button>") < html.indexOf(">Diário</button>"));
+  assert.match(html, /<div data-indicadores="1wk">/);
+  assert.match(html, /<div data-indicadores="1d" hidden>/);
+  assert.match(html, /K: 40 · D: 40<\/title>/);
+  assert.match(html, /RSI 14: histórico insuficiente/);
+});
+
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {
   const etapas = [{
     nome: "Filtro <teste>",

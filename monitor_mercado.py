@@ -4557,6 +4557,7 @@ def main():
 
     registros = dados_cripto + dados_b3 + dados_americanas
     adicionar_valores_totais(registros)
+    adicionar_backtests(registros)
     exportar_historicos_backtest(registros)
     salvar_painel_e_resumo(
         registros,

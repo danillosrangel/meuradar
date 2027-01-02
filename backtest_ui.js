@@ -33,11 +33,12 @@ function renderizarBacktest(config, fonte) {
     <p class="backtest-aviso-parametros" data-backtest-aviso role="status" hidden></p>
     <div data-backtest-resultado></div>
   </article>`).join("");
-  return `<p>O teste só é executado ao clicar; resultados ficam salvos neste navegador.</p>${botoes}`;
+  return `<p>O teste é atualizado ao abrir o ativo quando a estratégia ou os dados mudam; resultados detalhados ficam salvos neste navegador.</p>${botoes}`;
 }
 
 function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opcoes = {}) {
   let perfis = (config.estrategias || []).filter(perfil => perfil.ativa);
+  const backtestsParaAtualizar = new Set();
   const armazenamento = () => opcoes.armazenamento || localStorage;
   const chave = perfil => `backtest:v1:${JSON.stringify([fonte, ticker, perfil.id])}`;
   const assinatura = perfil => JSON.stringify([
@@ -75,7 +76,10 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
     const status = cartao.querySelector("[data-backtest-status]");
     try {
       const texto = armazenamento().getItem(chave(perfil));
-      if (!texto) continue;
+      if (!texto) {
+        backtestsParaAtualizar.add(perfil.id);
+        continue;
+      }
       const salvo = JSON.parse(texto);
       if (salvo.versao !== 1 || ![3, 4, 5].includes(salvo.backtest?.versao) ||
           salvo.perfil?.id !== perfil.id || !salvo.parametros ||
@@ -99,9 +103,15 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       const detalhesAntigos = salvo.backtest.versao < 5
         ? " Atualize o teste para mapear as liberações da cadeia de pré-requisitos." : "";
       status.textContent = `Resultado salvo em ${new Date(salvo.criado_em).toLocaleString("pt-BR")}.${alterada}${detalhesAntigos}`;
+      const dataPainel = /^\d{4}-\d{2}-\d{2}/.exec(String(ativo.Data_Dados || ""))?.[0];
+      if (salvo.assinatura !== assinatura(perfil) || salvo.backtest.versao < 5 ||
+          (dataPainel && String(salvo.backtest.fim || "") < dataPainel)) {
+        backtestsParaAtualizar.add(perfil.id);
+      }
     } catch (erro) {
       console.error("Não foi possível recuperar o backtest salvo.", erro);
       status.textContent = `Não foi possível recuperar o teste salvo: ${erro.message}`;
+      backtestsParaAtualizar.add(perfil.id);
     }
   }
   const aoAlterarParametros = evento => {
@@ -209,6 +219,13 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       botao.disabled = false;
     }
   });
+  if (opcoes.autoAtualizar && backtestsParaAtualizar.size) {
+    Promise.resolve().then(() => {
+      for (const botao of container.querySelectorAll("button[data-backtest-id]")) {
+        if (!botao.disabled && backtestsParaAtualizar.has(botao.dataset.backtestId)) botao.click();
+      }
+    });
+  }
 }
 
 function renderizarResultadoBacktest(backtest, perfil, config, ativo) {

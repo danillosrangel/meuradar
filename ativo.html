@@ -9,7 +9,7 @@
   <script src="indicadores.js?v=2"></script>
   <script src="estrategias_ui.js?v=10"></script>
   <script src="backtest.js?v=13"></script>
-  <script src="backtest_ui.js?v=21"></script>
+  <script src="backtest_ui.js?v=22"></script>
   <script src="grafico_ativo.js?v=7"></script>
   <style>
     body { max-width: none; }
@@ -172,7 +172,7 @@
         const areaBacktest = document.getElementById("backtest");
         areaBacktest.innerHTML = renderizarBacktest(config, classe.fonte);
         iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config, ativo,
-          { atualizarDados, aoTestar: atualizarDados });
+          { atualizarDados, aoTestar: atualizarDados, autoAtualizar: true });
         const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
           : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
         document.getElementById("link-grafico").href =

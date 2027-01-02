@@ -385,7 +385,7 @@ test("mostra condições compactas com detalhes de grupos no mouse e na expansã
     }
   }, resultado.resultado.etapas_atuais[0]];
   const html = contexto.renderizarEtapasBacktest(etapas);
-  assert.match(html, /title="Descrição do filtro\nExemplo: Exemplo seguro\nNão atendida: Todas as condições\nNão atendida: RSI/);
+  assert.match(html, /title="Não atendida: Todas as condições\nNão atendida: RSI/);
   assert.match(html, /Filtro &lt;teste&gt;/);
   assert.match(html, /RSI \(gatilho\)/);
   assert.match(html, /<ul><li>❌ Todas as condições/);

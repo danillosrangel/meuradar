@@ -4334,11 +4334,20 @@ def formatar_estrategias_markdown(valor):
     for resultado in resultados:
         etapas = []
         for etapa, bloqueada_por in encadear_etapas(resultado["etapas"]):
-            atendida = etapa["resultado"]["atendida"]
+            regra = etapa.get("resultado") or {}
+            atendida = regra.get("atendida")
             icone = "🔒" if bloqueada_por else "✅" if atendida is True else "❌" if atendida is False else "⚪"
             texto = f"{icone} {etapa['nome']}"
-            ajuda = descrever_regra(etapa["resultado"])
-            confirmada = etapa["resultado"].get("confirmada_em")
+            ajuda = (
+                descrever_regra(regra) if "tipo" in regra
+                else " ".join(
+                    texto for texto in (
+                        etapa.get("descricao"),
+                        f"Exemplo: {etapa['exemplo']}" if etapa.get("exemplo") else "",
+                    ) if texto
+                )
+            )
+            confirmada = regra.get("confirmada_em")
             if confirmada:
                 ajuda = f"Confirmada em {'/'.join(reversed(confirmada.split('-')))}. {ajuda}"
             if bloqueada_por:

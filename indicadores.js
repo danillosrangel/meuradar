@@ -82,8 +82,7 @@ function obterDescricaoIndicador(config, classe, id, grupo) {
 
 function obterImpostoEtf(config, ativo) {
   const tributacao = config.tributacao_etf || {};
-  const tipo = (tributacao.fii || []).includes(ativo) ? "fii"
-    : (tributacao.renda_fixa || []).includes(ativo) ? "renda_fixa" : "variavel";
+  const tipo = (tributacao.renda_fixa || []).includes(ativo) ? "renda_fixa" : "variavel";
   return tributacao.regras?.[tipo] || "—";
 }
 

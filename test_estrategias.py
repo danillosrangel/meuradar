@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-import estrategias
+import estrategia as estrategias
 import ambiente_testes
 import monitor_mercado as monitor
 

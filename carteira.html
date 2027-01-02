@@ -4,196 +4,47 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Carteira Dinâmica — Gestão de Pilares e Aportes</title>
-  <script src="app.js?v=6"></script>
-
   <style>
-    .top-bar {
-      display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
-      background: var(--card); border: 1px solid var(--border);
-      padding: 16px; border-radius: 10px; margin-bottom: 20px;
-    }
-    .top-bar label { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 4px; }
-    .top-bar input[type="number"] {
-      background: var(--bg); border: 1px solid var(--border); color: var(--text);
-      padding: 8px 12px; border-radius: 6px; font-size: 1rem; width: 170px;
-    }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 20px; }
+    .top-bar input[type="number"] { width: 170px; font-size: 1rem; }
     .soma-badge { padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 0.85rem; display: inline-block; }
     .soma-ok { background: rgba(63, 185, 80, 0.15); color: var(--green); border: 1px solid var(--green); }
     .soma-erro { background: rgba(248, 81, 73, 0.15); color: var(--red); border: 1px solid var(--red); }
-    .grid-pilares {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px; margin-bottom: 24px;
-    }
-    .pilar-card h3 { font-size: 1rem; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .pilar-card { border-top: 3px solid var(--accent-2); }
+    .pilar-card output { font-weight: 700; color: var(--accent-2); }
+    .pilar-card input[type="range"] { width: 100%; cursor: pointer; }
     .val-brl { font-size: 1.4rem; font-weight: 700; color: var(--green); margin: 10px 0; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-    .top-picks { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
-    .top-picks strong { color: var(--text); display: block; margin-bottom: 4px; }
+    .top-picks { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; }
+    .top-picks ul { padding-left: 18px; margin-top: 4px; }
   </style>
 </head>
 <body>
 
-  <h1 id="titulo-carteira">💼 Gestão de Carteira & Pilares</h1>
+  <h1>💼 Gestão de Carteira & Pilares</h1>
   <div class="subtitle" id="status-carregamento">⏳ Carregando proporções da carteira...</div>
 
   <div class="macro-banner" id="macro-banner">🧭 <strong>Diretriz Macro:</strong> Carregando...</div>
 
-  <div class="top-bar">
-    <div>
-      <label for="aporte-total">💰 Valor do Aporte Mensal (R$)</label>
+  <div class="card top-bar">
+    <label class="campo">💰 Valor do aporte mensal (R$)
       <input type="number" id="aporte-total" value="3333.33" step="100" min="0" oninput="recalcular()">
-    </div>
-    <div>
-      <label>⚖️ Soma dos Pilares</label>
+    </label>
+    <div class="campo">⚖️ Soma dos pilares
       <span id="soma-badge" class="soma-badge soma-ok">Total: 100%</span>
     </div>
-    <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
-      <button class="secondary" onclick="aplicarPreset(25,25,25,25)">Igualitária (25/25/25/25)</button>
-      <button class="secondary" onclick="aplicarPreset(35,30,20,15)">Queda Selic (35/30/20/15)</button>
-      <button class="save-gh" onclick="salvarAlocacao()">💾 Salvar Proporções (Admin)</button>
-    </div>
+    <button type="button" class="secondary" onclick="distribuirIgualmente()">Dividir igualmente</button>
+    <button type="button" class="save-gh" id="salvar-alocacao" onclick="salvarAlocacao()" disabled>💾 Salvar proporções</button>
+    <span id="status-carteira" role="status" aria-live="polite"></span>
   </div>
 
-  <div class="grid-pilares">
-    <div class="card pilar-card">
-      <h3><span>🚀💰 Pilar Ações</span><span id="lbl-Acoes">25%</span></h3>
-      <input type="range" id="rng-Acoes" min="0" max="100" step="5" value="25" oninput="recalcular()">
-      <div class="val-brl" id="brl-Acoes">R$ 833,33</div>
-      <div style="font-size:0.82rem; color:var(--muted);">Crescimento & Dividendos</div>
-      <div class="top-picks" id="picks-Acoes"></div>
-    </div>
+  <div class="grade" id="pilares"></div>
 
-    <div class="card pilar-card">
-      <h3><span>🏢 Pilar FIIs</span><span id="lbl-FII">25%</span></h3>
-      <input type="range" id="rng-FII" min="0" max="100" step="5" value="25" oninput="recalcular()">
-      <div class="val-brl" id="brl-FII">R$ 833,33</div>
-      <div style="font-size:0.82rem; color:var(--muted);">Foco em Tijolo descontado</div>
-      <div class="top-picks" id="picks-FII"></div>
-    </div>
-
-    <div class="card pilar-card">
-      <h3><span>📦 Pilar Renda Fixa (ETFs)</span><span id="lbl-ETF">25%</span></h3>
-      <input type="range" id="rng-ETF" min="0" max="100" step="5" value="25" oninput="recalcular()">
-      <div class="val-brl" id="brl-ETF">R$ 833,33</div>
-      <div style="font-size:0.82rem; color:var(--muted);">Prefixados e IPCA+ (IRFM11/IMAB11)</div>
-      <div class="top-picks" id="picks-ETF"></div>
-    </div>
-
-    <div class="card pilar-card">
-      <h3><span>🪙 Pilar Cripto</span><span id="lbl-Cripto">25%</span></h3>
-      <input type="range" id="rng-Cripto" min="0" max="100" step="5" value="25" oninput="recalcular()">
-      <div class="val-brl" id="brl-Cripto">R$ 833,33</div>
-      <div style="font-size:0.82rem; color:var(--muted);">Líderes globais de liquidez</div>
-      <div class="top-picks" id="picks-Cripto"></div>
-    </div>
-  </div>
-
-<script>
-  injetarBaseUI("carteira");
-  let configAtual = null;
-
-  async function iniciarCarteira() {
-    try {
-      const { config, ativos } = await carregarDadosRadar();
-      configAtual = config;
-
-      const aloc = config.alocacao_pilares || { Acoes: 25, FII: 25, ETF: 25, Cripto: 25 };
-      document.getElementById("rng-Acoes").value = aloc.Acoes;
-      document.getElementById("rng-FII").value = aloc.FII;
-      document.getElementById("rng-ETF").value = aloc.ETF;
-      document.getElementById("rng-Cripto").value = aloc.Cripto;
-
-      const macro = config.macro || {};
-      document.getElementById("macro-banner").innerHTML =
-        `🧭 <strong>Diretriz Macro (${macro.cenario_juros || ''}):</strong> ${macro.foco_alocacao || ''}`;
-
-      document.getElementById("status-carregamento").innerText = "✅ Proporções oficiais carregadas.";
-
-      preencherDestaques(ativos);
-      recalcular();
-    } catch (e) {
-      document.getElementById("status-carregamento").innerText = "⚠️ Erro ao carregar dados da carteira.";
-      console.error(e);
-    }
-  }
-
-  function preencherDestaques(ativos) {
-    const listarTop = (classes) => {
-      const filtrados = ativos.filter(a => classes.includes(a.Classe) && !a.Status.includes("AGUARDAR")).slice(0, 3);
-      if (filtrados.length === 0) return "Nenhum destaque em janela de compra.";
-      return filtrados.map(a => `• ${a.Ativo} (${a.Preco}) — ${a.Status.split(" ")[0]}`).join("<br>");
-    };
-
-    document.getElementById("picks-Acoes").innerHTML = `<strong>Destaques do Radar:</strong>${listarTop(["Crescimento", "Dividendos"])}`;
-    document.getElementById("picks-FII").innerHTML = `<strong>Destaques do Radar:</strong>${listarTop(["FII"])}`;
-    document.getElementById("picks-ETF").innerHTML = `<strong>Destaques do Radar:</strong>${listarTop(["ETF"])}`;
-    document.getElementById("picks-Cripto").innerHTML = `<strong>Destaques do Radar:</strong>${listarTop(["Cripto"])}`;
-  }
-
-  function aplicarPreset(a, f, e, c) {
-    document.getElementById("rng-Acoes").value = a;
-    document.getElementById("rng-FII").value = f;
-    document.getElementById("rng-ETF").value = e;
-    document.getElementById("rng-Cripto").value = c;
-    recalcular();
-  }
-
-  function recalcular() {
-    const aporte = parseFloat(document.getElementById("aporte-total").value) || 0;
-    const pAcoes = parseInt(document.getElementById("rng-Acoes").value);
-    const pFii = parseInt(document.getElementById("rng-FII").value);
-    const pEtf = parseInt(document.getElementById("rng-ETF").value);
-    const pCripto = parseInt(document.getElementById("rng-Cripto").value);
-
-    document.getElementById("titulo-carteira").innerText =
-      `💼 Carteira Dinâmica (${pAcoes}% / ${pFii}% / ${pEtf}% / ${pCripto}%)`;
-
-    document.getElementById("lbl-Acoes").innerText = `${pAcoes}%`;
-    document.getElementById("lbl-FII").innerText = `${pFii}%`;
-    document.getElementById("lbl-ETF").innerText = `${pEtf}%`;
-    document.getElementById("lbl-Cripto").innerText = `${pCripto}%`;
-
-    document.getElementById("brl-Acoes").innerText = FORMATO_BRL.format(aporte * (pAcoes / 100));
-    document.getElementById("brl-FII").innerText = FORMATO_BRL.format(aporte * (pFii / 100));
-    document.getElementById("brl-ETF").innerText = FORMATO_BRL.format(aporte * (pEtf / 100));
-    document.getElementById("brl-Cripto").innerText = FORMATO_BRL.format(aporte * (pCripto / 100));
-
-    const soma = pAcoes + pFii + pEtf + pCripto;
-    const badge = document.getElementById("soma-badge");
-    badge.innerText = `Total: ${soma}%`;
-    badge.className = soma === 100 ? "soma-badge soma-ok" : "soma-badge soma-erro";
-  }
-
-  async function salvarAlocacao() {
-    if (!configAtual) return;
-    const pAcoes = parseInt(document.getElementById("rng-Acoes").value);
-    const pFii = parseInt(document.getElementById("rng-FII").value);
-    const pEtf = parseInt(document.getElementById("rng-ETF").value);
-    const pCripto = parseInt(document.getElementById("rng-Cripto").value);
-
-    if (pAcoes + pFii + pEtf + pCripto !== 100) {
-      alert("⚠️ A soma dos 4 pilares precisa dar exatamente 100%.");
-      return;
-    }
-
-    const novaConfig = {
-      ...configAtual,
-      alocacao_pilares: { Acoes: pAcoes, FII: pFii, ETF: pEtf, Cripto: pCripto }
-    };
-    try {
-      const ok = await salvarConfigGitHub(novaConfig, `Atualiza pilares (${pAcoes}/${pFii}/${pEtf}/${pCripto}) via Carteira Web`, {
-        secoes: ["alocacao_pilares"], base: configAtual
-      });
-      if (ok) {
-        configAtual = novaConfig;
-        alert("✅ Proporções oficiais salvas no config_filtros.json!");
-      }
-    } catch (erro) {
-      alert(`❌ ${erro.message}`);
-    }
-  }
-
-  iniciarCarteira();
-</script>
+  <script src="app.js?v=8"></script>
+  <script src="estrategias_ui.js?v=9"></script>
+  <script src="carteira.js?v=1"></script>
+  <script>
+    injetarBaseUI("carteira");
+    iniciarCarteira();
+  </script>
 </body>
 </html>

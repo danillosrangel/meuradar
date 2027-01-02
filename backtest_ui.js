@@ -1,5 +1,3 @@
-let agenteBacktestConfigEmCache = null;
-
 function renderizarBacktest(config, fonte) {
   const perfis = (config.estrategias || []).filter(perfil => perfil.ativa);
   if (!perfis.length) return "<p>Não há estratégias ativas para testar.</p>";
@@ -36,40 +34,6 @@ function renderizarBacktest(config, fonte) {
     <div data-backtest-resultado></div>
   </article>`).join("");
   return `<p>O teste só é executado ao clicar; resultados ficam salvos neste navegador.</p>${botoes}`;
-}
-
-async function carregarConfigAgenteBacktest() {
-  if (!agenteBacktestConfigEmCache) {
-    agenteBacktestConfigEmCache = (async () => {
-      const urls = [new URL("agente_config.json", location.href).href];
-      if (typeof RADAR_CONFIG !== "undefined") {
-        urls.push(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/agente_config.json`);
-      }
-      let ultimoErro = null;
-      for (const url of [...new Set(urls)]) {
-        try {
-          const resposta = await fetch(url, { cache: "default" });
-          if (!resposta.ok) {
-            throw new Error(`Configuração do agente indisponível (HTTP ${resposta.status}).`);
-          }
-          const config = await resposta.json();
-          if (!config || !Array.isArray(config.licoes)) {
-            throw new Error("A configuração do agente está em formato inválido.");
-          }
-          return config;
-        } catch (erro) {
-          ultimoErro = erro;
-        }
-      }
-      throw ultimoErro || new Error("Não foi possível carregar a configuração do agente.");
-    })();
-  }
-  try {
-    return await agenteBacktestConfigEmCache;
-  } catch (erro) {
-    agenteBacktestConfigEmCache = null;
-    throw erro;
-  }
 }
 
 function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opcoes = {}) {
@@ -127,10 +91,6 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       parametrosExibidos.set(cartao, parametros);
       const resultado = cartao.querySelector("[data-backtest-resultado]");
       resultado.innerHTML = renderizarResultadoBacktest(salvo.backtest, salvo.perfil, config, ativo);
-      const painelAgente = resultado.querySelector("[data-backtest-agente]");
-      if (painelAgente) painelAgente.innerHTML = renderizarAnaliseAgente(
-        salvo.backtest, ativo, salvo.config_agente, { message: salvo.erro_agente || "configuração indisponível" }
-      );
       instalarDicasGrafico(resultado);
       avisarParametrosAlterados(cartao);
       botao.textContent = "Atualizar teste";
@@ -217,36 +177,16 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
       parametrosExibidos.set(cartao, configSimulacao.simulacao_acumulacao);
       avisarParametrosAlterados(cartao);
       botao.textContent = "Atualizar teste";
-      status.textContent = "Backtest concluído; atualizando a análise do agente...";
+      status.textContent = `Backtest concluído.${resumoDados}`;
       if (typeof cartao.scrollIntoView === "function") {
         cartao.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      let configAgente = null;
-      let erroAgente = null;
-      try {
-        const carregarAgente = opcoes.carregarAgente || carregarConfigAgenteBacktest;
-        configAgente = await carregarAgente();
-        const painelAgente = resultado.querySelector("[data-backtest-agente]");
-        if (painelAgente) {
-          painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, configAgente);
-        }
-        status.textContent = `Backtest e análise do agente concluídos.${resumoDados}`;
-      } catch (erro) {
-        erroAgente = erro;
-        console.error("Não foi possível carregar a política do agente.", erro);
-        const painelAgente = resultado.querySelector("[data-backtest-agente]");
-        if (painelAgente) {
-          painelAgente.innerHTML = renderizarAnaliseAgente(backtest, ativo, null, erroAgente);
-        }
-        status.textContent = `Backtest concluído; a configuração das lições do agente não foi carregada.${resumoDados}`;
       }
       try {
         armazenamento().setItem(chave(perfil), JSON.stringify({
           versao: 1, criado_em: new Date().toISOString(), perfil,
           assinatura: assinatura(perfil),
           parametros: configSimulacao.simulacao_acumulacao, backtest,
-          entradas,
-          config_agente: configAgente, erro_agente: erroAgente?.message || null
+          entradas
         }));
       } catch (erro) {
         console.error("Não foi possível salvar o backtest no navegador.", erro);
@@ -296,7 +236,7 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
   const estrategiaHtml = dados.etapas_atuais && typeof renderizarResultadoRegra === "function"
     ? renderizarEtapasBacktest(dados.etapas_atuais)
     : "<p>O motor não retornou os detalhes das regras avaliadas.</p>";
-  const graficos = renderizarGraficosBacktest(backtest);
+  const graficos = renderizarGraficosBacktest(backtest, perfil);
   return `<p>Histórico: ${data(backtest.inicio)} a ${data(backtest.fim)} (${backtest.periodos} candles diários).</p>
     <p>Sinais distintos: ${dados.sinais} · dias com etapas avaliáveis: ${dados.dias_avaliaveis}.</p>
     ${insuficiente}
@@ -315,9 +255,6 @@ function renderizarResultadoBacktest(backtest, perfil, config, ativo) {
     <p>Posição final: ${moeda(acumulacao.valor_posicao_brl)} · patrimônio final: ${moeda(acumulacao.patrimonio_final_brl)}.</p>
     <p>Valorização acumulada: ${moeda(acumulacao.valorizacao_brl)} (${percentual(acumulacao.valorizacao_percentual)} sobre o total aportado).</p>
     ${resumoCompras}
-    <section class="analise-agente" data-backtest-agente aria-live="polite">
-      ${renderizarAnaliseAgente(backtest, ativo, null, null, true)}
-    </section>
     <p>O backtest usa candles diários fechados e supõe uma compra no mesmo preço de fechamento quando surge um novo sinal. Essa é uma aproximação otimista: não há garantia de executar nesse preço depois da confirmação. Sinais intradiários não podem ser reconstruídos sem histórico intradiário. No caixa limitado, aportes são creditados no primeiro candle do mês e não geram compras sozinhos. As posições são mantidas sem vendas técnicas. Compras internacionais usam a última cotação BCB anterior ao dia; a avaliação final usa a última taxa diária disponível. USD é convertido para reais e USDT é aproximado pela paridade com USD.</p>
     <p>Cada ativo é simulado separadamente com o mesmo capital; não some os resultados entre ativos. Compras consideram unidades inteiras, exceto cripto com precisão aproximada de 8 casas; lotes mínimos e regras da corretora não são reproduzidos. Custos, impostos e proventos não são simulados separadamente. Os limiares são heurísticos, não otimizados por ativo; filtros da classe não são reconstruídos e sinais podem se sobrepor. O candle diário fechado aproxima, mas não reproduz, alertas intradiários. Amostras pequenas são pouco confiáveis; resultados passados não garantem resultados futuros.</p>`;
 }
@@ -345,7 +282,7 @@ function renderizarEtapasBacktest(etapas) {
   }).join("")}</div><p class="etapas-ajuda">Passe o mouse ou selecione uma condição para ver detalhes.</p>`;
 }
 
-function renderizarGraficosBacktest(backtest) {
+function renderizarGraficosBacktest(backtest, perfil) {
   const graficos = backtest.graficos;
   if (!graficos || !Array.isArray(graficos.precos) || !Array.isArray(graficos.patrimonio)) {
     return "<p>O histórico não contém séries suficientes para desenhar os gráficos do backtest.</p>";
@@ -438,8 +375,8 @@ function renderizarGraficosBacktest(backtest) {
     indicesExibidos,
     dicas,
     niveis,
-    renderizarRegistroCruzamentos(precos) + renderizarRegistroGatilhos(cadeia, niveis, precos) +
-      renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos, niveis),
+    renderizarRegistroGatilhos(cadeia, niveis, precos) +
+      renderizarIndicadoresBacktest(graficos.indicadores, graficos.precos.slice(0, total), indicesExibidos, niveis, perfil),
     precos.map(item => item.cruzamentos || [])
   );
   const evolucaoPatrimonial = renderizarGraficoSvg(
@@ -510,7 +447,15 @@ function renderizarLeituras(indices, x, altura, descrever) {
   }).join("");
 }
 
-function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = []) {
+function linkEtapaEstocastico(perfil, tempo) {
+  const usaEstocastico = regra => regra?.tipo === "grupo"
+    ? regra.condicoes.some(usaEstocastico)
+    : regra?.tempo === tempo && String(regra.tipo).startsWith("SRSI_");
+  const etapa = (perfil?.etapas || []).findIndex(item => usaEstocastico(item.regra));
+  return etapa < 0 ? "" : `estrategia.html?id=${encodeURIComponent(perfil.id)}&etapa=${etapa}`;
+}
+
+function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [], perfil = null) {
   if (!indicadores?.length) {
     return "<p>Execute o teste novamente para ver os indicadores da estratégia.</p>";
   }
@@ -528,7 +473,7 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" stroke="${cor}" class="grafico-marca-liberacao"/>` : ""
   ).join("")}</g>`).join("");
   const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
-  const painel = (nome, linhas, limites) => {
+  const painel = (nome, linhas, limites, link = "") => {
     if (!linhas.some(({ valores }) => valores.some(Number.isFinite))) {
       return `<p class="grafico-indicador-nome">${nome}: histórico insuficiente.</p>`;
     }
@@ -552,8 +497,11 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
     });
     const eixo = renderizarEixoDatas(precos.map(item => item.data), x, y(100), y(0));
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
-    return `<p class="grafico-indicador-nome">${nome} ${legenda}</p>
-      <svg viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${liberacoes}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
+    const editar = link
+      ? ` <a class="grafico-editar" href="${escaparEstrategia(link)}">Ajustar pré-requisito</a>` : "";
+    const alvo = link ? ` data-editar-estrategia="${escaparEstrategia(link)}" class="grafico-editavel"` : "";
+    return `<p class="grafico-indicador-nome">${nome} ${legenda}${editar}</p>
+      <svg${alvo} viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${liberacoes}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
   };
   const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
     .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));
@@ -570,7 +518,7 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
           (item.k ? painel(`StochRSI ${item.periodo}${formacao}`, [
             { nome: "K", valores: item.k, cor: "#2f81f7" },
             { nome: "D", valores: item.d, cor: "#f0883e" }
-          ], item.limites_srsi) : "");
+          ], item.limites_srsi, linkEtapaEstocastico(perfil, tempo)) : "");
       }).join("")}</div>`
   ).join("");
   return `<div class="grafico-indicadores"><div class="grafico-indicadores-tempos" role="group" aria-label="Tempo dos indicadores">Indicadores ${botoes}</div>${paineis}</div>`;
@@ -579,14 +527,6 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
 function textoCruzamento({ tempo, direcao }) {
   const nome = { "1mo": "mensal", "1wk": "semanal", "1d": "diário" }[tempo] || tempo;
   return `StochRSI ${nome}: K cruzou D para ${direcao === "cima" ? "cima" : "baixo"}`;
-}
-
-function renderizarRegistroCruzamentos(precos) {
-  const eventos = precos.flatMap(item => (item.cruzamentos || []).map(evento => ({ ...evento, data: item.data })));
-  if (!eventos.length) return "";
-  return `<details><summary>Cruzamentos registrados (${eventos.length})</summary><ul>${eventos.map(evento =>
-    `<li>${evento.direcao === "cima" ? "▲" : "▼"} ${formatarDataGrafico(evento.data)} · ${escaparEstrategia(textoCruzamento(evento))}</li>`
-  ).join("")}</ul></details>`;
 }
 
 function renderizarGraficoSvg(titulo, nomesSeries, series, marcadores, datas, cores, formatarValor, posicoes, dicas = [], niveis = [], complemento = "", cruzamentos = []) {
@@ -693,12 +633,19 @@ function instalarDicasGrafico(container) {
       }
     });
     figura.addEventListener("pointerover", mostrar);
-    figura.addEventListener("pointerleave", () => {
-      if (!figura.contains(document.activeElement)) dica.hidden = true;
+    figura.addEventListener("pointerout", evento => {
+      const ponto = evento.target.closest("[data-dica]");
+      if (ponto && !ponto.contains(evento.relatedTarget)) dica.hidden = true;
     });
-    figura.addEventListener("focusin", mostrar);
+    figura.addEventListener("pointerleave", () => {
+      dica.hidden = true;
+    });
+    // Foco devolvido por clique (ex.: ao fechar os detalhes) não reabre a dica.
+    figura.addEventListener("focusin", evento => {
+      if (evento.target.matches?.(":focus-visible") !== false) mostrar(evento);
+    });
     figura.addEventListener("focusout", evento => {
-      if (!figura.contains(evento.relatedTarget) && !figura.matches(":hover")) dica.hidden = true;
+      if (!figura.contains(evento.relatedTarget)) dica.hidden = true;
     });
     const abrir = ponto => {
       dica.hidden = true;
@@ -714,6 +661,11 @@ function instalarDicasGrafico(container) {
         for (const painel of figura.querySelectorAll("[data-indicadores]")) {
           painel.hidden = painel.dataset.indicadores !== tempo;
         }
+        return;
+      }
+      const editavel = evento.target.closest("[data-editar-estrategia]");
+      if (editavel) {
+        location.href = editavel.getAttribute("data-editar-estrategia");
         return;
       }
       const ponto = evento.target.closest("[data-detalhes]");
@@ -736,64 +688,4 @@ function instalarDicasGrafico(container) {
       }
     });
   }
-}
-
-function renderizarAnaliseAgente(backtest, ativo, configAgente, erroAgente, carregando = false) {
-  const dados = backtest.resultado;
-  const acumulacao = dados.acumulacao;
-  const moeda = valor => Number.isFinite(valor)
-    ? `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—";
-  const percentual = valor => Number.isFinite(valor)
-    ? `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—";
-  const diagnostico = dados.sinais === 0
-    ? "Nenhum sinal de entrada foi identificado no período; este backtest não permite avaliar a eficácia da estratégia para o ativo."
-    : `${dados.sinais} sinal(is) distinto(s) apareceram no período. Os retornos abaixo são observações históricas e não previsões.`;
-  const horizontes = [20, 60, 120].map(periodo => {
-    const item = dados.horizontes[String(periodo)];
-    if (!item || !item.amostra) {
-      return `<li>Em ${periodo} dias: sem amostra com histórico futuro disponível.</li>`;
-    }
-    return `<li>Em ${periodo} dias: ${item.positivos} de ${item.amostra} sinais positivos; retorno médio observado de ${percentual(item.retorno_medio)}.</li>`;
-  }).join("");
-  const resultadoPatrimonio = `Na simulação, o patrimônio final foi ${moeda(acumulacao.patrimonio_final_brl)} para ${moeda(acumulacao.total_aportado_brl)} aportados (${percentual(acumulacao.valorizacao_percentual)} de variação acumulada).`;
-  const estadoAtual = dados.compra_atual === true ? "As regras de entrada estavam atendidas no último candle."
-    : dados.compra_atual === false ? "As regras de entrada não estavam todas atendidas no último candle."
-      : "O último candle não permitiu avaliar todas as regras de entrada.";
-  const contextoAtual = renderizarContextoAgente(ativo);
-  const licoes = configAgente && Array.isArray(configAgente.licoes)
-    ? `<details><summary>Dez lições consideradas pelo agente</summary><ul>${configAgente.licoes.map(licao =>
-      `<li><strong>${escaparEstrategia(licao.titulo)}</strong>: ${escaparEstrategia(licao.resumo)} ${escaparEstrategia(licao.aplicacao)}</li>`
-    ).join("")}</ul></details>`
-    : carregando
-      ? "<p>Carregando as lições e a política publicadas do agente...</p>"
-      : `<p>Não foi possível carregar as lições do agente: ${escaparEstrategia(erroAgente?.message || "configuração indisponível")}.</p>`;
-  return `<h4>Análise do agente sobre o backtest</h4>
-    <p>${diagnostico}</p><ul>${horizontes}</ul>
-    <p>${resultadoPatrimonio}</p><p>${estadoAtual}</p>
-    <p>Leitura descritiva, não recomendação de compra. A amostra, os custos não simulados e os regimes de mercado limitam a interpretação.</p>
-    <h5>Contexto da última varredura (separado deste backtest)</h5>${contextoAtual}${licoes}`;
-}
-
-function renderizarContextoAgente(ativo) {
-  if (!ativo || ativo.Status === "Dados desatualizados") {
-    return "<p>A análise da última varredura está desatualizada ou indisponível e não foi tratada como avaliação atual.</p>";
-  }
-  if (!ativo.Agente_Analise || ativo.Agente_Analise === "—") {
-    return "<p>A última varredura não trouxe uma análise do agente para este ativo.</p>";
-  }
-  let analise;
-  try {
-    analise = typeof ativo.Agente_Analise === "string"
-      ? JSON.parse(ativo.Agente_Analise) : ativo.Agente_Analise;
-  } catch (erro) {
-    console.error("A análise do agente armazenada para o ativo é inválida.", erro);
-    return "<p>A análise da última varredura está em formato inválido.</p>";
-  }
-  const decisao = analise.decisao === "bloqueado" ? "Bloqueado pelo filtro quantitativo"
-    : analise.decisao === "revisao_manual" ? "Revisão manual"
-      : "Decisão não informada";
-  const alertas = [...(Array.isArray(analise.bloqueios) ? analise.bloqueios : []),
-    ...(Array.isArray(analise.alertas) ? analise.alertas : [])];
-  return `<p><strong>${decisao}.</strong> ${escaparEstrategia(analise.resumo || "")}</p>
-    ${alertas.length ? `<ul>${alertas.map(alerta => `<li>${escaparEstrategia(alerta)}</li>`).join("")}</ul>` : ""}`;
 }

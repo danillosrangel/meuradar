@@ -32,6 +32,7 @@ async function renderizar(versao) {
     iniciarGraficoAtivo: () => {}
   });
   vm.runInContext(fs.readFileSync("app.js", "utf8"), contexto);
+  vm.runInContext(fs.readFileSync("indicadores.js", "utf8"), contexto);
   contexto.injetarBaseUI = () => {};
   contexto.carregarDadosRadar = async () => ({ config, ativos: [ativo] });
   const script = fs.readFileSync("ativo.html", "utf8")

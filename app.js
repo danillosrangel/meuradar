@@ -8,52 +8,47 @@ const RADAR_CONFIG = {
 
 const FORMATO_BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-const ESTILOS_GLOBAIS = `
-  :root {
-    --bg: #0d1117; --card: #161b22; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7;
-    --green: #3fb950; --red: #f85149;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { background: var(--bg); color: var(--text); padding: 20px; max-width: 1250px; margin: 0 auto; }
-  nav {
-    display: flex; gap: 12px; margin-bottom: 22px; padding-bottom: 14px;
-    border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center;
-  }
-  nav a {
-    text-decoration: none; color: var(--muted); font-weight: 600;
-    padding: 8px 16px; border-radius: 8px; border: 1px solid transparent; transition: 0.2s;
-  }
-  nav a:hover { color: var(--text); background: var(--card); }
-  nav a.ativo { color: var(--text); background: var(--card); border-color: var(--accent); }
-  h1 { font-size: 1.55rem; margin-bottom: 6px; }
-  .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
-  .macro-banner {
-    background: #1c2432; border-left: 4px solid var(--accent);
-    padding: 14px 16px; border-radius: 6px; margin-bottom: 18px; font-size: 0.95rem; line-height: 1.45;
-  }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-  button {
-    background: var(--accent); color: #fff; border: none; padding: 9px 14px;
-    border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.88rem;
-  }
-  button.secondary { background: #21262d; border: 1px solid var(--border); }
-  button.save-gh { background: var(--green); color: #0d1117; }
-  button:hover { opacity: 0.9; }
-`;
+const PAGINAS_RADAR = [
+  ["radar", "index.html", "📡 Radar"],
+  ["estrategias", "estrategia.html", "🎯 Estratégias"],
+  ["filtros", "filtros.html", "⚙️ Filtros"],
+  ["carteira", "carteira.html", "💼 Carteira & Pilares"],
+  ["agente", "agente.html", "🧭 Agente"]
+];
 
 function injetarBaseUI(paginaAtiva) {
-  const styleTag = document.createElement("style");
-  styleTag.textContent = ESTILOS_GLOBAIS;
-  document.head.appendChild(styleTag);
+  const estilo = document.createElement("link");
+  estilo.rel = "stylesheet";
+  estilo.href = "tema.css?v=1";
+  // Antes dos estilos da página, para que ela possa sobrescrever o tema.
+  document.head.prepend(estilo);
 
   const nav = document.createElement("nav");
-  nav.innerHTML = `
-    <a href="index.html" class="${paginaAtiva === 'radar' ? 'ativo' : ''}">📡 Radar de Mercado</a>
-    <a href="carteira.html" class="${paginaAtiva === 'carteira' ? 'ativo' : ''}">💼 Carteira & Pilares</a>
-    <a href="agente.html" class="${paginaAtiva === 'agente' ? 'ativo' : ''}">🧭 Agente</a>
-  `;
+  nav.innerHTML = PAGINAS_RADAR.map(([id, url, rotulo]) =>
+    `<a href="${url}"${paginaAtiva === id ? ' class="ativo"' : ""}>${rotulo}</a>`
+  ).join("");
   document.body.prepend(nav);
+}
+
+// Os valores do CSV usam ponto decimal e vírgula de milhar.
+function formatarValorIndicador(texto, unidade = "") {
+  if (texto === undefined || texto === null || texto === "" || texto === "—") return "—";
+  let formatado = String(texto).replace(/-?\d[\d,]*(\.\d+)?/, (numero, fracao) => {
+    const casas = fracao ? fracao.length - 1 : 0;
+    return Number(numero.replace(/,/g, "")).toLocaleString("pt-BR", {
+      minimumFractionDigits: casas, maximumFractionDigits: casas
+    });
+  }).replace(/^\$/, "USDT ");
+  if (formatado === String(texto) && !/\d/.test(formatado)) return formatado;
+  if (unidade === "%" && !formatado.endsWith("%")) formatado += "%";
+  if (unidade === "x" && !formatado.endsWith("x")) formatado += "x";
+  return formatado;
+}
+
+function formatarMomento(momento) {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(momento || "");
+  if (!partes) return "";
+  return `${partes[3]}/${partes[2]}/${partes[1]}${partes[4] ? ` ${partes[4]}` : ""}`;
 }
 function parseCsvNativo(texto) {
   const linhas = [];
@@ -177,30 +172,28 @@ async function carregarDadosRadar({ publicado = false } = {}) {
     window.location.hostname === "127.0.0.1"
   );
 
-  let respCfg, respCsv;
+  const arquivos = ["config_filtros.json", "painel_mercado.csv", "estrategias.json"];
+  let respostas;
   if (isLocal) {
     try {
-      [respCfg, respCsv] = await Promise.all([
-        fetch(`./config_filtros.json?t=${ts}`),
-        fetch(`./painel_mercado.csv?t=${ts}`)
-      ]);
+      respostas = await Promise.all(arquivos.map(arquivo => fetch(`./${arquivo}?t=${ts}`)));
     } catch (_) {
-      respCfg = respCsv = null;
+      respostas = null;
     }
   }
 
-  if (!respCfg || !respCfg.ok || !respCsv || !respCsv.ok) {
-    [respCfg, respCsv] = await Promise.all([
-      fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/config_filtros.json?t=${ts}`),
-      fetch(`${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}/painel_mercado.csv?t=${ts}`)
-    ]);
+  if (!respostas || respostas.some(resposta => !resposta.ok)) {
+    const base = `${RADAR_CONFIG.rawBase}/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/${RADAR_CONFIG.branch}`;
+    respostas = await Promise.all(arquivos.map(arquivo => fetch(`${base}/${arquivo}?t=${ts}`)));
   }
 
-  if (!respCfg.ok || !respCsv.ok) {
+  if (respostas.some(resposta => !resposta.ok)) {
     throw new Error("Falha ao buscar arquivos do repositório.");
   }
 
+  const [respCfg, respCsv, respEstrategias] = respostas;
   const config = await respCfg.json();
+  config.estrategias = (await respEstrategias.json()).estrategias;
   const csvTexto = await respCsv.text();
   const ativos = parseCsvNativo(csvTexto);
 
@@ -208,7 +201,7 @@ async function carregarDadosRadar({ publicado = false } = {}) {
 }
 
 
-async function salvarConfigGitHub(novoConfig, mensagemCommit, edicaoParcial = null) {
+async function salvarConfigGitHub(novoConfig, mensagemCommit, edicaoParcial = null, arquivo = "config_filtros.json") {
   let token = localStorage.getItem("gh_pat_radar");
   if (!token) {
     token = prompt("🔐 Área Administrativa: cole seu GitHub Token (Contents: Read & Write) para salvar:");
@@ -217,7 +210,7 @@ async function salvarConfigGitHub(novoConfig, mensagemCommit, edicaoParcial = nu
     localStorage.setItem("gh_pat_radar", token);
   }
 
-  const apiUrl = `${RADAR_CONFIG.apiBase}/repos/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/contents/config_filtros.json`;
+  const apiUrl = `${RADAR_CONFIG.apiBase}/repos/${RADAR_CONFIG.user}/${RADAR_CONFIG.repo}/contents/${arquivo}`;
   const getResp = await fetch(`${apiUrl}?ref=${RADAR_CONFIG.branch}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
@@ -238,6 +231,9 @@ async function salvarConfigGitHub(novoConfig, mensagemCommit, edicaoParcial = nu
       atual[chave] = novoConfig[chave];
     }
     novoConfig = atual;
+  } else if (arquivo === "config_filtros.json") {
+    const { estrategias, ...semEstrategias } = novoConfig;
+    novoConfig = semEstrategias;
   }
   const conteudoBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(novoConfig, null, 2))));
 

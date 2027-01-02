@@ -4,7 +4,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const contexto = vm.createContext({ console });
-for (const arquivo of ["estrategias_ui.js", "backtest_ui.js"]) {
+for (const arquivo of ["estrategias_ui.js", "editor_estrategias.js", "backtest_ui.js"]) {
   vm.runInContext(fs.readFileSync(arquivo, "utf8"), contexto);
 }
 const perfil = {
@@ -128,8 +128,7 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     getItem: chave => dadosSalvos.get(chave) || null,
     setItem: (chave, valor) => dadosSalvos.set(chave, valor)
   };
-  const painelAgente = { innerHTML: "" };
-  saida.querySelector = seletor => seletor === "[data-backtest-agente]" ? painelAgente : null;
+  saida.querySelector = () => null;
   saida.querySelectorAll = () => [];
   const cartao = {
     scrollado: false,
@@ -171,37 +170,20 @@ test("só executa a estratégia selecionada após o clique e apresenta o resulta
     }
   };
 
-  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {
-    Agente_Analise: JSON.stringify({
-      decisao: "revisao_manual",
-      resumo: "Valide fundamentos e risco.",
-      bloqueios: [],
-      alertas: ["Volatilidade elevada."]
-    })
-  }, {
-    armazenamento,
-    carregarAgente: async () => ({
-      licoes: [{
-        titulo: "Backtests são probabilísticos",
-        resumo: "O passado não garante o futuro.",
-        aplicacao: "Validar fora da amostra."
-      }]
-    })
-  });
+  contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, { armazenamento });
   assert.equal(executar, 0);
   await aoClicar({
     target: { closest: seletor => seletor === "button[data-backtest-id]" ? botao : null }
   });
   assert.equal(executar, 1);
-  assert.match(status.textContent, /^Backtest e análise do agente concluídos\. Dados até /);
+  assert.match(status.textContent, /^Backtest concluído\. Dados até /);
   assert.match(saida.innerHTML, /R\$ 19\.000,00/);
   assert.match(saida.innerHTML, /18,75%/);
   assert.match(saida.innerHTML, /Condições da estratégia no último candle/);
   assert.match(saida.innerHTML, /<details class="etapa-backtest">/);
   assert.match(saida.innerHTML, /<svg/);
   assert.match(saida.innerHTML, /Compra simulada/);
-  assert.match(painelAgente.innerHTML, /Backtests são probabilísticos/);
-  assert.match(painelAgente.innerHTML, /revisão manual/i);
+  assert.doesNotMatch(saida.innerHTML, /agente|Cruzamentos registrados/i);
   assert.equal(cartao.scrollado, true);
   assert.equal(botao.disabled, false);
   assert.equal(config.simulacao_acumulacao.capital_inicial_brl, 10000);
@@ -281,8 +263,7 @@ test("mantém o resultado e as entradas do cenário executado quando os campos m
     armazenamento: {
       getItem: chave => dadosSalvos.get(chave) || null,
       setItem: (chave, texto) => dadosSalvos.set(chave, texto)
-    },
-    carregarAgente: async () => ({ licoes: [] })
+    }
   });
   const pendente = eventos.click({ target: { closest: () => botao } });
   valor.value = "4000";
@@ -301,7 +282,6 @@ test("mantém o resultado e as entradas do cenário executado quando os campos m
   const configNovo = { ...config, geral: { ...config.geral, k_suavizacao: 5 } };
   contexto.iniciarBacktestAtivo(container, "acoes_b3", "TEST", config, {}, {
     armazenamento: { getItem: () => null, setItem: () => {} },
-    carregarAgente: async () => ({ licoes: [] }),
     atualizarDados: async () => ({ config: configNovo, ativo: {}, baseUrl: "https://publicado.test/", aviso: "" })
   });
   await eventos.click({ target: { closest: () => botao } });
@@ -531,12 +511,11 @@ test("abre detalhes por clique ou teclado e fecha com Escape", () => {
   assert.equal(dialogo.open, true);
 });
 
-test("gráficos e análise do agente avisam quando o histórico não tem operações", () => {
-  const semSinais = JSON.parse(JSON.stringify(resultado));
-  semSinais.resultado.sinais = 0;
-  const analise = contexto.renderizarAnaliseAgente(semSinais, {
-    Status: "Dados desatualizados"
-  }, { licoes: [] });
-  assert.match(analise, /Nenhum sinal de entrada/);
-  assert.match(analise, /desatualizada/);
+test("StochRSI leva à edição da etapa do mesmo tempo gráfico", () => {
+  const estrategia = { id: "a b", etapas: [
+    { regra: { tipo: "RSI", tempo: "1wk" } },
+    { regra: { tipo: "grupo", condicoes: [{ tipo: "SRSI_K", tempo: "1wk" }] } }
+  ] };
+  assert.equal(contexto.linkEtapaEstocastico(estrategia, "1wk"), "estrategia.html?id=a%20b&etapa=1");
+  assert.equal(contexto.linkEtapaEstocastico(estrategia, "1d"), "");
 });

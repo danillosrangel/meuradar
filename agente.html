@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agente de Estratégias — Radar de Mercado</title>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
   <style>
     .agente-section { margin-top: 22px; }
     .agente-section h2 { font-size: 1.15rem; margin-bottom: 10px; }
@@ -24,8 +24,6 @@
     .agente-revisao { color: #d29922; font-weight: 700; }
     .agente-liberado { color: var(--green); font-weight: 700; }
     .agente-indicadores { color: var(--muted); font-size: 0.82rem; }
-    .agente-licao { display: grid; gap: 6px; }
-    .agente-licao p { margin: 0; }
     .agente-fontes a, .agente-table a { color: var(--accent); }
     @media (max-width: 600px) {
       body { padding: 12px; }
@@ -51,10 +49,6 @@
     <section class="agente-section" aria-labelledby="agente-ativos-titulo">
       <h2 id="agente-ativos-titulo">Decisões por ativo</h2>
       <div id="agente-ativos" class="card agente-table-wrap"></div>
-    </section>
-    <section class="agente-section" aria-labelledby="agente-licoes-titulo">
-      <h2 id="agente-licoes-titulo">Dez lições de investimento</h2>
-      <div id="agente-licoes"></div>
     </section>
     <section class="agente-section" aria-labelledby="agente-fontes-titulo">
       <h2 id="agente-fontes-titulo">Fonte</h2>
@@ -175,9 +169,6 @@
         ).join("")
         : '<div class="card agente-card">Nenhuma estratégia ativa carregada.</div>';
       document.getElementById("agente-ativos").innerHTML = renderizarDecisoes(ativos || []);
-      document.getElementById("agente-licoes").innerHTML = (config.licoes || []).map((licao, indice) =>
-        `<article class="card agente-card agente-licao"><h3>${indice + 1}. ${escaparAgente(licao.titulo)}</h3><p>${escaparAgente(licao.resumo)}</p><p><strong>Aplicação:</strong> ${escaparAgente(licao.aplicacao)}</p></article>`
-      ).join("");
       document.getElementById("agente-fontes").innerHTML = (config.fontes || []).map(fonte =>
         /^https:\/\//.test(fonte.url)
           ? `<a href="${escaparAgente(fonte.url)}" target="_blank" rel="noopener noreferrer">${escaparAgente(fonte.titulo)}</a>`

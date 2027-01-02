@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Detalhes do ativo — Radar de Mercado</title>
-  <script src="app.js?v=7"></script>
-  <script src="estrategias_ui.js?v=8"></script>
-  <script src="backtest.js?v=12"></script>
-  <script src="backtest_ui.js?v=18"></script>
+  <script src="app.js?v=8"></script>
+  <script src="indicadores.js?v=1"></script>
+  <script src="estrategias_ui.js?v=9"></script>
+  <script src="backtest.js?v=13"></script>
+  <script src="backtest_ui.js?v=19"></script>
   <script src="grafico_ativo.js?v=7"></script>
   <style>
     body { max-width: none; }
@@ -32,10 +33,12 @@
     .backtest-tabela { overflow-x: auto; }
     .backtest-tabela table { width: 100%; }
     .backtest-perfil { margin: 16px 0; }
-    .backtest-perfil h4, .analise-agente h4 { margin: 18px 0 8px; }
+    .backtest-perfil h4 { margin: 18px 0 8px; }
     .backtest-perfil h5 { margin: 14px 0 6px; }
-    .backtest-perfil p, .analise-agente p { margin: 8px 0; line-height: 1.5; }
-    .backtest-perfil ul, .analise-agente ul { padding-left: 22px; margin: 8px 0; }
+    .backtest-perfil p { margin: 8px 0; line-height: 1.5; }
+    .backtest-perfil ul { padding-left: 22px; margin: 8px 0; }
+    .grafico-editavel { cursor: pointer; }
+    .grafico-editar { margin-left: 10px; }
     .backtest-parametros { display: flex; flex-wrap: wrap; gap: 12px; }
     .backtest-parametros[hidden] { display: none; }
     .backtest-parametros label { display: flex; flex-direction: column; gap: 4px; }
@@ -106,9 +109,6 @@
     .grafico-marca-compra { stroke: var(--green); stroke-width: 1; opacity: 0.45; }
     .grafico-marca-gatilho { stroke: #f0ad4e; stroke-width: 1; opacity: 0.45; }
     .grafico-ponto-gatilho { fill: #f0ad4e; stroke: var(--bg); stroke-width: 1; }
-    .analise-agente { border-left: 3px solid var(--accent); padding: 0 12px; margin: 18px 0; }
-    .analise-agente details { margin-top: 12px; }
-    .analise-agente summary { cursor: pointer; font-weight: 600; }
     @media (max-width: 800px) { .ativo-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -188,12 +188,14 @@
         const linha = (nome, valor, descricao = "") => `<dt>${escaparEstrategia(nome)}</dt><dd${descricao ? ` title="${escaparEstrategia(descricao)}"` : ""}>${escaparEstrategia(valor || "—")}</dd>`;
         const valorTotal = obterValorTotalExibicao(ativo, config, classeId);
         document.getElementById("informacoes").innerHTML =
-          linha("Classe", classe.nome) + linha("Cotação", ativo.Preco) +
+          linha("Classe", classe.nome) + linha("Cotação", formatarValorIndicador(ativo.Preco)) +
           linha(valorTotal.rotulo, valorTotal.texto, valorTotal.descricao) +
           linha("Tipo de fundo", ativo.Tipo_FII) +
+          (classe.fonte === "etf_b3" ? linha("Impostos", obterImpostoEtf(config, ativo.Ativo)) : "") +
           linha("Status", !perfisAtivos.length ? "Sem estratégia ativa"
             : atualizados ? ativo.Status : "Aguardando avaliação atualizada");
         const perfil = config.perfis_filtros[classe.perfil_filtro];
+        const configClasse = obterConfiguracaoClasse(config, classeId);
         const campos = [
           "Liquidez",
           ...Object.keys(perfil.indicadores_prontos || {}).filter(id => !["Preco", "Liquidez"].includes(id)),
@@ -208,7 +210,8 @@
             const liquidez = obterLiquidezExibicao(ativo, config, classeId);
             return linha(nome, liquidez.texto, liquidez.descricao);
           }
-          return linha(nome, ativo[id]);
+          const unidade = criado ? "" : obterUnidadeIndicador(config, configClasse, id, "prontos");
+          return linha(nome, formatarValorIndicador(ativo[id], unidade));
         }).join("");
         document.getElementById("resultados").innerHTML = renderizarResultadosEstrategias(resultados, config);
         }

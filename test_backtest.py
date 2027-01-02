@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import pandas as pd
 
 from backtest import executar_backtest, simular_acumulacao
-import estrategias
+import estrategia as estrategias
 
 import ambiente_testes
 import monitor_mercado as monitor

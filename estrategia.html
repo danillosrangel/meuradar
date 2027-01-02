@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estratégias · Radar de Mercado</title>
+  <style>
+    #editor-estrategias { display: grid; gap: 12px; }
+    #editor-estrategias .card { display: grid; gap: 12px; }
+    .interruptor { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+    .grupo-raiz, .grupo-regra { display: grid; gap: 10px; }
+    .grupo-regra { border-left: 3px solid var(--accent-2); padding-left: 12px; }
+    .barra-grupo { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .bloco-regra { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-2); }
+    .bloco-regra > button, #editor-estrategias .card > button { justify-self: start; }
+    details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+    details .campo { margin-bottom: 8px; }
+    .como-funciona { margin: 18px 0; }
+    .como-funciona ul { padding-left: 20px; line-height: 1.6; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="barra">
+    <div>
+      <h1>🎯 Estratégias de compra</h1>
+      <div class="subtitle">Salvas em <code>estrategias.json</code>. O monitor aplica as ativas na próxima varredura.</div>
+    </div>
+    <button type="button" class="secondary" id="adicionar-estrategia" disabled>+ Nova estratégia</button>
+  </div>
+  <form id="form-estrategias">
+    <div id="editor-estrategias">Carregando estratégias...</div>
+    <div class="barra-salvar">
+      <button type="submit" class="save-gh" id="salvar-estrategias" disabled>💾 Salvar estratégias</button>
+      <span id="status-estrategias" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+  <section class="card como-funciona">
+    <h2>📖 Como funcionam as estratégias</h2>
+    <ul>
+      <li>Cada estratégia tem pré-requisitos e um gatilho final. A compra só é sinalizada quando todos são atendidos.</li>
+      <li>O gatilho diário depende do semanal, que depende do mensal: uma etapa de tempo menor fica 🔒 enquanto a maior não for atendida.</li>
+      <li>As varreduras ocorrem a cada hora. A confirmação pode ser horária ou após o fechamento diário.</li>
+      <li>Candles em formação podem mudar; divergências usam candles fechados. Histórico insuficiente aparece como ⚪.</li>
+      <li>Uma condição semanal fechada pode continuar valendo por algumas semanas (validade após confirmar).</li>
+      <li>Estratégias novas começam desativadas. O token do GitHub (Contents: Read &amp; Write) fica somente neste navegador.</li>
+    </ul>
+  </section>
+
+  <script src="app.js?v=8"></script>
+  <script src="estrategias_ui.js?v=9"></script>
+  <script src="editor_estrategias.js?v=1"></script>
+  <script>
+    injetarBaseUI("estrategias");
+    let configEstrategias = null;
+
+    async function carregarEditor(selecao) {
+      const status = document.getElementById("status-estrategias");
+      try {
+        configEstrategias = (await carregarDadosRadar()).config;
+        const parametros = new URLSearchParams(window.location.search);
+        const etapa = Number.parseInt(parametros.get("etapa"), 10);
+        instalarEditorEstrategias(() => configEstrategias, async novaConfig => {
+          configEstrategias = novaConfig;
+          iniciarEditorEstrategias(configEstrategias, selecao);
+        }, selecao || { id: parametros.get("id"), etapa });
+        document.getElementById("adicionar-estrategia").disabled = false;
+        document.getElementById("salvar-estrategias").disabled = false;
+      } catch (erro) {
+        console.error("Erro ao carregar estratégias.", erro);
+        document.getElementById("editor-estrategias").textContent =
+          "Não foi possível carregar as estratégias. Verifique a conexão e recarregue a página.";
+        status.textContent = erro.message;
+      }
+    }
+
+    carregarEditor();
+  </script>
+</body>
+</html>

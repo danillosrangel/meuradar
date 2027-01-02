@@ -22,12 +22,10 @@ function ambiente(preferencias = {}) {
       setItem: () => {}
     }
   });
-  vm.runInContext(fs.readFileSync("app.js", "utf8"), contexto);
+  for (const arquivo of ["app.js", "indicadores.js", "estrategias_ui.js", "tabela.js"]) {
+    vm.runInContext(fs.readFileSync(arquivo, "utf8"), contexto);
+  }
   contexto.injetarBaseUI = () => {};
-  const html = fs.readFileSync("index.html", "utf8");
-  const script = html.match(/<script>\s*injetarBaseUI\("radar"\);[\s\S]*?<\/script>/)[0]
-    .replace(/^<script>/, "").replace(/iniciarRadar\(\);\s*<\/script>$/, "");
-  vm.runInContext(script, contexto);
   return { contexto, container, corpo, Elemento };
 }
 
@@ -37,15 +35,15 @@ function configuracao() {
     perfis_filtros: { p: {
       nome: "Perfil",
       indicadores_prontos: {
-        Liquidez: { exibir: false, filtro: { ativo: false } },
-        ROE: { exibir: false, filtro: { ativo: true, operador: "gte", valor: 5 } },
+        Liquidez: { exibir: true, filtro: { ativo: false } },
+        ROE: { exibir: true, filtro: { ativo: true, operador: "gte", valor: 5 } },
         Preco: { exibir: true, filtro: { ativo: false } },
-        PVP: { exibir: true }
+        PVP: { exibir: false }
       },
       indicadores_criados: [
-        { id: "rsi_1", tipo: "RSI", periodo: 14, timeframe: "1d", exibir: false,
+        { id: "rsi_1", tipo: "RSI", periodo: 14, timeframe: "1d", exibir: true,
           filtro: { ativo: true, operador: "gte", valor: 5 } },
-        { id: "rsi_2", tipo: "RSI", periodo: 14, timeframe: "1d", exibir: true,
+        { id: "rsi_2", tipo: "RSI", periodo: 14, timeframe: "1d", exibir: false,
           filtro: { ativo: false } }
       ]
     } },
@@ -60,6 +58,8 @@ function configuracao() {
       criados: { RSI: { rotulo: "RSI", timeframes: { "1d": { abreviatura: "D" } } } },
       operadores: { gte: { rotulo: "≥", valores: 1 } }
     },
+    geral: { rsi_periodo: 14 },
+    sinais_entrada: { mensagens: {} },
     fontes_dados: { fii_b3: { rotulo: "FII" } },
     estrategias: []
   };
@@ -79,8 +79,7 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   contexto.renderizarTabelas(config, ativos);
   const cabecalho = container.innerHTML.match(/<thead>[\s\S]*?<\/thead>/)[0];
   assert.deepEqual([...cabecalho.matchAll(/data-sort-column="([^"]+)"/g)].map(item => item[1]),
-    ["Ativo", "Liquidez", "Valor_Total", "ROE", "rsi_1", "Status"]);
-  assert.match(cabecalho, /Capitalização de mercado/);
+    ["Ativo", "Liquidez", "Valor_Total", "ROE", "Preco", "rsi_1", "Status"]);
   assert.match(container.innerHTML, /<td>Aguardando varredura das estratégias\.<\/td>/);
   assert.match(container.innerHTML, /≈ R\$ 1\.000,50\/dia/);
   assert.match(container.innerHTML, /R\$ 10\.000\.000,00/);
@@ -97,20 +96,20 @@ test("tabela exibe liquidez e filtros ativos e preserva navegação e ordenaçã
   assert.ok(corpo.innerHTML.indexOf(">A</a>") < corpo.innerHTML.indexOf(">B</a>"));
 });
 
-test("sem filtros ativos mantém ativo e liquidez", () => {
+test("ocultar coluna vale para a tabela e o ETF mantém Impostos fixo", () => {
   const { contexto } = ambiente();
   const config = configuracao();
-  for (const estado of Object.values(config.perfis_filtros.p.indicadores_prontos)) {
-    if (estado.filtro) estado.filtro.ativo = false;
-  }
-  for (const indicador of config.perfis_filtros.p.indicadores_criados) {
-    indicador.filtro.ativo = false;
-  }
-  assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
-    ["Ativo", "Liquidez", "Valor_Total", "Status"]);
-  config.perfis_filtros.p.indicadores_prontos.Liquidez.filtro.ativo = true;
-  assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII", config.classes.FII)),
-    ["Ativo", "Liquidez", "Valor_Total", "Status"]);
+  config.tributacao_etf = { regras: { variavel: "15%", renda_fixa: "25%" }, renda_fixa: ["LFTS11"] };
+  contexto.alternarColuna(config, "FII", "ROE", false);
+  assert.deepEqual(Array.from(contexto.obterColunasTabela(config, "FII")),
+    ["Ativo", "Liquidez", "Valor_Total", "Preco", "rsi_1", "Status"]);
+  contexto.alternarColuna(config, "FII", "ROE", true);
+  assert.ok(contexto.obterColunasTabela(config, "FII").includes("ROE"));
+
+  config.classes.FII.fonte = "etf_b3";
+  assert.equal(contexto.obterColunasTabela(config, "FII")[1], "Impostos");
+  assert.equal(contexto.obterImpostoEtf(config, "LFTS11"), "25%");
+  assert.equal(contexto.obterImpostoEtf(config, "BOVA11"), "15%");
 });
 
 test("cabeçalho do ETF identifica patrimônio líquido", () => {

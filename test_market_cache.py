@@ -191,7 +191,7 @@ class MarketCacheTests(unittest.TestCase):
             finally:
                 os.chdir(anterior)
         self.assertEqual(registros[0]["Status"], "Dados desatualizados")
-        self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
+        self.assertEqual(registros[0]["Resultados_Estrategias"], '[{"compra":true}]')
         self.assertEqual(registros[0]["Agente_Decisao"], "dados_desatualizados")
         self.assertEqual(registros[0]["Agente_Analise"], "")
 
@@ -218,7 +218,7 @@ class MarketCacheTests(unittest.TestCase):
                 os.chdir(anterior)
         self.assertEqual([registro["Ativo"] for registro in registros], ["FII_ANTIGO"])
         self.assertEqual(registros[0]["Status"], "Dados desatualizados")
-        self.assertEqual(registros[0]["Resultados_Estrategias"], "[]")
+        self.assertEqual(registros[0]["Resultados_Estrategias"], '[{"compra":true}]')
 
     def test_closed_market_does_not_reuse_unverified_old_liquidity(self):
         anterior = os.getcwd()
@@ -1125,7 +1125,34 @@ class MarketCacheTests(unittest.TestCase):
         self.assertEqual(requisicao.call_args.kwargs["params"]["dataFinal"], hoje.strftime("%d/%m/%Y"))
         self.assertEqual(resultado, {
             "valor": 13.75, "data_referencia": hoje.isoformat(), "direcao": "em queda",
+            "valor_12m": 15.0, "tendencia_12m": "em queda",
         })
+
+    def test_resposta_do_ciclo_de_juros_considera_o_longo_prazo(self):
+        indicador = {
+            "rotulo": "Selic", "unidade": "% a.a.", "valor": 13.75,
+            "data_referencia": "2027-01-02", "direcao": "em queda",
+            "valor_12m": 12.0, "tendencia_12m": "em alta",
+        }
+        self.assertTrue(monitor.responder_ciclo_juros(indicador).startswith("NÃO — juros em alta"))
+        indicador.update(valor_12m=15.0, tendencia_12m="em queda")
+        self.assertTrue(monitor.responder_ciclo_juros(indicador).startswith("SIM"))
+
+    def test_ativacao_do_gatilho_guarda_inicio_e_fim(self):
+        historico = {}
+        perfil = {"id": "p", "revisao": "1"}
+        resultado = {"compra": True}
+        monitor.registrar_ativacao(historico, perfil, "FII:A", resultado, "2027-01-02T10:00")
+        monitor.registrar_ativacao(historico, perfil, "FII:A", resultado, "2027-01-02T11:00")
+        self.assertEqual(resultado["ativado_em"], "2027-01-02T10:00")
+        resultado = {"compra": False}
+        monitor.registrar_ativacao(historico, perfil, "FII:A", resultado, "2027-01-02T12:00")
+        self.assertEqual(resultado["desativado_em"], "2027-01-02T12:00")
+        resultado = {"compra": True}
+        monitor.registrar_ativacao(historico, perfil, "FII:A", resultado, "2027-01-03T10:00")
+        self.assertEqual(resultado["ativado_em"], "2027-01-03T10:00")
+        monitor.descartar_sinais(historico, "FII:A", "2027-01-03T11:00")
+        self.assertEqual(historico["ATIVACOES"]["p"]["FII:A"]["desativado_em"], "2027-01-03T11:00")
 
     def test_weekly_binance_history_is_reused(self):
         history = pd.DataFrame(
@@ -1306,7 +1333,7 @@ class MarketCacheTests(unittest.TestCase):
         self.assertEqual(resultado[0]["Ativo"], "ANTIGO")
         self.assertEqual(resultado[1]["Classe"], "Dividendos")
         self.assertEqual(resultado[1]["Status"], "Dados desatualizados")
-        self.assertEqual(resultado[1]["Resultados_Estrategias"], "[]")
+        self.assertEqual(resultado[1]["Resultados_Estrategias"], "[1]")
         self.assertEqual(estado["hash"], monitor.hash_busca(monitor.CFG_CONFIG, monitor.AGENTE.config))
 
     def test_closed_b3_empty_recheck_is_not_repeated_for_same_filters(self):

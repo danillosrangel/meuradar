@@ -68,8 +68,15 @@ def hash_busca(config, config_agente=None):
 
 
 def ler_config(caminho):
+    """Lê a configuração e acrescenta estrategias.json da mesma pasta, se preciso."""
     with open(caminho, encoding="utf-8") as arquivo:
-        return json.load(arquivo)
+        config = json.load(arquivo)
+    estrategias = Path(caminho).with_name("estrategias.json")
+    if isinstance(config, dict) and "classes" in config and "estrategias" not in config:
+        if estrategias.is_file():
+            with open(estrategias, encoding="utf-8") as arquivo:
+                config["estrategias"] = json.load(arquivo)["estrategias"]
+    return config
 
 
 def hash_arquivo(caminho):

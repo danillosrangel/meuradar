@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Filtros · Radar de Mercado</title>
+  <style>
+    #editor-filtros { display: grid; gap: 14px; margin-top: 14px; }
+    #editor-filtros .card { display: grid; gap: 12px; align-content: start; }
+    .linha-indicador { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent-2); border-radius: 8px; background: var(--card-2); }
+    .linha-indicador .barra { margin: 0; }
+    .interruptor { display: flex; gap: 6px; align-items: center; font-size: 0.85rem; cursor: pointer; }
+    .nova-classe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    output { color: var(--text); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>⚙️ Filtros do monitor</h1>
+  <div class="subtitle">Classes e perfis salvos em <code>config_filtros.json</code>. Salvar exige um token GitHub com permissão Contents: Read &amp; Write.</div>
+  <form id="form-filtros">
+    <div class="chips" id="abas-classes"></div>
+    <div class="nova-classe">
+      <input type="text" id="nova-classe-nome" placeholder="Nova classe (copia a selecionada)" aria-label="Nome da nova classe">
+      <button type="button" class="secondary" data-acao="adicionar-classe">+ Adicionar classe</button>
+    </div>
+    <div id="editor-filtros">Carregando configurações...</div>
+    <div class="barra-salvar">
+      <button type="submit" class="save-gh" id="salvar-filtros" disabled>💾 Salvar filtros</button>
+      <span id="status-filtros" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <script src="app.js?v=8"></script>
+  <script src="indicadores.js?v=1"></script>
+  <script src="filtros.js?v=1"></script>
+  <script>
+    injetarBaseUI("filtros");
+    (async () => {
+      try {
+        const { config } = await carregarDadosRadar();
+        const parametros = new URLSearchParams(window.location.search);
+        iniciarEditorFiltros(config, { classe: parametros.get("classe"), indicador: parametros.get("indicador") });
+        instalarEventosFiltros();
+        document.getElementById("salvar-filtros").disabled = false;
+        document.querySelector(".linha-indicador.destaque")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (erro) {
+        console.error("Erro ao carregar filtros.", erro);
+        document.getElementById("editor-filtros").textContent =
+          "Não foi possível carregar os filtros. Verifique a conexão e recarregue a página.";
+      }
+    })();
+  </script>
+</body>
+</html>

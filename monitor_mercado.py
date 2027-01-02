@@ -21,8 +21,8 @@ from zoneinfo import ZoneInfo
 from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
-from painel_cache import hash_config_geracao, hash_busca, painel_compativel, registrar_painel
-from estrategias import validar_estrategias, avaliar_estrategias, encadear_etapas
+from painel_cache import hash_config_geracao, hash_busca, ler_config, painel_compativel, registrar_painel
+from estrategia import validar_estrategias, avaliar_estrategias, encadear_etapas
 from backtest import executar_backtest
 from agente import Agente
 
@@ -64,8 +64,7 @@ _CAMBIO_USD_BRL_ERRO = None
 
 
 def carregar_config():
-    with open(ARQUIVO_CONFIG, "r", encoding="utf-8") as arquivo:
-        dados = json.load(arquivo)
+    dados = ler_config(ARQUIVO_CONFIG)
     obrigatorios = (
         "geral",
         "cache_mercado",
@@ -2246,7 +2245,7 @@ def hash_codigo_estrategias():
     digest = hashlib.sha256()
     for caminho in (
         __file__,
-        os.path.join(os.path.dirname(__file__), "estrategias.py"),
+        os.path.join(os.path.dirname(__file__), "estrategia.py"),
     ):
         with open(caminho, "rb") as arquivo:
             digest.update(arquivo.read())
@@ -2524,7 +2523,7 @@ def calcular_backtest_ativo(historico, fonte, identificador, agora=None):
     assinatura.update(pd.util.hash_pandas_object(dados, index=True).values.tobytes())
     assinatura.update(pd.util.hash_pandas_object(cambio, index=True).values.tobytes())
     assinatura.update(pd.util.hash_pandas_object(cambio_fechamento, index=True).values.tobytes())
-    for arquivo_codigo in ("backtest.py", "estrategias.py", "monitor_mercado.py"):
+    for arquivo_codigo in ("backtest.py", "estrategia.py", "monitor_mercado.py"):
         with open(os.path.join(os.path.dirname(__file__), arquivo_codigo), "rb") as arquivo:
             assinatura.update(arquivo.read())
     assinatura.update(json.dumps({
@@ -2728,28 +2727,53 @@ def exportar_historicos_backtest(registros, diretorio="historicos_backtest"):
 
 
 def configuracao_atual_para_alerta():
-    urls = (
-        "https://raw.githubusercontent.com/danillosrangel/meuradar/main/config_filtros.json",
-        "https://raw.githubusercontent.com/danillosrangel/meuradar/main/agente_config.json",
-    )
+    base = "https://raw.githubusercontent.com/danillosrangel/meuradar/main/"
+
+    def baixar(arquivo):
+        resposta = requests.get(
+            base + arquivo, params={"t": datetime.now(timezone.utc).isoformat()},
+            timeout=15, headers={"Cache-Control": "no-cache"},
+        )
+        resposta.raise_for_status()
+        return resposta.json()
+
     try:
-        respostas = []
-        for url in urls:
-            resposta = requests.get(
-                url, params={"t": datetime.now(timezone.utc).isoformat()},
-                timeout=15, headers={"Cache-Control": "no-cache"},
-            )
-            resposta.raise_for_status()
-            respostas.append(resposta.json())
-        if hash_busca(respostas[0], respostas[1]) != hash_busca(
-            CFG_CONFIG, AGENTE.config
-        ):
+        config = baixar("config_filtros.json")
+        config_agente = baixar("agente_config.json")
+        if "estrategias" not in config:
+            config["estrategias"] = baixar("estrategias.json")["estrategias"]
+        if hash_busca(config, config_agente) != hash_busca(CFG_CONFIG, AGENTE.config):
             print("Alerta adiado: configuração alterada durante a varredura.")
             return False
         return True
     except (requests.RequestException, ValueError, KeyError, TypeError) as erro:
         print(f"Alerta adiado: não foi possível confirmar a configuração atual: {erro}")
         return False
+
+
+def registrar_ativacao(historico, perfil, chave, resultado, momento):
+    """Guarda quando o gatilho foi ativado e desativado e anota no resultado."""
+    estados = historico.setdefault("ATIVACOES", {}).setdefault(perfil["id"], {})
+    if estados.get("_revisao") != perfil["revisao"]:
+        estados.clear()
+        estados["_revisao"] = perfil["revisao"]
+    registro = estados.get(chave)
+    if resultado["compra"]:
+        if not registro or registro.get("desativado_em"):
+            registro = estados[chave] = {"ativado_em": momento, "desativado_em": None}
+    elif registro and not registro.get("desativado_em"):
+        registro["desativado_em"] = momento
+    if registro:
+        resultado.update(registro)
+
+
+def descartar_sinais(historico, chave, momento):
+    for estados in historico.setdefault("ALERTAS_ESTRATEGIAS", {}).values():
+        estados.pop(chave, None)
+    for estados in historico.get("ATIVACOES", {}).values():
+        registro = estados.get(chave)
+        if registro and not registro.get("desativado_em"):
+            registro["desativado_em"] = momento
 
 
 def avaliar_ativo_mtf(
@@ -2775,9 +2799,9 @@ def avaliar_ativo_mtf(
     if liquidez is None:
         print(f"Volume financeiro indisponível para {info['nome']}.")
     regra_liquidez = (config_liquidez or {}).get("filtro")
+    momento = f"{hoje_str}T{hora_atual}"
     if regra_liquidez and not avaliar_regra(liquidez, regra_liquidez, preco):
-        for estados in alertas_ativos.values():
-            estados.pop(chave_alerta, None)
+        descartar_sinais(historico, chave_alerta, momento)
         return None
     info = {
         **info,
@@ -2790,8 +2814,7 @@ def avaliar_ativo_mtf(
         calcular_indicadores_criados(df_sem, df_dia, cfg_classe, preco)
     )
     if not indicadores_criados_aprovados:
-        for estados in alertas_ativos.values():
-            estados.pop(chave_alerta, None)
+        descartar_sinais(historico, chave_alerta, momento)
         return None
     valores_prontos = {
         "Preco": preco,
@@ -2811,8 +2834,7 @@ def avaliar_ativo_mtf(
         if regra.get("ativo") and not avaliar_regra(
             valores_prontos.get(identificador), regra, preco
         ):
-            for estados in alertas_ativos.values():
-                estados.pop(chave_alerta, None)
+            descartar_sinais(historico, chave_alerta, momento)
             return None
 
     sinais_entrada, _ = avaliar_sinal_entrada(
@@ -2859,6 +2881,7 @@ def avaliar_ativo_mtf(
         if estados.get("_revisao") != perfil["revisao"]:
             estados.clear()
             estados["_revisao"] = perfil["revisao"]
+        registrar_ativacao(historico, perfil, chave_alerta, resultado, momento)
         if not resultado["compra"]:
             estados.pop(chave_alerta, None)
         elif alerta_permitido:
@@ -3033,8 +3056,7 @@ def coletar_e_alertar_criptos(historico, hoje_str, hora_atual):
             for classe_id, cfg in classes:
                 regra = cfg.get("indicadores_prontos", {}).get("Liquidez", {}).get("filtro")
                 if regra and not avaliar_regra(volumes_semanais[simbolo], regra):
-                    for estados in historico.setdefault("ALERTAS_ESTRATEGIAS", {}).values():
-                        estados.pop(f"{classe_id}:{moeda}", None)
+                    descartar_sinais(historico, f"{classe_id}:{moeda}", f"{hoje_str}T{hora_atual}")
                     continue
                 classes_liquidas.append((classe_id, cfg))
             if not classes_liquidas:
@@ -4006,9 +4028,9 @@ def carregar_registros_desatualizados(classes):
 
 def marcar_registros_desatualizados(registros):
     for registro in registros:
+        # Os últimos resultados das estratégias continuam visíveis, sinalizados como desatualizados.
         registro["Status"] = "Dados desatualizados"
         registro["Detalhes_Status"] = ""
-        registro["Resultados_Estrategias"] = "[]"
         registro["Agente_Decisao"] = "dados_desatualizados"
         registro["Agente_Analise"] = ""
 
@@ -4245,39 +4267,6 @@ def formatar_regra_configurada(regra):
     return f"{operador['rotulo']} {regra['valor']}"
 
 
-def formatar_status_markdown(status, detalhes, classe_id):
-    status_html = escape(str(status))
-    if not isinstance(detalhes, str) or not detalhes:
-        return status_html
-    if not detalhes.startswith("{"):
-        return f'<span title="{escape(detalhes, quote=True).replace("|", "&#124;")}">{status_html}</span>'
-    contexto = json.loads(detalhes)
-    if contexto.get("versao") != 1:
-        raise ValueError("Versão dos detalhes de status não suportada.")
-    mensagens = mensagens_contexto_status(contexto, classe_id)
-    valores = contexto["valores"]
-
-    def resumir(chave):
-        valor = valores[chave]
-        if valor == "n/d":
-            return valor
-        numero = float(valor.replace(",", "."))
-        resumo = formatar_valor_sinal(numero)
-        return ("≈" if float(resumo.replace(",", ".")) != numero else "") + resumo
-
-    itens = [
-        ("✓ F", mensagens["filtros"]),
-        (f"✓ M {resumir('rsi_mensal')}/{resumir('k_mensal')}", mensagens["mensal"]),
-        (f"✓ S {resumir('rsi_semanal')}/{resumir('k_semanal')}", mensagens["semanal"]),
-        (f"{'✓' if contexto['trava_ativa'] else '—'} D {resumir('k_diario')}", mensagens["trava"]),
-        ("🚀 G" if contexto["gatilho"] else "⏳ G", mensagens["gatilho"]),
-    ]
-    return status_html + " " + " ".join(
-        f'<span title="{escape(ajuda, quote=True).replace("|", "&#124;")}">{escape(texto)}</span>'
-        for texto, ajuda in itens
-    )
-
-
 def formatar_estrategias_markdown(valor):
     if not isinstance(valor, str) or not valor:
         return "Aguardando avaliação"
@@ -4483,15 +4472,16 @@ def main():
             "🤖 Radar de Mercado conectado. Você receberá alertas das estratégias ativas."
         )
 
-    chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS", "ALERTAS_ESTRATEGIAS"}
+    chaves_permanentes = {"LAST_UPDATE_ID", "INSCRITOS", "ALERTAS_ESTRATEGIAS", "ATIVACOES"}
     historico = {
         k: v for k, v in historico.items() if k in chaves_permanentes
     }
     ativos = {perfil["id"] for perfil in CFG_CONFIG["estrategias"] if perfil["ativa"]}
-    historico["ALERTAS_ESTRATEGIAS"] = {
-        chave: valor for chave, valor in historico.get("ALERTAS_ESTRATEGIAS", {}).items()
-        if chave in ativos
-    }
+    for secao in ("ALERTAS_ESTRATEGIAS", "ATIVACOES"):
+        historico[secao] = {
+            chave: valor for chave, valor in historico.get(secao, {}).items()
+            if chave in ativos
+        }
     salvar_historico(historico)
     TELEGRAM.verificar_comandos(historico)
 
@@ -4564,6 +4554,20 @@ def buscar_taxa_bcb(url):
         "valor": valor_atual,
         "data_referencia": data_atual.isoformat(),
         "direcao": classificar_tendencia(valor_atual, valor_anterior),
+        **tendencia_longo_prazo(dados),
+    }
+
+
+def tendencia_longo_prazo(observacoes):
+    data_atual, valor_atual = observacoes[-1]
+    limite = data_atual - timedelta(days=360)
+    _, valor_base = next(
+        (item for item in reversed(observacoes) if item[0] <= limite),
+        observacoes[0],
+    )
+    return {
+        "valor_12m": valor_base,
+        "tendencia_12m": classificar_tendencia(valor_atual, valor_base),
     }
 
 
@@ -4603,6 +4607,7 @@ def buscar_taxa_fred(url, coluna_csv):
         "valor": valor_atual,
         "data_referencia": data_atual.isoformat(),
         "direcao": classificar_tendencia(valor_atual, valor_anterior),
+        **tendencia_longo_prazo(observacoes),
     }
 
 
@@ -4684,16 +4689,34 @@ def atualizar_indicadores_juros():
             if classe.get("fonte") in {"acoes_b3", "fii_b3", "etf_b3"}
             else fed_funds
         )
-        macro["decisao_juros"][classe_id] = (
-            f"{formatar_taxa_juros(indicador)} "
-            f"({indicador['direcao']}; dados de "
-            f"{formatar_data_referencia_juros(indicador)}). "
-            "Informação macroeconômica; não é um sinal de compra isolado."
-        )
+        macro["decisao_juros"][classe_id] = responder_ciclo_juros(indicador)
 
+    dados = dict(CFG_CONFIG)
+    with open(ARQUIVO_CONFIG, encoding="utf-8") as arquivo:
+        if "estrategias" not in json.load(arquivo):
+            dados.pop("estrategias", None)
     with open(ARQUIVO_CONFIG, "w", encoding="utf-8") as arquivo:
-        json.dump(CFG_CONFIG, arquivo, ensure_ascii=False, indent=2)
+        json.dump(dados, arquivo, ensure_ascii=False, indent=2)
         arquivo.write("\n")
+
+
+def responder_ciclo_juros(indicador):
+    rotulo = formatar_taxa_juros(indicador)
+    referencia = formatar_data_referencia_juros(indicador)
+    base = indicador.get("valor_12m")
+    if not isinstance(base, Real):
+        resposta = "Sem resposta: não há histórico de 12 meses disponível."
+    else:
+        base_texto = f"{base:.2f}".replace(".", ",") + f" {indicador['unidade']}"
+        if indicador.get("tendencia_12m") == "em queda":
+            resposta = f"SIM — juros em queda no longo prazo (há 12 meses: {base_texto})."
+        else:
+            situacao = "em alta" if indicador.get("tendencia_12m") == "em alta" else "sem queda"
+            resposta = f"NÃO — juros {situacao} no longo prazo (há 12 meses: {base_texto})."
+    return (
+        f"{resposta} {rotulo} ({indicador['direcao']}; dados de {referencia}). "
+        "Critério apenas macroeconômico; não é um sinal de compra isolado."
+    )
 
 
 if __name__ == "__main__":

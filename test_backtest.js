@@ -122,13 +122,16 @@ test("exporta os indicadores de cada tempo com o valor visto pelas regras", () =
     ] } }
   ] };
   const motor = new Backtest(criarHistorico(50), indicadoresPerfil, config);
-  const [semanal, diario, ...resto] = motor.executar().graficos.indicadores;
+  const [semanal, diario, mensal, ...resto] = motor.executar().graficos.indicadores;
 
   assert.equal(resto.length, 0);
-  assert.equal(semanal.rsi, null);
+  assert.equal(semanal.rsi.length, 50);
   assert.equal(semanal.k.length, 50);
   assert.equal(semanal.d.length, 50);
   assert.deepEqual(semanal.limites_srsi, [45]);
+  assert.equal(mensal.tempo, "1mo");
+  assert.equal(mensal.rsi.length, 50);
+  assert.equal(mensal.k, null);
   assert.equal(diario.k, null);
   assert.deepEqual(diario.limites_rsi, [30, 65]);
   assert.deepEqual(diario.rsi.slice(0, 3), [null, null, 100]);

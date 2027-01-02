@@ -327,6 +327,17 @@ class Backtest {
       valores.forEach(valor => limites.add(valor));
     };
     this.perfil.etapas.forEach(etapa => visitar(etapa.regra));
+    // O RSI é exibido em todos os tempos gráficos, mesmo sem regra de RSI na estratégia.
+    const periodoPadrao = this.config?.geral?.rsi_periodo || 14;
+    for (const [tempo, candle] of [["1mo", "fechado"], ["1wk", "fechado"], ["1d", "atual"]]) {
+      const doTempo = [...grupos.values()].filter(grupo => grupo.tempo === tempo);
+      if (doTempo.some(grupo => grupo.tipos.has("RSI"))) continue;
+      if (doTempo.length) doTempo[0].tipos.add("RSI");
+      else grupos.set(`${tempo}:${periodoPadrao}:${candle}`, {
+        tempo, periodo: periodoPadrao, candle,
+        tipos: new Set(["RSI"]), limitesRsi: new Set(), limitesSrsi: new Set()
+      });
+    }
 
     return [...grupos.values()].map(({ tempo, periodo, candle, tipos, limitesRsi, limitesSrsi }) => {
       const serie = tipo => this.dados.map((_, indice) => {

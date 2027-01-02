@@ -263,10 +263,6 @@ class SignalMtfTests(unittest.TestCase):
         self.assertEqual(json.loads(registro["Resultados_Estrategias"]), [resultado])
         enviar.assert_not_called()
 
-    def test_legacy_status_tooltip_escapes_markdown(self):
-        resultado = monitor.formatar_status_markdown("Preparado", 'valor "A" | B', self.classe_id)
-        self.assertIn('title="valor &quot;A&quot; &#124; B"', resultado)
-
     def test_invalid_status_template_is_rejected(self):
         for grupo, chave, modelo in (
             ("status", "mensal", "{desconhecido}"),

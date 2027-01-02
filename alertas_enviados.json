@@ -5,7 +5,12 @@
   ],
   "ALERTAS_ESTRATEGIAS": {
     "rsi_srsi_mtf": {
-      "_revisao": "r_1798894836611_tj7485gp"
+      "_revisao": "r_1798900000000_rsis"
+    }
+  },
+  "ATIVACOES": {
+    "rsi_srsi_mtf": {
+      "_revisao": "r_1798900000000_rsis"
     }
   }
 }

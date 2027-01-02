@@ -10,8 +10,6 @@
       "etapas": [
         {
           "nome": "Regime mensal",
-          "descricao": "Exige as duas condições em candle fechado: último cruzamento do StochRSI mensal para cima e K mensal até 30.",
-          "exemplo": "K cruzou D para cima e está em 22: libera o semanal e o diário. Em 45, ou com o último cruzamento para baixo, só monitora.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -36,8 +34,6 @@
         },
         {
           "nome": "Correção semanal",
-          "descricao": "StochRSI K semanal menor que 40, em candle fechado.",
-          "exemplo": "K 32 no semanal libera o gatilho diário.",
           "regra": {
             "tipo": "SRSI_K",
             "periodo": 14,
@@ -49,8 +45,6 @@
         },
         {
           "nome": "Gatilho diário",
-          "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e K cruzando D para cima no diário.",
-          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
           "regra": {
             "tipo": "grupo",
             "modo": "e",
@@ -101,8 +95,6 @@
       "etapas": [
         {
           "nome": "Divergência mensal",
-          "descricao": "Divergência de alta do RSI no gráfico mensal, em candle fechado.",
-          "exemplo": "O preço mensal faz um fundo menor e o RSI mensal faz um fundo maior.",
           "regra": {
             "tipo": "DIVERGENCIA_RSI",
             "periodo": 14,
@@ -113,8 +105,6 @@
         },
         {
           "nome": "Divergência semanal",
-          "descricao": "Divergência de alta do RSI no gráfico semanal, em candle fechado.",
-          "exemplo": "O preço semanal faz um fundo menor e o RSI semanal faz um fundo maior.",
           "regra": {
             "tipo": "DIVERGENCIA_RSI",
             "periodo": 14,
@@ -125,8 +115,6 @@
         },
         {
           "nome": "Divergência diária",
-          "descricao": "Divergência de alta recente do RSI no gráfico diário, em candle fechado.",
-          "exemplo": "O preço diário faz um fundo menor e o RSI diário faz um fundo maior.",
           "regra": {
             "tipo": "DIVERGENCIA_RSI",
             "periodo": 14,

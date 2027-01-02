@@ -143,17 +143,14 @@ function renderizarEditorEstrategias() {
   const etapa = perfil.etapas[j];
   const painelEtapa = etapa ? `<section class="card">
       <h3>${nomeEtapa(j)}</h3>
+      <p class="nota" data-texto-regra>${escaparEstrategia(descreverRegra(etapa.regra))}</p>
       ${avisoPonto?.perfil === perfil.id && avisoPonto.etapa === j
     ? `<p class="aviso-ponto" role="status">${escaparEstrategia(avisoPonto.texto)}</p>` : ""}
       ${renderizarEditorRegra(etapa.regra, `${i}.etapas.${j}.regra`)}
       ${permiteValidade(etapa.regra)
     ? campoDeslizante(`${i}.etapas.${j}`, "validade_semanas", etapa.validade_semanas || 1, "Validade após confirmar (semanas)", 1, 52)
     : ""}
-      <details><summary>Nome, explicação e exemplo</summary>
-        ${campoTexto(`${i}.etapas.${j}`, "nome", etapa.nome, "Nome")}
-        ${campoTexto(`${i}.etapas.${j}`, "descricao", etapa.descricao, "Explicação", true)}
-        ${campoTexto(`${i}.etapas.${j}`, "exemplo", etapa.exemplo, "Exemplo", true)}
-      </details>
+      ${campoTexto(`${i}.etapas.${j}`, "nome", etapa.nome, "Nome")}
       <button type="button" class="danger" data-acao-estrategia="remover-etapa" data-etapa="${j}">Remover etapa</button>
     </section>` : "";
 
@@ -216,8 +213,9 @@ function validarEditorEstrategias() {
     if (!perfil.nome.trim() || !perfil.descricao.trim() || !perfil.mensagem.trim() || !perfil.etapas.length)
       throw new Error(`Preencha nome, descrição, mensagem e ao menos um gatilho em "${perfil.nome}".`);
     for (const etapa of perfil.etapas) {
-      if (!etapa.nome.trim() || !etapa.descricao.trim() || !etapa.exemplo.trim())
-        throw new Error(`Preencha nome, explicação e exemplo de cada etapa em "${perfil.nome}".`);
+      if (!etapa.nome.trim()) throw new Error(`Preencha o nome de cada etapa em "${perfil.nome}".`);
+      delete etapa.descricao;
+      delete etapa.exemplo;
       validarRegra(etapa.regra);
       if (!(etapa.validade_semanas > 1) || !permiteValidade(etapa.regra)) delete etapa.validade_semanas;
     }
@@ -241,6 +239,9 @@ function instalarEditorEstrategias(obterConfig, aoSalvar, selecao) {
     const alvo = evento.target;
     if (!alvo.dataset.caminho || !["number", "range", "text", "textarea"].includes(alvo.type)) return;
     aplicarCampo(alvo);
+    const texto = editor.querySelector?.("[data-texto-regra]");
+    const etapa = estrategiasEdicao[estrategiaSelecionada]?.etapas[etapaSelecionada];
+    if (texto && etapa) texto.textContent = descreverRegra(etapa.regra);
     for (const par of alvo.parentElement?.querySelectorAll?.(`[data-campo="${alvo.dataset.campo}"]`) || []) {
       if (par !== alvo) par.value = alvo.value;
     }
@@ -276,7 +277,7 @@ function instalarEditorEstrategias(obterConfig, aoSalvar, selecao) {
     } else if (acao === "adicionar-etapa") {
       etapaSelecionada = Math.max(0, perfil.etapas.length - 1);
       perfil.etapas.splice(etapaSelecionada, 0, {
-        nome: "Novo pré-requisito", descricao: "Descreva a condição.", exemplo: "Descreva um exemplo.",
+        nome: "Novo pré-requisito",
         regra: { tipo: "grupo", modo: "e", condicoes: [regraPadrao()] }
       });
     } else if (acao === "remover-etapa") {
@@ -297,7 +298,7 @@ function instalarEditorEstrategias(obterConfig, aoSalvar, selecao) {
       id, revisao: "nova", nome: "Nova estratégia", ativa: false, descricao: "Descreva a estratégia.",
       mensagem: "Gatilho de compra ativo.", confirmacao_gatilho: "horaria",
       etapas: [{
-        nome: "Gatilho", descricao: "Descreva o gatilho.", exemplo: "Descreva um exemplo.",
+        nome: "Gatilho",
         regra: { tipo: "grupo", modo: "e", condicoes: [regraPadrao()] }
       }]
     });

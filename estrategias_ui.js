@@ -27,6 +27,28 @@ function textoRegra(regra) {
   return `${nome} ${operadores[regra.operador] || regra.operador} ${limite} — valor: ${valor}`;
 }
 
+// Texto da regra gerado a partir dos próprios parâmetros, para nunca ficar desatualizado.
+function descreverRegra(regra, aninhado = false) {
+  if (regra.tipo === "grupo") {
+    const texto = regra.condicoes.map(item => descreverRegra(item, true)).join(regra.modo === "e" ? " e " : " ou ");
+    return aninhado && regra.condicoes.length > 1 ? `(${texto})` : texto;
+  }
+  const tempo = { "1d": "diário", "1wk": "semanal", "1mo": "mensal" }[regra.tempo] || regra.tempo;
+  const indicador = { RSI: "RSI", SRSI_K: "StochRSI K", SRSI_D: "StochRSI D" }[regra.tipo];
+  const candle = regra.candle === "fechado" ? "candle fechado" : "candle atual";
+  const numero = valor => Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (regra.tipo === "DIVERGENCIA_RSI") return `Divergência de ${regra.operador} do RSI ${regra.periodo} ${tempo} (${candle})`;
+  if (regra.operador === "acima_d") return `último cruzamento ${tempo} de K com D para cima (StochRSI ${regra.periodo}, ${candle})`;
+  if (["cruza_acima", "cruza_abaixo"].includes(regra.operador)) {
+    const direcao = regra.operador === "cruza_acima" ? "cima" : "baixo";
+    return `K cruza D para ${direcao} no ${tempo} (StochRSI ${regra.periodo}, ${candle})`;
+  }
+  const condicao = regra.operador === "between" ? `entre ${numero(regra.min)} e ${numero(regra.max)}`
+    : { sobe: "subindo", cai: "caindo" }[regra.operador]
+      || `${{ gt: ">", gte: "≥", lt: "<", lte: "≤" }[regra.operador]} ${numero(regra.valor)}`;
+  return `${indicador} ${regra.periodo} ${tempo} ${condicao} (${candle})`;
+}
+
 function textoValidade(regra) {
   return regra.confirmada_em
     ? ` — confirmada em ${regra.confirmada_em.split("-").reverse().join("/")}, vale ${regra.validade_semanas} semanas` : "";
@@ -63,7 +85,7 @@ function encadearEtapas(etapas) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { encadearEtapas, lerResultadosEstrategias, descreverGatilho };
+  module.exports = { encadearEtapas, lerResultadosEstrategias, descreverGatilho, descreverRegra };
 }
 
 function lerResultadosEstrategias(linha) {
@@ -109,7 +131,6 @@ function renderizarResultadosEstrategias(resultados, config) {
     ${encadearEtapas(resultado.etapas).map(({ etapa, bloqueadaPor }, indice) => `<div class="etapa-estrategia">
       <strong>${bloqueadaPor ? "🔒" : etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪"}
       ${escaparEstrategia(etapa.nome)}${indice === resultado.etapas.length - 1 ? " (gatilho)" : ""}${bloqueadaPor ? ` — aguarda ${escaparEstrategia(bloqueadaPor)}` : ""}</strong>
-      <p>${escaparEstrategia(etapa.descricao)} Exemplo: ${escaparEstrategia(etapa.exemplo)}</p>
       <ul>${renderizarResultadoRegra(etapa.resultado)}</ul>
     </div>`).join("")}
   </details>`;

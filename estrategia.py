@@ -33,6 +33,59 @@ def encadear_etapas(etapas):
     return cadeia
 
 
+def _numero(valor, casas=2):
+    texto = f"{float(valor):,.{casas}f}".rstrip("0").rstrip(".")
+    return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def descrever_regra(regra, aninhado=False):
+    """Texto gerado a partir da regra, igual ao descreverRegra de estrategias_ui.js."""
+    if regra.get("tipo") == "grupo":
+        conectivo = " e " if regra["modo"] == "e" else " ou "
+        texto = conectivo.join(descrever_regra(item, True) for item in regra["condicoes"])
+        return f"({texto})" if aninhado and len(regra["condicoes"]) > 1 else texto
+    tipo, operador, periodo = regra["tipo"], regra["operador"], regra["periodo"]
+    tempo = {"1d": "diário", "1wk": "semanal", "1mo": "mensal"}[regra["tempo"]]
+    candle = "candle fechado" if regra["candle"] == "fechado" else "candle atual"
+    if tipo == "DIVERGENCIA_RSI":
+        return f"Divergência de {operador} do RSI {periodo} {tempo} ({candle})"
+    if operador == "acima_d":
+        return f"último cruzamento {tempo} de K com D para cima (StochRSI {periodo}, {candle})"
+    if operador in ("cruza_acima", "cruza_abaixo"):
+        direcao = "cima" if operador == "cruza_acima" else "baixo"
+        return f"K cruza D para {direcao} no {tempo} (StochRSI {periodo}, {candle})"
+    indicador = {"RSI": "RSI", "SRSI_K": "StochRSI K", "SRSI_D": "StochRSI D"}[tipo]
+    if operador == "between":
+        condicao = f"entre {_numero(regra['min'])} e {_numero(regra['max'])}"
+    elif operador in ("sobe", "cai"):
+        condicao = "subindo" if operador == "sobe" else "caindo"
+    else:
+        simbolo = {"gt": ">", "gte": "≥", "lt": "<", "lte": "≤"}[operador]
+        condicao = f"{simbolo} {_numero(regra['valor'])}"
+    return f"{indicador} {periodo} {tempo} {condicao} ({candle})"
+
+
+def descrever_resultado(resultado):
+    """Linhas com cada etapa e os valores atuais das condições, para o alerta."""
+    def folhas(regra):
+        icone = {True: "✅", False: "❌"}.get(regra.get("atendida"), "⚪")
+        if regra.get("tipo") == "grupo":
+            return [linha for item in regra["condicoes"] for linha in folhas(item)]
+        valor = regra.get("valor_atual")
+        atual = f" → {_numero(valor, 1)}" if isinstance(valor, Real) and not isinstance(valor, bool) else ""
+        if regra["operador"] == "acima_d" and atual:
+            atual = f" → K {_numero(valor, 1)}"
+        return [f"  {icone} {descrever_regra(regra)}{atual}"]
+
+    linhas = []
+    for etapa, _ in encadear_etapas(resultado["etapas"]):
+        confirmada = etapa["resultado"].get("confirmada_em")
+        validade = f" (confirmada em {'/'.join(reversed(confirmada.split('-')))})" if confirmada else ""
+        linhas.append(f"{etapa['nome']}{validade}:")
+        linhas.extend(folhas(etapa["resultado"]))
+    return "\n".join(linhas)
+
+
 def _folhas(regra):
     if regra.get("tipo") == "grupo":
         return [folha for item in regra["condicoes"] for folha in _folhas(item)]
@@ -99,11 +152,8 @@ def validar_estrategias(perfis):
         if not isinstance(etapas, list) or not etapas:
             raise ValueError("A estratégia deve ter ao menos uma etapa de gatilho.")
         for etapa in etapas:
-            if not isinstance(etapa, dict) or any(
-                not isinstance(etapa.get(campo), str) or not etapa[campo].strip()
-                for campo in ("nome", "descricao", "exemplo")
-            ):
-                raise ValueError("Cada etapa deve ter nome, explicação e exemplo.")
+            if not isinstance(etapa, dict) or not isinstance(etapa.get("nome"), str) or not etapa["nome"].strip():
+                raise ValueError("Cada etapa deve ter um nome.")
             validar_regra(etapa.get("regra"))
             if "validade_semanas" in etapa:
                 semanas = etapa["validade_semanas"]
@@ -213,8 +263,7 @@ def avaliar_estrategias(perfis, obter_serie, detectar_divergencia, suavizacao=(3
         if not perfil["ativa"]:
             continue
         etapas = [
-            {**{campo: etapa[campo] for campo in ("nome", "descricao", "exemplo")},
-             "resultado": avaliar_regra(etapa["regra"])}
+            {"nome": etapa["nome"], "resultado": avaliar_regra(etapa["regra"])}
             for etapa in perfil["etapas"]
         ]
         cadeia = [etapa for etapa, _ in encadear_etapas(perfil["etapas"])]

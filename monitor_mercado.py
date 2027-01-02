@@ -22,7 +22,7 @@ from ta.momentum import StochRSIIndicator, RSIIndicator
 from ta.trend import EMAIndicator
 from bs4 import BeautifulSoup
 from painel_cache import hash_config_geracao, hash_busca, ler_config, painel_compativel, registrar_painel
-from estrategia import validar_estrategias, avaliar_estrategias, encadear_etapas
+from estrategia import validar_estrategias, avaliar_estrategias, encadear_etapas, descrever_regra, descrever_resultado
 from backtest import executar_backtest
 from agente import Agente
 
@@ -2895,6 +2895,7 @@ def avaliar_ativo_mtf(
                 f"{referencia}"
                 f"Ativo: {info['nome']} | Cotação: {preco_fmt}\n"
                 f"{perfil['mensagem']}\n"
+                f"{descrever_resultado(resultado)}\n"
                 "Agente: sem bloqueio quantitativo; valide os fatores qualitativos manualmente."
             )
             enviados = set(estados.get(chave_alerta, []))
@@ -4336,7 +4337,7 @@ def formatar_estrategias_markdown(valor):
             atendida = etapa["resultado"]["atendida"]
             icone = "🔒" if bloqueada_por else "✅" if atendida is True else "❌" if atendida is False else "⚪"
             texto = f"{icone} {etapa['nome']}"
-            ajuda = f"{etapa['descricao']} Exemplo: {etapa['exemplo']}"
+            ajuda = descrever_regra(etapa["resultado"])
             confirmada = etapa["resultado"].get("confirmada_em")
             if confirmada:
                 ajuda = f"Confirmada em {'/'.join(reversed(confirmada.split('-')))}. {ajuda}"

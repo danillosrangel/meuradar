@@ -299,11 +299,9 @@ function renderizarEtapasBacktest(etapas) {
   return `<div class="etapas-backtest">${encadearEtapas(etapas).map(({ etapa, bloqueadaPor }, indice) => {
     const estado = bloqueadaPor ? "🔒" : etapa.resultado.atendida === true ? "✅" : etapa.resultado.atendida === false ? "❌" : "⚪";
     const aguarda = bloqueadaPor ? ` — aguarda ${escaparEstrategia(bloqueadaPor)}` : "";
-    const detalhes = [etapa.descricao, etapa.exemplo ? `Exemplo: ${etapa.exemplo}` : "", detalhesRegraBacktest(etapa.resultado)]
-      .filter(Boolean).join("\n");
+    const detalhes = detalhesRegraBacktest(etapa.resultado);
     return `<details class="etapa-backtest">
       <summary title="${escaparEstrategia(detalhes)}">${estado} ${escaparEstrategia(etapa.nome)}${indice === etapas.length - 1 ? " (gatilho)" : ""}${aguarda}</summary>
-      <p>${escaparEstrategia(etapa.descricao)} ${etapa.exemplo ? `Exemplo: ${escaparEstrategia(etapa.exemplo)}` : ""}</p>
       <ul>${renderizarResultadoRegra(etapa.resultado)}</ul>
     </details>`;
   }).join("")}</div><p class="etapas-ajuda">Passe o mouse ou selecione uma condição para ver detalhes.</p>`;

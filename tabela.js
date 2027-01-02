@@ -372,7 +372,7 @@ function renderizarLegenda(config) {
   const estrategias = ativas.map(perfil => `<div class="card legenda-estrategia">
     <a href="estrategia.html?id=${encodeURIComponent(perfil.id)}"><strong>${escaparHtml(perfil.nome)}</strong></a>
     <ol>${encadearEtapas(perfil.etapas).map(({ etapa }, i) =>
-      `<li title="${escaparHtml(etapa.exemplo)}">${escaparHtml(etapa.nome)}${i === perfil.etapas.length - 1 ? " 🚀 (gatilho)" : ""}</li>`).join("")}</ol>
+      `<li title="${escaparHtml(descreverRegra(etapa.regra))}">${escaparHtml(etapa.nome)}${i === perfil.etapas.length - 1 ? " 🚀 (gatilho)" : ""}</li>`).join("")}</ol>
   </div>`).join("");
 
   const simbolos = ["✅ atendido", "❌ não atendido", "⚪ sem histórico", "🔒 aguarda a etapa do tempo gráfico maior", "🚀 gatilho de compra ativo"];

@@ -2,7 +2,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "r_1798900000000_rsis",
+      "revisao": "r_1798914232998_5mca98ex",
       "nome": "RSIs",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -44,7 +44,7 @@
             "tempo": "1wk",
             "candle": "fechado",
             "operador": "lt",
-            "valor": 40
+            "valor": 20
           }
         },
         {

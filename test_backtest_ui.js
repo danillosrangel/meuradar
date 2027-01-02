@@ -359,6 +359,21 @@ test("desenha os indicadores por tempo gráfico, com o semanal visível", () => 
   assert.match(comSinal, /D: 40 · Sinal confirmado<\/title>/);
 });
 
+test("mostra valores atuais e cruzamentos do StochRSI, ignorando empates", () => {
+  const precos = ["01", "02", "03", "04", "05"].map(dia => ({ data: `2024-01-${dia}` }));
+  const html = contexto.renderizarIndicadoresBacktest([{
+    tempo: "1wk", periodo: 14, candle: "fechado", rsi: [40, 41, 42, 43, 44.5],
+    k: [10, 30, 20, 15, 35], d: [20, 20, 20, 25, 25], limites_rsi: [], limites_srsi: []
+  }], precos, [0, 4]);
+  assert.match(html, /Atual em 05\/01\/2024: RSI <b>44,5<\/b>/);
+  assert.match(html, /K <b>35<\/b> · D <b>25<\/b> · K acima do D/);
+  assert.match(html, /semanal de K para cima do D: 05\/01\/2024/);
+  assert.match(html, /semanal de K para baixo do D: 04\/01\/2024/);
+  assert.equal(html.match(/class="grafico-cruzamento-cima"/g).length, 2);
+  assert.equal(html.match(/class="grafico-cruzamento-baixo"/g).length, 1);
+  assert.match(html, /04\/01\/2024 · K: 15 · D: 25 · StochRSI semanal: K cruzou D para baixo/);
+});
+
 test("mostra condições compactas com detalhes de grupos no mouse e na expansão", () => {
   const etapas = [{
     nome: "Filtro <teste>",

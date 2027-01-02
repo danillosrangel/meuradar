@@ -466,6 +466,19 @@ function linkEtapaEstocastico(perfil, tempo) {
   return etapa < 0 ? "" : `estrategia.html?id=${encodeURIComponent(perfil.id)}&etapa=${etapa}`;
 }
 
+function calcularCruzamentos(k, d) {
+  const eventos = [];
+  let acima = null;
+  k.forEach((valor, indice) => {
+    // Empate não é cruzamento: mantém o lado anterior.
+    if (!Number.isFinite(valor) || !Number.isFinite(d[indice]) || valor === d[indice]) return;
+    const agora = valor > d[indice];
+    if (acima !== null && agora !== acima) eventos.push({ indice, direcao: agora ? "cima" : "baixo" });
+    acima = agora;
+  });
+  return eventos;
+}
+
 function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [], perfil = null) {
   if (!indicadores?.length) {
     return "<p>Execute o teste novamente para ver os indicadores da estratégia.</p>";
@@ -484,7 +497,21 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" stroke="${cor}" class="grafico-marca-liberacao"/>` : ""
   ).join("")}</g>`).join("");
   const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
-  const painel = (nome, linhas, limites, link = "", ponto = null) => {
+  const resumoAtual = (linhas, tempo, cruzamentos) => {
+    const valores = linhas.map(({ nome, valores: serie }) => `${nome} <b>${numero(serie[ultimo])}</b>`).join(" · ");
+    const atual = `Atual em ${formatarDataGrafico(precos[ultimo].data)}: ${valores}`;
+    if (!cruzamentos) return `<p class="grafico-indicador-atual">${atual}</p>`;
+    const [k, d] = linhas.map(linha => linha.valores[ultimo]);
+    const lado = !Number.isFinite(k) || !Number.isFinite(d) ? "" : k > d ? " · K acima do D" : k < d ? " · K abaixo do D" : " · K igual ao D";
+    const nomeTempo = { "1mo": "mensal", "1wk": "semanal", "1d": "diário" }[tempo] || tempo;
+    const recentes = [["cima", "▲"], ["baixo", "▼"]].map(([direcao, icone]) => {
+      const evento = cruzamentos.filter(item => item.direcao === direcao).pop();
+      return `<span class="cruzamento-${direcao}">${icone} Último cruzamento ${nomeTempo} de K para ${direcao} do D: ${evento
+        ? formatarDataGrafico(precos[evento.indice].data) : "nenhum no período"}</span>`;
+    }).join("");
+    return `<p class="grafico-indicador-atual">${atual}${lado}</p><p class="grafico-indicador-atual">${recentes}</p>`;
+  };
+  const painel = (nome, linhas, limites, tempo, link = "", ponto = null) => {
     if (!linhas.some(({ valores }) => valores.some(Number.isFinite))) {
       return `<p class="grafico-indicador-nome">${nome}: histórico insuficiente.</p>`;
     }
@@ -499,12 +526,22 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       .filter(({ gatilho, indice }) => gatilho && Number.isFinite(valores[indice]))
       .map(({ indice }) => `<circle cx="${x(indice)}" cy="${y(valores[indice])}" r="3.5" class="grafico-ponto-gatilho" pointer-events="none"/>`)
     ).join("");
-    const leituras = renderizarLeituras(exibidos, x, altura, indice => {
+    const cruzamentos = linhas.length === 2 ? calcularCruzamentos(linhas[0].valores, linhas[1].valores) : null;
+    const marcasCruzamento = (cruzamentos || []).map(({ indice, direcao }) => {
+      const cima = direcao === "cima";
+      const base = y(linhas[0].valores[indice]) + (cima ? 10 : -10);
+      return `<path d="M ${x(indice)} ${base + (cima ? -7 : 7)} L ${x(indice) - 3.5} ${base} h 7 Z" class="grafico-cruzamento-${direcao}" pointer-events="none"/>`;
+    }).join("");
+    // Inclui os dias de cruzamento para que a leitura no mouse os descreva.
+    const posicoes = [...new Set([...exibidos, ...(cruzamentos || []).map(item => item.indice)])].sort((a, b) => a - b);
+    const leituras = renderizarLeituras(posicoes, x, altura, indice => {
+      const cruzamento = cruzamentos?.find(item => item.indice === indice);
+      const cruzou = cruzamento ? ` · ${textoCruzamento({ tempo, direcao: cruzamento.direcao })}` : "";
       const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
       const sinal = precos[indice].compra ? " · Compra" : precos[indice].gatilho ? " · Sinal confirmado" : "";
       const liberado = (precos[indice].liberacoes || []).filter(nivel => niveis[nivel])
         .map(nivel => ` · Liberação: ${niveis[nivel].nome}`).join("");
-      return `${formatarDataGrafico(precos[indice].data)} · ${valores}${liberado}${sinal}`;
+      return `${formatarDataGrafico(precos[indice].data)} · ${valores}${cruzou}${liberado}${sinal}`;
     }, link ? ponto : null);
     const eixo = renderizarEixoDatas(precos.map(item => item.data), x, y(100), y(0));
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
@@ -512,7 +549,8 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       ? ` <a class="grafico-editar" href="${escaparEstrategia(link)}">Ajustar pré-requisito</a>` : "";
     const alvo = link ? ` data-editar-estrategia="${escaparEstrategia(link)}" class="grafico-editavel"` : "";
     return `<p class="grafico-indicador-nome">${nome} ${legenda}${editar}</p>
-      <svg${alvo} viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${liberacoes}${marcas}${polilinhas}${pontos}${leituras}</svg>`;
+      ${resumoAtual(linhas, tempo, cruzamentos)}
+      <svg${alvo} viewBox="0 0 ${largura} ${altura + 18}" role="img" aria-label="${nome}">${eixo}${grade}${liberacoes}${marcas}${polilinhas}${marcasCruzamento}${pontos}${leituras}</svg>`;
   };
   const tempos = [["1mo", "Mensal"], ["1wk", "Semanal"], ["1d", "Diário"]]
     .filter(([tempo]) => indicadores.some(item => item.tempo === tempo));
@@ -525,11 +563,11 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       .filter(item => item.tempo === tempo).map(item => {
         const formacao = tempo !== "1d" && item.candle === "atual" ? " (em formação)" : "";
         return (item.rsi ? painel(`RSI ${item.periodo}${formacao}`,
-          [{ nome: "RSI", valores: item.rsi, cor: "#a371f7" }], item.limites_rsi) : "") +
+          [{ nome: "RSI", valores: item.rsi, cor: "#a371f7" }], item.limites_rsi, tempo) : "") +
           (item.k ? painel(`StochRSI ${item.periodo}${formacao}`, [
             { nome: "K", valores: item.k, cor: "#2f81f7" },
             { nome: "D", valores: item.d, cor: "#f0883e" }
-          ], item.limites_srsi, linkEtapaEstocastico(perfil, tempo), indice => {
+          ], item.limites_srsi, tempo, linkEtapaEstocastico(perfil, tempo), indice => {
             const parametros = new URLSearchParams({ tempo, data: precos[indice].data });
             for (const [nome, valores] of [["k", item.k], ["d", item.d], ["rsi", item.rsi]]) {
               if (Number.isFinite(valores?.[indice])) parametros.set(nome, valores[indice]);

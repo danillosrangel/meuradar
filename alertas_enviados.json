@@ -5,10 +5,7 @@
   ],
   "ALERTAS_ESTRATEGIAS": {
     "rsi_srsi_mtf": {
-      "_revisao": "confluencia_acumulacao_11",
-      "Cripto:ZEC": [
-        "6269306667"
-      ]
+      "_revisao": "confluencia_acumulacao_12"
     },
     "divergencia_rsi_mtf": {
       "_revisao": "divergencia_alta_1"

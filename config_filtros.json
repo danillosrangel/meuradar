@@ -794,7 +794,7 @@
           }
         },
         "Liquidez": {
-          "exibir": false,
+          "exibir": true,
           "filtro": {
             "ativo": true,
             "operador": "gte",

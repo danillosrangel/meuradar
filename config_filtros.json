@@ -746,7 +746,7 @@
         "valor": 13.75,
         "data_referencia": "2027-01-02",
         "direcao": "em queda",
-        "valor_12m": 15,
+        "valor_12m": 15.0,
         "tendencia_12m": "em queda"
       },
       "fed_funds": {

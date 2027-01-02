@@ -5,6 +5,7 @@ import re
 import csv
 import math
 import string
+import copy
 from functools import lru_cache
 from html import escape
 from numbers import Real
@@ -41,7 +42,7 @@ def link_pagina_ativo(classe, ticker):
     return f"{LINK_PAINEL}ativo.html?{parametros}"
 
 
-ARQUIVO_CONFIG = "config_filtros.json"
+ARQUIVO_CONFIG = os.environ.get("MONITOR_CONFIG", "config_filtros.json")
 ARQUIVO_HISTORICO = "alertas_enviados.json"
 DIR_CACHE_MERCADO = os.environ.get("MEURADAR_CACHE_DIR", ".market_cache")
 HEADERS_FUNDAMENTUS = {
@@ -3995,12 +3996,7 @@ def carregar_registros_desatualizados(classes):
         registro for registro in registros
         if str(registro.get("Versao_Liquidez")) in ("4", "4.0")
     ]
-    for registro in registros:
-        registro["Status"] = "Dados desatualizados"
-        registro["Detalhes_Status"] = ""
-        registro["Resultados_Estrategias"] = "[]"
-        registro["Agente_Decisao"] = "dados_desatualizados"
-        registro["Agente_Analise"] = ""
+    marcar_registros_desatualizados(registros)
     print(
         "Mercado fechado: preservando dados anteriores com liquidez compatível, "
         "marcados como desatualizados."
@@ -4008,7 +4004,30 @@ def carregar_registros_desatualizados(classes):
     return registros
 
 
-def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
+def marcar_registros_desatualizados(registros):
+    for registro in registros:
+        registro["Status"] = "Dados desatualizados"
+        registro["Detalhes_Status"] = ""
+        registro["Resultados_Estrategias"] = "[]"
+        registro["Agente_Decisao"] = "dados_desatualizados"
+        registro["Agente_Analise"] = ""
+
+
+def carregar_hash_avaliacao_b3():
+    if not os.path.exists("estado_painel.json"):
+        return None
+    try:
+        with open("estado_painel.json", encoding="utf-8") as arquivo:
+            estado = json.load(arquivo)
+        return estado.get("hash_avaliacao_b3")
+    except (OSError, ValueError, AttributeError) as erro:
+        print(f"Não foi possível ler o estado da avaliação da B3: {erro}")
+        return None
+
+
+def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto, estado_b3=None):
+    if estado_b3 is None:
+        estado_b3 = {"hash": carregar_hash_avaliacao_b3()}
     classes_b3 = {
         classe_id
         for classe_id, cfg in CONFIG_CLASSES.items()
@@ -4020,17 +4039,24 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
         perfil["ativa"] and perfil.get("confirmacao_gatilho", "horaria") == "fechamento"
         for perfil in CFG_CONFIG["estrategias"]
     )
-    if not pregao_aberto and not confirmar_fechamento:
+    mercado_fechado = not pregao_aberto and not confirmar_fechamento
+    hash_atual = hash_busca(CFG_CONFIG, AGENTE.config)
+    if mercado_fechado:
         cache = carregar_registros_cache_painel(classes_b3)
-        if cache is not None:
-            return cache
-        return carregar_registros_desatualizados(classes_b3)
+        anteriores = cache if cache is not None else carregar_registros_desatualizados(classes_b3)
+        classes_ausentes = classes_b3 - {item["Classe"] for item in anteriores}
+        if not classes_ausentes or estado_b3.get("hash") == hash_atual:
+            return anteriores
+        print("Mercado fechado: reavaliando classes sem resultados com os filtros atuais.")
+        historico = copy.deepcopy(historico)
 
     registros = []
     candidatos_universo = obter_universo_b3_dinamico()
     candidatos = []
     candidatos_vistos = set()
     for candidato in candidatos_universo:
+        if mercado_fechado and candidato[1] not in classes_ausentes:
+            continue
         chave = (candidato[0], candidato[1])
         if chave not in candidatos_vistos:
             candidatos.append(candidato)
@@ -4039,6 +4065,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
     falhas_processamento = 0
     historicos_por_ticker = {}
     historicos_validos = set()
+    classes_com_historico = set()
 
     def numero(texto):
         if texto is None or str(texto).strip() in ("", "—", "-"):
@@ -4071,6 +4098,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             if df_dia is None or len(df_dia) < 2:
                 continue
             historicos_validos.add(ticker)
+            classes_com_historico.add(categoria)
             df_sem = df_dia.resample("W-FRI").last().dropna(subset=["Close"])
             ticker_limpo = ticker.replace(".SA", "")
             info = {
@@ -4120,7 +4148,7 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             f"Nenhum histórico da B3 pôde ser processado entre {len(candidatos)} candidatos; "
             "o painel não será atualizado com dados vazios."
         )
-    return [
+    selecionados = [
         registro
         for classe_id, cfg in CONFIG_CLASSES.items()
         if classe_id in classes_b3
@@ -4130,6 +4158,15 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto):
             cfg.get("ranking", []),
         )
     ]
+    if mercado_fechado:
+        marcar_registros_desatualizados(selecionados)
+        selecionados = anteriores + selecionados
+    classes_sem_historico = {candidato[1] for candidato in candidatos} - classes_com_historico
+    if not falhas_processamento and not classes_sem_historico:
+        estado_b3["hash"] = hash_atual
+    else:
+        print("A avaliação da B3 foi incompleta; classes ausentes serão reavaliadas.")
+    return selecionados
 
 
 def metadados_indicador(classe_id, identificador, incluir_parametros=False):
@@ -4461,7 +4498,10 @@ def main():
     pregao_aberto = (agora_br.weekday() < 5) and (10 <= agora_br.hour < 18)
 
     dados_cripto = coletar_e_alertar_criptos(historico, hoje_str, hora_atual)
-    dados_b3 = coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto)
+    estado_b3 = {"hash": carregar_hash_avaliacao_b3()}
+    dados_b3 = coletar_e_alertar_b3(
+        historico, hoje_str, hora_atual, pregao_aberto, estado_b3
+    )
     dados_americanas = coletar_e_alertar_acoes_americanas(
         historico, hoje_str, hora_atual
     )
@@ -4476,7 +4516,7 @@ def main():
         hoje_str,
         hora_atual,
     )
-    registrar_painel(CFG_CONFIG)
+    registrar_painel(CFG_CONFIG, ".", estado_b3["hash"])
 
 
 def buscar_taxa_bcb(url):

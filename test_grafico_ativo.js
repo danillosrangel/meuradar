@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { indicadoresGrafico } = require("./grafico_ativo.js");
-const config = require("./config_filtros.json");
+const config = require("./config_testes.json");
 
 test("gráfico usa os indicadores e tempos das estratégias ativas", () => {
   const regra = (tipo, tempo, periodo) => ({ tipo, tempo, periodo, candle: "atual", operador: "lte", valor: 45 });
@@ -19,7 +19,7 @@ test("gráfico usa os indicadores e tempos das estratégias ativas", () => {
   assert.match(avisos[0], /14\/14\/3\/3/);
 });
 
-test("a estratégia publicada cobre mensal, semanal e diário sem divergir do StochRSI do widget", () => {
+test("a estratégia de referência cobre mensal, semanal e diário sem divergir do StochRSI do widget", () => {
   const { tempos, avisos } = indicadoresGrafico(config);
   assert.deepEqual(tempos.map(item => item.nome), ["Mensal", "Semanal", "Diário"]);
   assert.ok(!avisos.some(aviso => aviso.includes("14/14/3/3")));

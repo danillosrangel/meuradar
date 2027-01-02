@@ -10,8 +10,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
-os.environ.setdefault("CHAT_ID", "0")
+import ambiente_testes
 
 import monitor_mercado as monitor
 

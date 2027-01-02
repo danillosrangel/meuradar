@@ -1,20 +1,18 @@
 import copy
 import json
-import os
 import unittest
 from unittest.mock import patch
 
 import pandas as pd
 
 import estrategias
-os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
-os.environ.setdefault("CHAT_ID", "0")
+import ambiente_testes
 import monitor_mercado as monitor
 
 
 class EstrategiasTests(unittest.TestCase):
     def setUp(self):
-        with open("config_filtros.json", encoding="utf-8") as arquivo:
+        with open(ambiente_testes.CONFIG_TESTES, encoding="utf-8") as arquivo:
             self.perfis = json.load(arquivo)["estrategias"]
 
     def test_perfil_inicial_e_valido(self):

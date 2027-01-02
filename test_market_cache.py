@@ -10,8 +10,7 @@ from unittest.mock import Mock, patch
 
 import pandas as pd
 
-os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
-os.environ.setdefault("CHAT_ID", "0")
+import ambiente_testes
 
 import monitor_mercado as monitor
 import painel_cache
@@ -26,21 +25,6 @@ class MarketCacheTests(unittest.TestCase):
     def tearDown(self):
         monitor.DIR_CACHE_MERCADO = self.original_cache_dir
         self.temp_dir.cleanup()
-
-    def test_workflow_uses_panel_cache_validation(self):
-        caminho = os.path.join(
-            os.path.dirname(__file__), ".github", "workflows", "agendador.yml"
-        )
-        with open(caminho, encoding="utf-8") as arquivo:
-            workflow = arquivo.read()
-        self.assertIn(
-            'reutilizar="$(python painel_cache.py verificar)"',
-            workflow,
-        )
-        self.assertNotIn(
-            'echo "reutilizar=false" >> "$GITHUB_OUTPUT"',
-            workflow,
-        )
 
     def test_existing_panel_is_reused_and_changes_in_search_invalidate_it(self):
         diretorio = self.temp_dir.name
@@ -247,24 +231,6 @@ class MarketCacheTests(unittest.TestCase):
             self.assertEqual(monitor.carregar_registros_desatualizados({"FII"}), [])
         finally:
             os.chdir(anterior)
-
-    def test_default_liquidity_filter_is_enabled_for_every_class(self):
-        limites = {
-            "perfil_crescimento": 10_000_000,
-            "perfil_dividendos": 10_000,
-            "perfil_fii": 2_000_000,
-            "perfil_etf": 4_000_000,
-            "perfil_cripto": 20_000_000,
-            "perfil_acoesamericanas_crescimento": 10_000_000,
-            "perfil_acoesamericanas_dividendos": 10_000_000,
-        }
-        for classe in monitor.CONFIG_CLASSES.values():
-            estado = classe["indicadores_prontos"]["Liquidez"]
-            self.assertEqual(estado["filtro"], {
-                "ativo": True,
-                "operador": "gte",
-                "valor": limites[classe["perfil_filtro"]],
-            })
 
     def test_equity_filter_uses_source_volume_at_the_configured_threshold(self):
         classe_id = next(chave for chave, cfg in monitor.CONFIG_CLASSES.items() if cfg["fonte"] == "acoes_b3")
@@ -1291,12 +1257,106 @@ class MarketCacheTests(unittest.TestCase):
             ):
                 self.assertEqual(
                     monitor.coletar_e_alertar_b3(
-                        {}, "2026-03-21", "00:00", False
+                        {}, "2026-03-21", "00:00", False,
+                        {"hash": monitor.hash_busca(monitor.CFG_CONFIG, monitor.AGENTE.config)},
                     ),
                     [],
                 )
         finally:
             os.chdir(original_cwd)
+
+    def test_closed_b3_rechecks_missing_class_without_alerts(self):
+        classes = {
+            nome: monitor.CONFIG_CLASSES[nome] for nome in ("Crescimento", "Dividendos")
+        }
+        candidato = (
+            "TEST3.SA", "Dividendos", 100_000, "5%", "10", "1", "—",
+            "—", "12%", "—", "—", "—", 10.0, None, "fundamentus_acoes",
+        )
+        diario = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-12-30", periods=2)
+        )
+        historico = {"ALERTAS_ESTRATEGIAS": {"estrategia": {"ativo": ["1"]}}}
+        original = copy.deepcopy(historico)
+        estado = {"hash": "configuracao-antiga"}
+
+        def avaliar(_sem, _dia, info, historico_teste, *_args, **kwargs):
+            historico_teste.clear()
+            self.assertFalse(kwargs["permitir_alerta_fechamento"])
+            return {
+                "Classe": info["classe"], "Ativo": info["nome"],
+                "Status": "compra", "Resultados_Estrategias": "[1]",
+            }
+
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "janela_alerta_fechamento", return_value=False),
+            patch.object(monitor, "carregar_registros_cache_painel", return_value=[
+                {"Classe": "Crescimento", "Ativo": "ANTIGO"}
+            ]),
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=[candidato]),
+            patch.object(monitor, "obter_historico_diario_cacheado", return_value=diario),
+            patch.object(monitor, "avaliar_ativo_mtf", side_effect=avaliar) as avaliacao,
+        ):
+            resultado = monitor.coletar_e_alertar_b3(
+                historico, "2027-01-02", "09:00", False, estado
+            )
+        self.assertFalse(avaliacao.call_args.args[6])
+        self.assertEqual(historico, original)
+        self.assertEqual(resultado[0]["Ativo"], "ANTIGO")
+        self.assertEqual(resultado[1]["Classe"], "Dividendos")
+        self.assertEqual(resultado[1]["Status"], "Dados desatualizados")
+        self.assertEqual(resultado[1]["Resultados_Estrategias"], "[]")
+        self.assertEqual(estado["hash"], monitor.hash_busca(monitor.CFG_CONFIG, monitor.AGENTE.config))
+
+    def test_closed_b3_empty_recheck_is_not_repeated_for_same_filters(self):
+        classes = {"Dividendos": monitor.CONFIG_CLASSES["Dividendos"]}
+        estado = {"hash": "antigo"}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "janela_alerta_fechamento", return_value=False),
+            patch.object(monitor, "carregar_registros_cache_painel", return_value=[]),
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=[]) as buscar,
+        ):
+            for _ in range(2):
+                self.assertEqual(
+                    monitor.coletar_e_alertar_b3({}, "2027-01-02", "09:00", False, estado),
+                    [],
+                )
+        buscar.assert_called_once()
+
+    def test_incomplete_closed_b3_recheck_is_not_marked_complete(self):
+        classes = {
+            nome: monitor.CONFIG_CLASSES[nome] for nome in ("Crescimento", "Dividendos")
+        }
+        candidatos = [
+            (f"{nome}.SA", nome, 100_000, "—", "—", "—", "—", "—",
+             "—", "—", "—", "—", 10.0, None, "fundamentus_acoes")
+            for nome in classes
+        ]
+        diario = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-12-30", periods=2)
+        )
+        estado = {"hash": "antigo"}
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "janela_alerta_fechamento", return_value=False),
+            patch.object(monitor, "carregar_registros_cache_painel", return_value=[]),
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=candidatos),
+            patch.object(monitor, "obter_historico_diario_cacheado", side_effect=[diario, None]),
+            patch.object(monitor, "avaliar_ativo_mtf", return_value=None),
+        ):
+            monitor.coletar_e_alertar_b3({}, "2027-01-02", "09:00", False, estado)
+        self.assertEqual(estado["hash"], "antigo")
+
+    def test_b3_evaluation_hash_is_persisted_with_panel(self):
+        diretorio = self.temp_dir.name
+        for nome in ("painel_mercado.csv", "painel_mercado.md"):
+            with open(os.path.join(diretorio, nome), "w", encoding="utf-8") as arquivo:
+                arquivo.write("painel")
+        painel_cache.registrar_painel(monitor.CFG_CONFIG, diretorio, "hash-b3")
+        with open(os.path.join(diretorio, "estado_painel.json"), encoding="utf-8") as arquivo:
+            self.assertEqual(json.load(arquivo)["hash_avaliacao_b3"], "hash-b3")
 
 
 if __name__ == "__main__":

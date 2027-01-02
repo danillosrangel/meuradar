@@ -121,13 +121,15 @@ def painel_compativel(config, diretorio="."):
         return False
 
 
-def registrar_painel(config, diretorio="."):
+def registrar_painel(config, diretorio=".", hash_avaliacao_b3=None):
     diretorio = Path(diretorio)
     estado = {
         "hash_busca": hash_busca(config, carregar_config_agente(diretorio)),
         "hash_csv": hash_arquivo(diretorio / "painel_mercado.csv"),
         "hash_markdown": hash_arquivo(diretorio / "painel_mercado.md"),
     }
+    if hash_avaliacao_b3 is not None:
+        estado["hash_avaliacao_b3"] = hash_avaliacao_b3
     # Publica o comprovante só depois de os dois arquivos terem sido gravados.
     temporario = None
     try:

@@ -1,0 +1,1888 @@
+{
+  "geral": {
+    "rsi_periodo": 14,
+    "k_suavizacao": 3,
+    "d_suavizacao": 3,
+    "limite_candidatos": 50
+  },
+  "cache_mercado": {
+    "dias_sem_historico": 30,
+    "dias_historico_curto": 7
+  },
+  "simulacao_acumulacao": {
+    "capital_inicial_brl": 10000,
+    "aporte_mensal_brl": 3000
+  },
+  "estrategias": [
+    {
+      "id": "rsi_srsi_mtf",
+      "revisao": "confluencia_acumulacao_12",
+      "nome": "Confluência multitemporal para acumulação",
+      "ativa": true,
+      "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
+      "mensagem": "Confluência mensal, semanal e diária confirmada; compra simulada na próxima abertura.",
+      "etapas": [
+        {
+          "nome": "Regime mensal",
+          "descricao": "Exige as duas condições em candle fechado: último cruzamento do StochRSI mensal para cima e K mensal até 30.",
+          "exemplo": "K cruzou D para cima e está em 22: libera o semanal e o diário. Em 45, ou com o último cruzamento para baixo, só monitora.",
+          "regra": {
+            "tipo": "grupo",
+            "modo": "e",
+            "condicoes": [
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "acima_d"
+              },
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1mo",
+                "candle": "fechado",
+                "operador": "lte",
+                "valor": 30
+              }
+            ]
+          }
+        },
+        {
+          "nome": "Correção semanal",
+          "descricao": "StochRSI K semanal menor que 40, em candle fechado.",
+          "exemplo": "K 32 no semanal libera o gatilho diário.",
+          "regra": {
+            "tipo": "SRSI_K",
+            "periodo": 14,
+            "tempo": "1wk",
+            "candle": "fechado",
+            "operador": "lt",
+            "valor": 40
+          }
+        },
+        {
+          "nome": "Gatilho diário",
+          "descricao": "RSI diário abaixo de 50 em alta, K diário até 45 e K cruzando D para cima no diário.",
+          "exemplo": "RSI diário sobe de 39 para 41 e K cruza D para cima no diário, em 30.",
+          "regra": {
+            "tipo": "grupo",
+            "modo": "e",
+            "condicoes": [
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "lte",
+                "valor": 45
+              },
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "lt",
+                "valor": 50
+              },
+              {
+                "tipo": "RSI",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "sobe"
+              },
+              {
+                "tipo": "SRSI_K",
+                "periodo": 14,
+                "tempo": "1d",
+                "candle": "atual",
+                "operador": "cruza_acima"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "divergencia_rsi_mtf",
+      "revisao": "divergencia_alta_1",
+      "nome": "Divergência de alta multitemporal",
+      "ativa": true,
+      "descricao": "Usa somente divergências de alta do RSI no mensal, no semanal e no diário, nessa ordem de dependência.",
+      "mensagem": "Divergências de alta mensal, semanal e diária confirmadas.",
+      "etapas": [
+        {
+          "nome": "Divergência mensal",
+          "descricao": "Divergência de alta do RSI no gráfico mensal, em candle fechado.",
+          "exemplo": "O preço mensal faz um fundo menor e o RSI mensal faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1mo",
+            "candle": "fechado",
+            "operador": "alta"
+          }
+        },
+        {
+          "nome": "Divergência semanal",
+          "descricao": "Divergência de alta do RSI no gráfico semanal, em candle fechado.",
+          "exemplo": "O preço semanal faz um fundo menor e o RSI semanal faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1wk",
+            "candle": "fechado",
+            "operador": "alta"
+          }
+        },
+        {
+          "nome": "Divergência diária",
+          "descricao": "Divergência de alta recente do RSI no gráfico diário, em candle fechado.",
+          "exemplo": "O preço diário faz um fundo menor e o RSI diário faz um fundo maior.",
+          "regra": {
+            "tipo": "DIVERGENCIA_RSI",
+            "periodo": 14,
+            "tempo": "1d",
+            "candle": "fechado",
+            "operador": "alta"
+          }
+        }
+      ]
+    }
+  ],
+  "sinais_entrada": {
+    "estrutura_mensal": {
+      "rsi_minimo": 45,
+      "srsi_k_maximo": 25,
+      "usar_divergencia": true
+    },
+    "oportunidade_semanal": {
+      "rsi_maximo": 35,
+      "rsi_fundo_minimo": 32,
+      "rsi_fundo_maximo": 50,
+      "usar_rsi": true,
+      "srsi_k_maximo": 20,
+      "usar_srsi": true,
+      "divergencias_aceitas": [
+        "1mo",
+        "1wk"
+      ]
+    },
+    "divergencia_rsi": {
+      "oscilador": "RSI",
+      "tipos_aceitos": [
+        "classica",
+        "oculta"
+      ],
+      "janela_por_tempo": {
+        "1mo": 36,
+        "1wk": 52,
+        "1d": 120
+      },
+      "ordem_pivo": 2,
+      "recencia_max_periodos_por_tempo": {
+        "1mo": 36,
+        "1wk": 52,
+        "1d": 2
+      },
+      "distancia_min_periodos": 3
+    },
+    "trava_diaria": {
+      "ativa": true,
+      "srsi_k_maximo": 80
+    },
+    "gatilho_diario": {
+      "srsi_k_maximo": 45,
+      "usar_cruzamento": true,
+      "usar_divergencia": true
+    },
+    "gatilho_semanal": {
+      "srsi_k_anterior_maximo": 25
+    },
+    "timeframes_fechados": [
+      "1mo",
+      "1wk"
+    ],
+    "rotulos": {
+      "sem_sinal": "Sem entrada",
+      "aguardando_gatilho": "⏳ PREPARADO",
+      "compra_mtf": "🚀 GATILHO ATIVO"
+    },
+    "mensagens": {
+      "faixa_indicador": "{rotulo} (valor {valor}): {explicacao}",
+      "divergencia": "Divergência {tipo} de {direcao} confirmada no RSI. {explicacao}",
+      "divergencias": {
+        "alta_classica": "Preço em fundo igual ou menor e RSI em fundo maior.",
+        "alta_oculta": "Preço em fundo maior e RSI em fundo menor.",
+        "baixa_classica": "Preço em topo igual ou maior e RSI em topo menor.",
+        "baixa_oculta": "Preço em topo menor e RSI em topo maior."
+      },
+      "cruzamento": "Último cruzamento no {tempo} {quando}: {explicacao}",
+      "cruzamentos": {
+        "alta": "K cruzou D para cima.",
+        "baixa": "K cruzou D para baixo.",
+        "sem_cruzamento": "Nenhum cruzamento encontrado no histórico disponível."
+      },
+      "cruzamento_agora": "neste candle",
+      "cruzamento_passado": "há {quantidade} {unidade}",
+      "status": {
+        "estado_preparado": "Pré-requisitos aprovados; aguardando um gatilho válido.",
+        "estado_compra": "Pré-requisitos aprovados e pelo menos um gatilho ativo.",
+        "filtros": "Filtros ativos da classe aprovados: {filtros}.",
+        "filtros_sem_dados": "Filtros ativos da classe aprovados.",
+        "filtros_vazios": "Nenhum filtro de classe ativo.",
+        "filtro": "{indicador}: valor {valor}; regra {regra}",
+        "filtro_com_preco": "{indicador}: valor {valor}; regra {regra}; preço {preco}",
+        "mensal": "Estrutura mensal aprovada: {motivos}. RSI {rsi_mensal}; K {k_mensal}.",
+        "semanal": "Oportunidade semanal aprovada: {motivos}. RSI {rsi_semanal}; K {k_semanal}.",
+        "trava": "Trava diária aprovada: K diário {k_diario} < {limite_trava}.",
+        "trava_desativada": "Trava diária desativada; K diário {k_diario}.",
+        "gatilho_ativo": "Gatilho ativo: {motivos}.",
+        "gatilho_aguardando": "Aguardando ignição semanal (K cruzando D para cima no semanal), cruzamento diário para cima em fundo semanal ou divergências semanal e diária. Semanal: K {k_semanal}, D {d_semanal}, RSI {rsi_semanal} e RSI anterior {rsi_semanal_anterior}. Diário: K {k_diario}, D {d_diario}. Divergências: semanal {div_semanal}; diária {div_diaria}.",
+        "mensal_rsi": "RSI {rsi_mensal} ≥ {limite_rsi_mensal}",
+        "mensal_srsi": "K {k_mensal} ≤ {limite_k_mensal}",
+        "mensal_divergencia": "divergência mensal {div_mensal}",
+        "semanal_div_mensal": "divergência mensal {div_mensal}",
+        "semanal_div_semanal": "divergência semanal {div_semanal}",
+        "semanal_rsi": "RSI semanal {rsi_semanal} ≤ {limite_rsi_semanal}",
+        "semanal_fundo": "K semanal {k_semanal} ≤ {limite_k_semanal} e RSI {rsi_semanal} entre {rsi_fundo_minimo} e {rsi_fundo_maximo}",
+        "gatilho_semanal": "ignição semanal (cruzamento semanal para cima): K anterior {k_semanal_anterior} ≤ D anterior {d_semanal_anterior} e ≤ {limite_k_anterior}, K {k_semanal} > D {d_semanal}, RSI {rsi_semanal} > anterior {rsi_semanal_anterior}",
+        "gatilho_diario": "cruzamento diário para cima: K anterior {k_diario_anterior} ≤ D anterior {d_diario_anterior}, K {k_diario} > D {d_diario} e ≤ {limite_k_diario}, K semanal {k_semanal} ≤ {limite_k_semanal}",
+        "gatilho_divergencia": "divergências semanal e diária: semanal {div_semanal}; diária {div_diaria}"
+      }
+    },
+    "colunas": {
+      "RSI_Dia": {
+        "rotulo": "RSI Diário",
+        "descricao": "RSI calculado com os fechamentos diários, apresentado para acompanhamento.",
+        "exemplo": "RSI diário 54 indica a força relativa atual.",
+        "numerico": true
+      },
+      "RSI_D_Media": {
+        "rotulo": "RSI Diário Média",
+        "descricao": "Média simples do RSI diário em 14 períodos, apresentada apenas para referência; não é critério de entrada.",
+        "exemplo": "A média não é utilizada como gatilho.",
+        "numerico": true
+      },
+      "SRSI_K_Dia": {
+        "rotulo": "StochRSI K Diário",
+        "descricao": "Linha K do StochRSI diário. É usada no cruzamento de compra e na trava contra esticamento.",
+        "exemplo": "K atual 32 acima de D atual 27, após K anterior <= D anterior, forma um cruzamento para cima no diário.",
+        "numerico": true
+      },
+      "SRSI_D_Dia": {
+        "rotulo": "StochRSI D Diário",
+        "descricao": "Linha D do StochRSI diário, média suavizada da linha K.",
+        "exemplo": "Se K atual = 32 e D atual = 27, K está acima de D.",
+        "numerico": true
+      },
+      "RSI_Sem": {
+        "rotulo": "RSI Semanal",
+        "descricao": "RSI semanal; o candle atual pode estar em formação. Valor <= 35 pode abrir a janela semanal.",
+        "exemplo": "RSI semanal 34 atende ao limite configurado se o critério RSI semanal estiver habilitado.",
+        "numerico": true
+      },
+      "SRSI_K_Sem": {
+        "rotulo": "StochRSI K Semanal",
+        "descricao": "Linha K do StochRSI semanal; o candle atual pode estar em formação.",
+        "exemplo": "K semanal 18 com RSI semanal entre 32 e 50 atende ao padrão de fundo.",
+        "numerico": true
+      },
+      "SRSI_D_Sem": {
+        "rotulo": "StochRSI D Semanal",
+        "descricao": "Linha D do StochRSI semanal, média suavizada da linha K; o candle atual pode estar em formação.",
+        "exemplo": "Se K semanal = 18 e D semanal = 30, K está na faixa baixa do StochRSI.",
+        "numerico": true
+      },
+      "RSI_Mes": {
+        "rotulo": "RSI Mensal",
+        "descricao": "RSI do último candle mensal fechado; RSI >= 45 aprova a estrutura macro.",
+        "exemplo": "RSI mensal 53 atende ao limite configurado de 50.",
+        "numerico": true
+      },
+      "SRSI_K_Mes": {
+        "rotulo": "StochRSI K Mensal",
+        "descricao": "Linha K do StochRSI mensal fechado, em escala de 0 a 100.",
+        "exemplo": "K mensal 18 está na faixa baixa definida para o StochRSI.",
+        "numerico": true
+      },
+      "SRSI_D_Mes": {
+        "rotulo": "StochRSI D Mensal",
+        "descricao": "Linha D do StochRSI mensal fechado, média suavizada da linha K.",
+        "exemplo": "Com K mensal 18 e D mensal 30, K está abaixo de D.",
+        "numerico": true
+      },
+      "Divergencia_Mes": {
+        "rotulo": "Divergência RSI Mensal",
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico mensal fechado.",
+        "exemplo": "Preço faz fundo igual ou mais baixo e RSI faz fundo mais alto: divergência clássica mensal."
+      },
+      "Divergencia_Sem": {
+        "rotulo": "Divergência RSI Semanal",
+        "descricao": "Divergência clássica ou oculta de alta confirmada entre fundos de preço e RSI no gráfico semanal fechado.",
+        "exemplo": "Preço faz fundo mais alto enquanto RSI faz fundo mais baixo: divergência oculta semanal."
+      },
+      "Divergencia_Dia": {
+        "rotulo": "Divergência RSI Diário",
+        "descricao": "Divergência de alta confirmada entre candles diários fechados; pode confirmar o gatilho diário após as etapas mensal e semanal.",
+        "exemplo": "Preço marca fundo igual ou mais baixo e RSI marca fundo mais alto."
+      },
+      "Tipo_FII": {
+        "rotulo": "Tipo de FII",
+        "descricao": "Classificação do fundo derivada do segmento informado pela fonte.",
+        "exemplo": "Logística → Tijolo; Títulos e Val. Mob. → Papel; Multicategoria → Híbrido."
+      }
+    },
+    "visualizacao_indicadores": {
+      "RSI": [
+        {
+          "maximo": 30,
+          "icone": "🔻",
+          "rotulo": "sobrevendido",
+          "explicacao": "Pressão vendedora elevada; pode ser uma região de atenção, mas não confirma reversão."
+        },
+        {
+          "maximo": 50,
+          "icone": "🟠",
+          "rotulo": "força fraca",
+          "explicacao": "Abaixo de 50, o momentum ainda não mostra predominância compradora."
+        },
+        {
+          "maximo": 70,
+          "icone": "🟢",
+          "rotulo": "força compradora",
+          "explicacao": "Acima de 50 e abaixo de 70, há momentum positivo sem leitura extrema."
+        },
+        {
+          "maximo": 100,
+          "icone": "🔥",
+          "rotulo": "sobrecomprado",
+          "explicacao": "Momentum elevado; avalie o risco de esticamento, sem tratar a leitura isolada como venda."
+        }
+      ],
+      "SRSI": [
+        {
+          "maximo": 20,
+          "icone": "🔻",
+          "rotulo": "sobrevendido",
+          "explicacao": "StochRSI em faixa baixa; aguarde confirmação de reação, pois sobrevenda isolada não é compra."
+        },
+        {
+          "maximo": 80,
+          "icone": "🟡",
+          "rotulo": "faixa intermediária",
+          "explicacao": "StochRSI fora dos extremos; observe a direção de K em relação a D."
+        },
+        {
+          "maximo": 100,
+          "icone": "🔥",
+          "rotulo": "esticado",
+          "explicacao": "StochRSI em faixa alta; a trava diária pode impedir uma nova entrada."
+        }
+      ]
+    }
+  },
+  "legendas_status": [
+    {
+      "selo": "⏳ PREPARADO",
+      "descricao": "Todos os pré-requisitos de uma estratégia estão atendidos; o gatilho final ainda não está ativo."
+    },
+    {
+      "selo": "🚀 GATILHO ATIVO",
+      "descricao": "Todos os pré-requisitos e o gatilho final de pelo menos uma estratégia ativa estão atendidos."
+    }
+  ],
+  "indicadores": {
+    "operadores": {
+      "gt": {
+        "rotulo": "Maior que",
+        "valores": 1
+      },
+      "gte": {
+        "rotulo": "Maior ou igual a",
+        "valores": 1
+      },
+      "lt": {
+        "rotulo": "Menor que",
+        "valores": 1
+      },
+      "lte": {
+        "rotulo": "Menor ou igual a",
+        "valores": 1
+      },
+      "between": {
+        "rotulo": "Entre",
+        "valores": 2
+      },
+      "eq": {
+        "rotulo": "Igual a",
+        "valores": 1
+      },
+      "neq": {
+        "rotulo": "Diferente de",
+        "valores": 1
+      },
+      "price_above": {
+        "rotulo": "Cotação acima do indicador",
+        "valores": 0
+      },
+      "price_below": {
+        "rotulo": "Cotação abaixo do indicador",
+        "valores": 0
+      }
+    },
+    "prontos": {
+      "Ativo": {
+        "rotulo": "Ativo",
+        "descricao": "Código do ativo no mercado de origem.",
+        "exemplo": "PETR4 na B3 ou BTC na Binance.",
+        "unidade": "",
+        "operadores": []
+      },
+      "Preco": {
+        "rotulo": "Preço",
+        "descricao": "Cotação mais recente disponível para o ativo.",
+        "exemplo": "Uma ação cotada a R$ 38,50 aparece como 38,50.",
+        "unidade_por_fonte": {
+          "acoes_b3": "R$",
+          "fii_b3": "R$",
+          "etf_b3": "R$",
+          "acoes_sp500": "US$",
+          "cripto_binance": "USDT"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Liquidez": {
+        "rotulo": "Volume financeiro diário",
+        "categoria": "fonte",
+        "descricao": "Volume financeiro informado ou estimado a partir dos dados de cada fonte, usado para selecionar os ativos mais negociados antes da análise.",
+        "exemplo": "R$ 5 milhões/dia indica movimento financeiro médio ou estimado de cinco milhões de reais por dia.",
+        "unidade_por_fonte": {
+          "acoes_b3": "R$/dia",
+          "fii_b3": "R$/dia",
+          "etf_b3": "R$/dia",
+          "acoes_sp500": "US$/dia",
+          "cripto_binance": "USDT/dia"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "DY": {
+        "rotulo": "Dividend Yield",
+        "descricao": "Dividendos distribuídos em relação ao preço atual do ativo.",
+        "exemplo": "DY de 6% representa dividendos equivalentes a 6% do preço no período usado pelo provedor.",
+        "unidade": "%",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "PL": {
+        "rotulo": "P/L",
+        "descricao": "Relação entre o preço da ação e o lucro por ação.",
+        "exemplo": "P/L de 10 significa preço equivalente a 10 vezes o lucro por ação.",
+        "unidade": "x",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "PVP": {
+        "rotulo": "P/VP",
+        "descricao": "Relação entre o preço da cota e seu valor patrimonial.",
+        "exemplo": "P/VP de 0,90 significa preço equivalente a 90% do valor patrimonial.",
+        "unidade": "x",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Vacancia": {
+        "rotulo": "Vacância",
+        "descricao": "Percentual da área imobiliária que está desocupada.",
+        "exemplo": "Vacância de 5% indica que 5% da área está desocupada.",
+        "unidade": "%",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Cresc_Receita": {
+        "rotulo": "Crescimento da receita",
+        "descricao": "Variação da receita usada pelo provedor da classe; para B3 é a média anual de cinco anos.",
+        "exemplo": "Crescimento de 10% indica aumento da receita conforme o período reportado pelo provedor.",
+        "unidade": "%",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "ROE": {
+        "rotulo": "ROE",
+        "descricao": "Retorno sobre o patrimônio líquido; mede a rentabilidade do capital próprio.",
+        "exemplo": "ROE de 15% representa R$ 15 de resultado para cada R$ 100 de patrimônio líquido.",
+        "unidade": "%",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Margem": {
+        "rotulo": "Margem líquida",
+        "descricao": "Percentual da receita que permanece como lucro líquido.",
+        "exemplo": "Margem de 12% significa R$ 12 de lucro líquido para cada R$ 100 de receita.",
+        "unidade": "%",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Div_PL": {
+        "rotulo": "Dívida/PL",
+        "descricao": "Relação entre a dívida e o patrimônio líquido.",
+        "exemplo": "Dívida/PL de 0,50 indica R$ 0,50 de dívida para cada R$ 1 de patrimônio líquido.",
+        "unidade": "x",
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Volume": {
+        "rotulo": "Volume negociado",
+        "descricao": "Volume financeiro negociado no período de referência.",
+        "exemplo": "USDT 5 milhões/24h significa esse valor negociado nas últimas 24 horas.",
+        "unidade_por_fonte": {
+          "cripto_binance": "USDT/24h"
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "Status": {
+        "rotulo": "Status",
+        "descricao": "Classificação técnica atual do ativo.",
+        "exemplo": "ENTRADA — SEMANAL indica que o gatilho semanal foi acionado.",
+        "unidade": "",
+        "operadores": []
+      }
+    },
+    "criados": {
+      "EMA": {
+        "rotulo": "EMA",
+        "descricao": "Média móvel exponencial que dá mais peso aos fechamentos recentes.",
+        "exemplo": "Se a EMA 200 diária vale R$ 30, a média ponderada dos últimos 200 fechamentos é R$ 30.",
+        "unidade": "moeda da cotação",
+        "unidade_por_fonte": {
+          "acoes_b3": "R$",
+          "fii_b3": "R$",
+          "etf_b3": "R$",
+          "acoes_sp500": "US$",
+          "cripto_binance": "USDT"
+        },
+        "periodo": {
+          "min": 1,
+          "max": 1000,
+          "padrao": 200
+        },
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "price_above",
+          "price_below"
+        ]
+      },
+      "RSI": {
+        "rotulo": "RSI",
+        "exibir_parametros_no_rotulo": false,
+        "descricao": "Oscilador de força relativa, em escala de 0 a 100.",
+        "exemplo": "RSI de 25 está próximo da faixa baixa; isoladamente, não confirma uma compra.",
+        "unidade": "0–100",
+        "periodo": {
+          "min": 2,
+          "max": 1000,
+          "padrao": 14
+        },
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      },
+      "SRSI": {
+        "rotulo": "SRSI",
+        "exibir_parametros_no_rotulo": false,
+        "descricao": "Stochastic RSI, que aplica um oscilador ao RSI e varia de 0 a 100.",
+        "exemplo": "K em 15 indica que o RSI está próximo da parte baixa de sua faixa recente.",
+        "unidade": "0–100",
+        "periodo": {
+          "min": 2,
+          "max": 1000,
+          "padrao": 14
+        },
+        "timeframes": {
+          "1d": {
+            "rotulo": "Diário",
+            "abreviatura": "D"
+          },
+          "1wk": {
+            "rotulo": "Semanal",
+            "abreviatura": "S"
+          },
+          "1mo": {
+            "rotulo": "Mensal",
+            "abreviatura": "M"
+          }
+        },
+        "operadores": [
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "eq",
+          "neq"
+        ]
+      }
+    }
+  },
+  "fontes_dados": {
+    "acoes_b3": {
+      "rotulo": "Ações brasileiras",
+      "estrategias": [
+        "crescimento",
+        "dividendos"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PL",
+        "PVP",
+        "Cresc_Receita",
+        "ROE",
+        "Margem",
+        "Div_PL"
+      ]
+    },
+    "fii_b3": {
+      "rotulo": "Fundos imobiliários",
+      "estrategias": [
+        "liquidez"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PVP",
+        "Vacancia"
+      ]
+    },
+    "etf_b3": {
+      "rotulo": "ETFs brasileiros",
+      "estrategias": [
+        "liquidez"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez"
+      ]
+    },
+    "cripto_binance": {
+      "rotulo": "Criptomoedas Binance",
+      "estrategias": [
+        "volume"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "Volume"
+      ]
+    },
+    "acoes_sp500": {
+      "rotulo": "Ações do S&P 500",
+      "estrategias": [
+        "crescimento",
+        "dividendos"
+      ],
+      "indicadores": [
+        "Preco",
+        "Liquidez",
+        "DY",
+        "PL",
+        "PVP",
+        "Cresc_Receita",
+        "ROE",
+        "Margem",
+        "Div_PL"
+      ]
+    }
+  },
+  "macro": {
+    "indicadores_juros": {
+      "selic": {
+        "rotulo": "Selic",
+        "unidade": "% a.a.",
+        "fonte": "BCB SGS 432",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json",
+        "valor": 13.75,
+        "data_referencia": "2027-01-02",
+        "direcao": "em queda"
+      },
+      "fed_funds": {
+        "rotulo": "Fed Funds efetiva",
+        "unidade": "% a.a.",
+        "fonte": "FRED FEDFUNDS",
+        "coluna_csv": "FEDFUNDS",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
+        "valor": 3.88,
+        "data_referencia": "2026-11-01",
+        "direcao": "em alta"
+      }
+    },
+    "cenario_juros": "Selic: 13,75 % a.a. (dados de 02/01/2027); Fed Funds efetiva: 3,88 % a.a. (dados de 01/11/2026).",
+    "foco_alocacao": "Trajetória recente: Selic em queda; Fed Funds em alta. Acompanhe esses movimentos como contexto macroeconômico; eles não alteram automaticamente os filtros.",
+    "decisao_juros": {
+      "Crescimento": "Selic: 13,75 % a.a. (em queda; dados de 02/01/2027). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Dividendos": "Selic: 13,75 % a.a. (em queda; dados de 02/01/2027). Informação macroeconômica; não é um sinal de compra isolado.",
+      "FII": "Selic: 13,75 % a.a. (em queda; dados de 02/01/2027). Informação macroeconômica; não é um sinal de compra isolado.",
+      "ETF": "Selic: 13,75 % a.a. (em queda; dados de 02/01/2027). Informação macroeconômica; não é um sinal de compra isolado.",
+      "Cripto": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "AcoesAmericanas_Crescimento": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado.",
+      "AcoesAmericanas_Dividendos": "Fed Funds efetiva: 3,88 % a.a. (em alta; dados de 01/11/2026). Informação macroeconômica; não é um sinal de compra isolado."
+    }
+  },
+  "alocacao_pilares": {
+    "Acoes": 25,
+    "FII": 25,
+    "ETF": 25,
+    "Cripto": 25
+  },
+  "perfis_filtros": {
+    "perfil_crescimento": {
+      "nome": "Crescimento — Receita e correção",
+      "fonte": "acoes_b3",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": false,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10000000
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 25
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Cresc_Receita": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "ROE": {
+          "exibir": false,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 12
+          }
+        },
+        "Margem": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "ema_1",
+          "tipo": "EMA",
+          "periodo": 200,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "price_above"
+          }
+        },
+        {
+          "id": "ema_2",
+          "tipo": "EMA",
+          "periodo": 200,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "price_above"
+          }
+        }
+      ]
+    },
+    "perfil_dividendos": {
+      "nome": "Dividendos — Renda e correção",
+      "fonte": "acoes_b3",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 6,
+            "max": 18
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 18
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 2.5
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 10
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 3.5
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    },
+    "perfil_fii": {
+      "nome": "FIIs — Desconto e correção",
+      "fonte": "fii_b3",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 2000000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 8,
+            "max": 16
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 0.45,
+            "max": 1.05
+          }
+        },
+        "Vacancia": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 12
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 28
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    },
+    "perfil_etf": {
+      "nome": "ETFs — Liquidez e correção",
+      "fonte": "etf_b3",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 4000000
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    },
+    "perfil_cripto": {
+      "nome": "Cripto — Liquidez e correção",
+      "fonte": "cripto_binance",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 20000000
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    },
+    "perfil_acoesamericanas_crescimento": {
+      "nome": "Ações americanas — Crescimento",
+      "fonte": "acoes_sp500",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10000000
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 25
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Cresc_Receita": {
+          "rotulo": "Crescimento da receita 1a",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 12
+          }
+        },
+        "Margem": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 3
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    },
+    "perfil_acoesamericanas_dividendos": {
+      "nome": "Ações americanas — Dividendos",
+      "fonte": "acoes_sp500",
+      "indicadores_prontos": {
+        "Preco": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gt",
+            "valor": 0
+          }
+        },
+        "Liquidez": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "gte",
+            "valor": 10000000
+          }
+        },
+        "DY": {
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "between",
+            "min": 2,
+            "max": 14
+          }
+        },
+        "PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 18
+          }
+        },
+        "PVP": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "between",
+            "min": 0.1,
+            "max": 2.5
+          }
+        },
+        "ROE": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "gte",
+            "valor": 10
+          }
+        },
+        "Div_PL": {
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 3.5
+          }
+        }
+      },
+      "indicadores_criados": [
+        {
+          "id": "rsi_1",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_1",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1wk",
+          "exibir": true,
+          "filtro": {
+            "ativo": true,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "rsi_3",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 35
+          }
+        },
+        {
+          "id": "srsi_3",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1mo",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "rsi_2",
+          "tipo": "RSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        },
+        {
+          "id": "srsi_2",
+          "tipo": "SRSI",
+          "periodo": 14,
+          "timeframe": "1d",
+          "exibir": true,
+          "filtro": {
+            "ativo": false,
+            "operador": "lte",
+            "valor": 20
+          }
+        }
+      ]
+    }
+  },
+  "classes": {
+    "Crescimento": {
+      "nome": "Ações de Crescimento",
+      "fonte": "acoes_b3",
+      "estrategia": "crescimento",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Venda com lucro: 15% IR (isento se vendas totais no mês <= R$ 20 mil). JCP: 15% na fonte.",
+      "perfil_filtro": "perfil_crescimento"
+    },
+    "Dividendos": {
+      "nome": "Ações de Dividendos",
+      "fonte": "acoes_b3",
+      "estrategia": "dividendos",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Venda com lucro: 15% IR (isento se vendas no mês <= R$ 20 mil). JCP: 15% na fonte.",
+      "perfil_filtro": "perfil_dividendos"
+    },
+    "FII": {
+      "nome": "Fundos Imobiliários",
+      "fonte": "fii_b3",
+      "estrategia": "liquidez",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "observacao": "No fallback da brapi, filtros fundamentalistas podem não ser verificados.",
+      "impostos": "Rendimentos mensais isentos de IR. Venda com lucro: 20% IR (sem isenção de R$ 20 mil).",
+      "perfil_filtro": "perfil_fii"
+    },
+    "ETF": {
+      "nome": "ETFs",
+      "fonte": "etf_b3",
+      "estrategia": "liquidez",
+      "moeda": "R$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Venda com lucro: 15% IR em ETFs de Ações (sem isenção) | 15% a 25% na fonte em ETFs de Renda Fixa.",
+      "perfil_filtro": "perfil_etf"
+    },
+    "Cripto": {
+      "nome": "Criptomoedas",
+      "fonte": "cripto_binance",
+      "estrategia": "volume",
+      "moeda": "USDT",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "Liquidez",
+          "direcao": "desc"
+        }
+      ],
+      "observacao": "Binance; exclui stablecoins e tokens alavancados.",
+      "impostos": "Corretora Nacional: 15% IR (isento se vendas no mês <= R$ 35 mil) | Exterior: 15% IR anual.",
+      "perfil_filtro": "perfil_cripto"
+    },
+    "AcoesAmericanas_Crescimento": {
+      "nome": "Ações Americanas de Crescimento",
+      "fonte": "acoes_sp500",
+      "estrategia": "crescimento",
+      "moeda": "US$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "Cresc_Receita",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.",
+      "perfil_filtro": "perfil_acoesamericanas_crescimento"
+    },
+    "AcoesAmericanas_Dividendos": {
+      "nome": "Ações Americanas de Dividendos",
+      "fonte": "acoes_sp500",
+      "estrategia": "dividendos",
+      "moeda": "US$",
+      "top_n": 15,
+      "ranking": [
+        {
+          "indicador": "DY",
+          "direcao": "desc"
+        },
+        {
+          "indicador": "ROE",
+          "direcao": "desc"
+        }
+      ],
+      "impostos": "Ações dos EUA: tributação conforme a legislação aplicável ao investidor brasileiro.",
+      "perfil_filtro": "perfil_acoesamericanas_dividendos"
+    }
+  }
+}

@@ -10,8 +10,7 @@ import pandas as pd
 from backtest import executar_backtest, simular_acumulacao
 import estrategias
 
-os.environ.setdefault("TELEGRAM_TOKEN", "test-token")
-os.environ.setdefault("CHAT_ID", "0")
+import ambiente_testes
 import monitor_mercado as monitor
 
 

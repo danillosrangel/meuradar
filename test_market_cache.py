@@ -250,13 +250,20 @@ class MarketCacheTests(unittest.TestCase):
 
     def test_default_liquidity_filter_is_enabled_for_every_class(self):
         limites = {
-            "acoes_b3": 10_000_000, "fii_b3": 2_000_000, "etf_b3": 4_000_000,
-            "acoes_sp500": 10_000_000, "cripto_binance": 20_000_000,
+            "perfil_crescimento": 10_000_000,
+            "perfil_dividendos": 10_000,
+            "perfil_fii": 2_000_000,
+            "perfil_etf": 4_000_000,
+            "perfil_cripto": 20_000_000,
+            "perfil_acoesamericanas_crescimento": 10_000_000,
+            "perfil_acoesamericanas_dividendos": 10_000_000,
         }
         for classe in monitor.CONFIG_CLASSES.values():
             estado = classe["indicadores_prontos"]["Liquidez"]
             self.assertEqual(estado["filtro"], {
-                "ativo": True, "operador": "gte", "valor": limites[classe["fonte"]]
+                "ativo": True,
+                "operador": "gte",
+                "valor": limites[classe["perfil_filtro"]],
             })
 
     def test_equity_filter_uses_source_volume_at_the_configured_threshold(self):

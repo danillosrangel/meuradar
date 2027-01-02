@@ -192,6 +192,16 @@ function iniciarBacktestAtivo(container, fonte, ticker, config, ativo = {}, opco
         console.error("Não foi possível salvar o backtest no navegador.", erro);
         status.textContent += ` Não foi possível salvar o resultado neste navegador: ${erro.message}`;
       }
+      if (typeof salvarResultadoTeste === "function") {
+        try {
+          salvarResultadoTeste(fonte, ticker, perfil, backtest, armazenamento());
+          await opcoes.aoTestar?.();
+          status.textContent += " Situação atualizada no painel, no ativo e nas estratégias deste navegador.";
+        } catch (erro) {
+          console.error("Não foi possível atualizar o painel com o teste.", erro);
+          status.textContent += ` Não foi possível atualizar o painel: ${erro.message}`;
+        }
+      }
     } catch (erro) {
       console.error("Erro ao executar o backtest sob demanda.", erro);
       status.textContent = `Não foi possível executar o backtest: ${erro.message}`;
@@ -439,11 +449,12 @@ function renderizarEixoDatas(datas, x, topo, base) {
   ).join("");
 }
 
-function renderizarLeituras(indices, x, altura, descrever) {
+function renderizarLeituras(indices, x, altura, descrever, ponto = null) {
   return indices.map((indice, posicao) => {
     const inicio = posicao ? (x(indices[posicao - 1]) + x(indice)) / 2 : x(indice);
     const fim = posicao < indices.length - 1 ? (x(indice) + x(indices[posicao + 1])) / 2 : x(indice);
-    return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"><title>${escaparEstrategia(descrever(indice))}</title></rect>`;
+    const dados = ponto ? ` data-ponto="${escaparEstrategia(ponto(indice))}"` : "";
+    return `<rect x="${inicio}" y="0" width="${fim - inicio}" height="${altura}" fill="transparent"${dados}><title>${escaparEstrategia(descrever(indice))}</title></rect>`;
   }).join("");
 }
 
@@ -473,7 +484,7 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       ? `<line x1="${x(indice)}" y1="${y(100)}" x2="${x(indice)}" y2="${y(0)}" stroke="${cor}" class="grafico-marca-liberacao"/>` : ""
   ).join("")}</g>`).join("");
   const numero = valor => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—";
-  const painel = (nome, linhas, limites, link = "") => {
+  const painel = (nome, linhas, limites, link = "", ponto = null) => {
     if (!linhas.some(({ valores }) => valores.some(Number.isFinite))) {
       return `<p class="grafico-indicador-nome">${nome}: histórico insuficiente.</p>`;
     }
@@ -486,7 +497,7 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
     ).join("");
     const pontos = linhas.flatMap(({ valores }) => sinais
       .filter(({ gatilho, indice }) => gatilho && Number.isFinite(valores[indice]))
-      .map(({ indice }) => `<circle cx="${x(indice)}" cy="${y(valores[indice])}" r="3.5" class="grafico-ponto-gatilho"/>`)
+      .map(({ indice }) => `<circle cx="${x(indice)}" cy="${y(valores[indice])}" r="3.5" class="grafico-ponto-gatilho" pointer-events="none"/>`)
     ).join("");
     const leituras = renderizarLeituras(exibidos, x, altura, indice => {
       const valores = linhas.map(linha => `${linha.nome}: ${numero(linha.valores[indice])}`).join(" · ");
@@ -494,7 +505,7 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
       const liberado = (precos[indice].liberacoes || []).filter(nivel => niveis[nivel])
         .map(nivel => ` · Liberação: ${niveis[nivel].nome}`).join("");
       return `${formatarDataGrafico(precos[indice].data)} · ${valores}${liberado}${sinal}`;
-    });
+    }, link ? ponto : null);
     const eixo = renderizarEixoDatas(precos.map(item => item.data), x, y(100), y(0));
     const legenda = linhas.map(({ nome: linha, cor }) => `<i style="color:${cor}">${linha}</i>`).join(" ");
     const editar = link
@@ -518,7 +529,13 @@ function renderizarIndicadoresBacktest(indicadores, precos, exibidos, niveis = [
           (item.k ? painel(`StochRSI ${item.periodo}${formacao}`, [
             { nome: "K", valores: item.k, cor: "#2f81f7" },
             { nome: "D", valores: item.d, cor: "#f0883e" }
-          ], item.limites_srsi, linkEtapaEstocastico(perfil, tempo)) : "");
+          ], item.limites_srsi, linkEtapaEstocastico(perfil, tempo), indice => {
+            const parametros = new URLSearchParams({ tempo, data: precos[indice].data });
+            for (const [nome, valores] of [["k", item.k], ["d", item.d], ["rsi", item.rsi]]) {
+              if (Number.isFinite(valores?.[indice])) parametros.set(nome, valores[indice]);
+            }
+            return parametros.toString();
+          }) : "");
       }).join("")}</div>`
   ).join("");
   return `<div class="grafico-indicadores"><div class="grafico-indicadores-tempos" role="group" aria-label="Tempo dos indicadores">Indicadores ${botoes}</div>${paineis}</div>`;
@@ -665,7 +682,8 @@ function instalarDicasGrafico(container) {
       }
       const editavel = evento.target.closest("[data-editar-estrategia]");
       if (editavel) {
-        location.href = editavel.getAttribute("data-editar-estrategia");
+        const leitura = evento.target.closest("[data-ponto]")?.getAttribute("data-ponto");
+        location.href = editavel.getAttribute("data-editar-estrategia") + (leitura ? `&${leitura}` : "");
         return;
       }
       const ponto = evento.target.closest("[data-detalhes]");

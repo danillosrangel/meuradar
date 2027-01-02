@@ -4,11 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Detalhes do ativo — Radar de Mercado</title>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
+  <script src="resultados_teste.js?v=1"></script>
   <script src="indicadores.js?v=2"></script>
-  <script src="estrategias_ui.js?v=9"></script>
+  <script src="estrategias_ui.js?v=10"></script>
   <script src="backtest.js?v=13"></script>
-  <script src="backtest_ui.js?v=19"></script>
+  <script src="backtest_ui.js?v=20"></script>
   <script src="grafico_ativo.js?v=7"></script>
   <style>
     body { max-width: none; }
@@ -164,7 +165,8 @@
         mostrarDados(dadosIniciais);
         const areaBacktest = document.getElementById("backtest");
         areaBacktest.innerHTML = renderizarBacktest(config, classe.fonte);
-        iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config, ativo, { atualizarDados });
+        iniciarBacktestAtivo(areaBacktest, classe.fonte, ticker, config, ativo,
+          { atualizarDados, aoTestar: atualizarDados });
         const simbolo = classe.fonte === "cripto_binance" ? `BINANCE:${ticker}USDT`
           : classe.fonte === "acoes_sp500" ? ticker : `BMFBOVESPA:${ticker.replace(/\.SA$/i, "")}`;
         document.getElementById("link-grafico").href =
@@ -183,8 +185,13 @@
         const atualizados = perfisAtivos.every(perfil => resultados.some(
           resultado => resultado.id === perfil.id && resultado.revisao === perfil.revisao
         ));
-        document.getElementById("estado").textContent = ativo.Status === "Dados desatualizados" || !atualizados
-          ? "Dados desatualizados; aguardando nova varredura." : "Dados da última varredura.";
+        const dataDados = /^\d{4}-/.test(ativo.Data_Dados || "")
+          ? ` Cotações até ${formatarMomento(ativo.Data_Dados)}.` : "";
+        document.getElementById("estado").textContent = ativo.Teste_Em
+          ? `Atualizado pelo seu teste em ${new Date(ativo.Teste_Em).toLocaleString("pt-BR")}.${dataDados}`
+          : ativo.Status === "Dados desatualizados" || !atualizados
+            ? "Dados desatualizados; use “Testar estratégia” ou aguarde a próxima varredura."
+            : `Dados da última varredura.${dataDados}`;
         const linha = (nome, valor, descricao = "") => `<dt>${escaparEstrategia(nome)}</dt><dd${descricao ? ` title="${escaparEstrategia(descricao)}"` : ""}>${escaparEstrategia(valor || "—")}</dd>`;
         const valorTotal = obterValorTotalExibicao(ativo, config, classeId);
         document.getElementById("informacoes").innerHTML =

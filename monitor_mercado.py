@@ -2965,6 +2965,8 @@ def avaliar_ativo_mtf(
         ),
         "Parametros_Liquidez": info.get("origem_volume", ""),
         "Versao_Liquidez": 4,
+        "Avaliado_Em": momento,
+        "Data_Dados": pd.Timestamp(df_dia.index[-1]).date().isoformat(),
         "_ranking": {**valores_prontos, **valores_criados},
     }
     for indicador in cfg_classe.get("indicadores_criados", []):
@@ -3647,13 +3649,29 @@ def coletar_e_alertar_acoes_americanas(historico, hoje_str, hora_atual):
         for perfil in CFG_CONFIG["estrategias"]
     )
     hoje_ny = agora_ny.strftime("%Y-%m-%d")
-    if not mercado_aberto and not confirmar_fechamento:
-        cache = carregar_registros_cache_painel(
-            {classe_id for classe_id, _ in classes}
+    if mercado_aberto or confirmar_fechamento:
+        return _varrer_acoes_americanas(
+            classes, historico, hoje_str, hora_atual, hoje_ny,
+            mercado_aberto, confirmar_fechamento,
         )
-        if cache is not None:
-            return cache
-        return carregar_registros_desatualizados({classe_id for classe_id, _ in classes})
+    ids_classes = {classe_id for classe_id, _ in classes}
+    cache = carregar_registros_cache_painel(ids_classes)
+    if cache is not None and not tem_registros_desatualizados(cache):
+        return cache
+    print("Mercado fechado: reavaliando as estratégias com o último fechamento.")
+    try:
+        return _varrer_acoes_americanas(
+            classes, historico_sem_alertas(historico), hoje_str, hora_atual, hoje_ny,
+            False, False,
+        )
+    except Exception as erro:
+        print(f"Reavaliação do S&P 500 indisponível: {erro}")
+        return carregar_registros_desatualizados(ids_classes)
+
+
+def _varrer_acoes_americanas(
+    classes, historico, hoje_str, hora_atual, hoje_ny, mercado_aberto, confirmar_fechamento,
+):
     simbolos = obter_constituintes_sp500()
     # Um histórico ausente ou curto não deve causar novas consultas de fundamentos.
     simbolos = [
@@ -4003,6 +4021,18 @@ def carregar_registros_cache_painel(classes):
     ).to_dict("records")
 
 
+def tem_registros_desatualizados(registros):
+    return any(registro.get("Status") == "Dados desatualizados" for registro in registros)
+
+
+def historico_sem_alertas(historico):
+    """Cópia para reavaliar fora do pregão, mantendo apenas o registro de ativações."""
+    copia = copy.deepcopy(historico)
+    if "ATIVACOES" in historico:
+        copia["ATIVACOES"] = historico["ATIVACOES"]
+    return copia
+
+
 def carregar_registros_desatualizados(classes):
     if not os.path.exists("painel_mercado.csv"):
         print("Mercado fechado e nenhum painel anterior disponível.")
@@ -4064,20 +4094,31 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto, estado_
     mercado_fechado = not pregao_aberto and not confirmar_fechamento
     hash_atual = hash_busca(CFG_CONFIG, AGENTE.config)
     if mercado_fechado:
+        # Fora do pregão o último fechamento é o dado atual: reavalia o que estiver velho, sem alertas.
         cache = carregar_registros_cache_painel(classes_b3)
-        anteriores = cache if cache is not None else carregar_registros_desatualizados(classes_b3)
-        classes_ausentes = classes_b3 - {item["Classe"] for item in anteriores}
-        if not classes_ausentes or estado_b3.get("hash") == hash_atual:
+        reaproveitar = cache is not None and not tem_registros_desatualizados(cache)
+        anteriores = cache if reaproveitar else carregar_registros_desatualizados(classes_b3)
+        classes_avaliar = (
+            classes_b3 - {item["Classe"] for item in anteriores}
+            if reaproveitar else classes_b3
+        )
+        if reaproveitar and (not classes_avaliar or estado_b3.get("hash") == hash_atual):
             return anteriores
-        print("Mercado fechado: reavaliando classes sem resultados com os filtros atuais.")
-        historico = copy.deepcopy(historico)
+        print("Mercado fechado: reavaliando as estratégias com o último fechamento.")
+        historico = historico_sem_alertas(historico)
 
     registros = []
-    candidatos_universo = obter_universo_b3_dinamico()
+    try:
+        candidatos_universo = obter_universo_b3_dinamico()
+    except Exception as erro:
+        if not mercado_fechado:
+            raise
+        print(f"Universo da B3 indisponível com o mercado fechado: {erro}")
+        return anteriores
     candidatos = []
     candidatos_vistos = set()
     for candidato in candidatos_universo:
-        if mercado_fechado and candidato[1] not in classes_ausentes:
+        if mercado_fechado and candidato[1] not in classes_avaliar:
             continue
         chave = (candidato[0], candidato[1])
         if chave not in candidatos_vistos:
@@ -4166,6 +4207,10 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto, estado_
             falhas_processamento += 1
             print(f"Erro B3 {ticker}: {erro}")
     if candidatos and (falhas_processamento == len(candidatos) or not historicos_validos):
+        if mercado_fechado and anteriores:
+            print("Nenhum histórico da B3 disponível com o mercado fechado; mantendo o painel anterior.")
+            marcar_registros_desatualizados(anteriores)
+            return anteriores
         raise RuntimeError(
             f"Nenhum histórico da B3 pôde ser processado entre {len(candidatos)} candidatos; "
             "o painel não será atualizado com dados vazios."
@@ -4181,8 +4226,19 @@ def coletar_e_alertar_b3(historico, hoje_str, hora_atual, pregao_aberto, estado_
         )
     ]
     if mercado_fechado:
-        marcar_registros_desatualizados(selecionados)
-        selecionados = anteriores + selecionados
+        if reaproveitar:
+            selecionados = anteriores + selecionados
+        else:
+            sem_historico = {
+                (candidato[1], candidato[0].replace(".SA", ""))
+                for candidato in candidatos if candidato[0] not in historicos_validos
+            }
+            preservados = [
+                item for item in anteriores
+                if (item["Classe"], item["Ativo"]) in sem_historico
+            ]
+            marcar_registros_desatualizados(preservados)
+            selecionados = selecionados + preservados
     classes_sem_historico = {candidato[1] for candidato in candidatos} - classes_com_historico
     if not falhas_processamento and not classes_sem_historico:
         estado_b3["hash"] = hash_atual
@@ -4318,6 +4374,8 @@ def salvar_painel_e_resumo(registros, historico, hoje_str, hora_atual):
         "Backtest_Erro",
         "Parametros_Liquidez",
         "Versao_Liquidez",
+        "Avaliado_Em",
+        "Data_Dados",
         "Status",
     ]
     df_painel = pd.DataFrame(registros).reindex(columns=colunas)

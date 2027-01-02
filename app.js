@@ -196,6 +196,7 @@ async function carregarDadosRadar({ publicado = false } = {}) {
   config.estrategias = (await respEstrategias.json()).estrategias;
   const csvTexto = await respCsv.text();
   const ativos = parseCsvNativo(csvTexto);
+  if (typeof aplicarResultadosTeste === "function") aplicarResultadosTeste(ativos, config);
 
   return { config, ativos };
 }

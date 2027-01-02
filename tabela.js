@@ -130,8 +130,10 @@ function estrategiasUsam(config, predicado) {
 
 function renderizarCelulaStatus(linha, config) {
   const status = linha.Status && linha.Status !== "—" ? linha.Status : "";
-  const desatualizado = status === "Dados desatualizados"
-    ? '<p class="estado-bloqueado">⚠️ Dados desatualizados: situação da última varredura válida.</p>' : "";
+  const desatualizado = linha.Teste_Em
+    ? `<p class="nota">🧪 Atualizado pelo seu teste em ${escaparHtml(new Date(linha.Teste_Em).toLocaleString("pt-BR"))}.</p>`
+    : status === "Dados desatualizados"
+      ? '<p class="estado-bloqueado">⚠️ Dados desatualizados: situação da última varredura válida.</p>' : "";
   if (!linha.Resultados_Estrategias || linha.Resultados_Estrategias === "—") {
     return `<td>${desatualizado || "Aguardando varredura das estratégias."}</td>`;
   }

@@ -62,7 +62,9 @@ function encadearEtapas(etapas) {
   });
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { encadearEtapas };
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { encadearEtapas, lerResultadosEstrategias, descreverGatilho };
+}
 
 function lerResultadosEstrategias(linha) {
   if (!linha.Resultados_Estrategias || linha.Resultados_Estrategias === "—") return [];

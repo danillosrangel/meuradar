@@ -63,14 +63,19 @@
   <div class="legenda-box" id="legenda-box"></div>
   <div id="tabelas-container"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
+  <script src="resultados_teste.js?v=1"></script>
   <script src="indicadores.js?v=2"></script>
-  <script src="estrategias_ui.js?v=9"></script>
-  <script src="tabela.js?v=2"></script>
+  <script src="estrategias_ui.js?v=10"></script>
+  <script src="tabela.js?v=3"></script>
   <script>
     injetarBaseUI("radar");
     document.body.classList.add("radar-page");
     iniciarRadar();
+    // Teste de estratégia feito em outra aba.
+    window.addEventListener("storage", evento => {
+      if (evento.key === CHAVE_TESTES) location.reload();
+    });
   </script>
 </body>
 </html>

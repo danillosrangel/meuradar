@@ -16,6 +16,11 @@
     details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
     details .campo { margin-bottom: 8px; }
     .como-funciona { margin: 18px 0; }
+    .ativos-estrategia { display: grid; gap: 10px; margin-top: 18px; }
+    .ativos-estrategia[hidden] { display: none; }
+    .tabela-rolagem { max-height: 480px; overflow: auto; }
+    .tabela-rolagem table { width: 100%; }
+    .aviso-ponto { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent-2); border-radius: 4px; background: var(--card-2); }
     .como-funciona ul { padding-left: 20px; line-height: 1.6; color: var(--muted); }
   </style>
 </head>
@@ -34,6 +39,7 @@
       <span id="status-estrategias" role="status" aria-live="polite"></span>
     </div>
   </form>
+  <section class="card ativos-estrategia" id="ativos-estrategia" aria-live="polite" hidden></section>
   <section class="card como-funciona">
     <h2>📖 Como funcionam as estratégias</h2>
     <ul>
@@ -46,23 +52,55 @@
     </ul>
   </section>
 
-  <script src="app.js?v=8"></script>
-  <script src="estrategias_ui.js?v=9"></script>
-  <script src="editor_estrategias.js?v=1"></script>
+  <script src="app.js?v=9"></script>
+  <script src="resultados_teste.js?v=1"></script>
+  <script src="estrategias_ui.js?v=10"></script>
+  <script src="editor_estrategias.js?v=2"></script>
+  <script src="ativos_estrategia.js?v=1"></script>
   <script>
     injetarBaseUI("estrategias");
     let configEstrategias = null;
+    let ativosPainel = [];
+    let perfilListado = null;
+    let filtroGatilho = null;
 
-    async function carregarEditor(selecao) {
+    function mostrarAtivosEstrategia(perfilEditado = { id: perfilListado }) {
+      const area = document.getElementById("ativos-estrategia");
+      if (perfilEditado?.id !== perfilListado) filtroGatilho = null;
+      perfilListado = perfilEditado?.id ?? null;
+      const salvo = configEstrategias.estrategias.find(item => item.id === perfilListado);
+      area.hidden = !perfilEditado;
+      area.innerHTML = renderizarAtivosEstrategia(ativosPainel, configEstrategias, salvo, filtroGatilho);
+    }
+
+    async function carregarEditor() {
       const status = document.getElementById("status-estrategias");
       try {
-        configEstrategias = (await carregarDadosRadar()).config;
+        ({ config: configEstrategias, ativos: ativosPainel } = await carregarDadosRadar());
         const parametros = new URLSearchParams(window.location.search);
         const etapa = Number.parseInt(parametros.get("etapa"), 10);
+        aoRenderizarEditor = mostrarAtivosEstrategia;
         instalarEditorEstrategias(() => configEstrategias, async novaConfig => {
+          const id = perfilListado;
           configEstrategias = novaConfig;
-          iniciarEditorEstrategias(configEstrategias, selecao);
-        }, selecao || { id: parametros.get("id"), etapa });
+          iniciarEditorEstrategias(configEstrategias, { id });
+        }, { id: parametros.get("id"), etapa, ponto: lerPontoGrafico(parametros) });
+        document.getElementById("ativos-estrategia").addEventListener("click", evento => {
+          const botao = evento.target.closest("[data-filtro-gatilho]");
+          if (!botao) return;
+          filtroGatilho = botao.dataset.filtroGatilho;
+          mostrarAtivosEstrategia();
+        });
+        // Testes feitos em outra aba atualizam a lista sem perder a edição.
+        window.addEventListener("storage", async evento => {
+          if (evento.key !== CHAVE_TESTES) return;
+          try {
+            ativosPainel = (await carregarDadosRadar()).ativos;
+            mostrarAtivosEstrategia();
+          } catch (erro) {
+            console.error("Erro ao atualizar os ativos.", erro);
+          }
+        });
         document.getElementById("adicionar-estrategia").disabled = false;
         document.getElementById("salvar-estrategias").disabled = false;
       } catch (erro) {

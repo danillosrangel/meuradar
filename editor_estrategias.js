@@ -14,6 +14,45 @@ const ROTULOS_OPERADORES = {
 let estrategiasEdicao = [];
 let estrategiaSelecionada = 0;
 let etapaSelecionada = 0;
+let avisoPonto = null;
+let aoRenderizarEditor = null;
+
+// Ajusta os limites numéricos da etapa aos valores do ponto clicado no gráfico.
+function aplicarPontoNaRegra(regra, ponto, mudancas = []) {
+  if (regra.tipo === "grupo") {
+    regra.condicoes.forEach(filho => aplicarPontoNaRegra(filho, ponto, mudancas));
+    return mudancas;
+  }
+  const valor = { SRSI_K: ponto.k, SRSI_D: ponto.d, RSI: ponto.rsi }[regra.tipo];
+  if (regra.tempo !== ponto.tempo || !Number.isFinite(valor) || !["gt", "gte", "lt", "lte"].includes(regra.operador)) {
+    return mudancas;
+  }
+  // Arredonda para o lado que mantém o próprio ponto dentro da condição.
+  const novo = regra.operador.startsWith("l")
+    ? Math.min(100, regra.operador === "lt" ? Math.floor(valor) + 1 : Math.ceil(valor))
+    : Math.max(0, regra.operador === "gt" ? Math.ceil(valor) - 1 : Math.floor(valor));
+  mudancas.push(`${TIPOS_REGRAS[regra.tipo].rotulo}: ${regra.valor} → ${novo}`);
+  regra.valor = novo;
+  return mudancas;
+}
+
+function lerPontoGrafico(parametros) {
+  const data = parametros.get("data");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data || "")) return null;
+  const numero = nome => parametros.has(nome) ? Number(parametros.get(nome)) : NaN;
+  return { data, tempo: parametros.get("tempo"), k: numero("k"), d: numero("d"), rsi: numero("rsi") };
+}
+
+function textoAvisoPonto(ponto, mudancas) {
+  const tempos = { "1mo": "mensal", "1wk": "semanal", "1d": "diário" };
+  const valores = [["StochRSI K", ponto.k], ["StochRSI D", ponto.d], ["RSI", ponto.rsi]]
+    .filter(([, valor]) => Number.isFinite(valor))
+    .map(([nome, valor]) => `${nome} ${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`).join(" · ");
+  const origem = `Ponto de ${ponto.data.split("-").reverse().join("/")} (${tempos[ponto.tempo] || ponto.tempo}): ${valores}.`;
+  return mudancas.length
+    ? `${origem} Limites preenchidos: ${mudancas.join("; ")}. Revise e salve para aplicar.`
+    : `${origem} Esta etapa não tem limite numérico nesse tempo gráfico para preencher.`;
+}
 
 function opcoesEstrategia(opcoes, selecionada) {
   return Object.entries(opcoes).map(([valor, rotulo]) =>
@@ -87,6 +126,7 @@ function renderizarEditorEstrategias() {
   limitarSelecao();
   const container = document.getElementById("editor-estrategias");
   const perfil = estrategiasEdicao[estrategiaSelecionada];
+  aoRenderizarEditor?.(perfil);
   if (!perfil) {
     container.innerHTML = '<p class="nota">Nenhuma estratégia. Crie uma nova.</p>';
     return;
@@ -103,6 +143,8 @@ function renderizarEditorEstrategias() {
   const etapa = perfil.etapas[j];
   const painelEtapa = etapa ? `<section class="card">
       <h3>${nomeEtapa(j)}</h3>
+      ${avisoPonto?.perfil === perfil.id && avisoPonto.etapa === j
+    ? `<p class="aviso-ponto" role="status">${escaparEstrategia(avisoPonto.texto)}</p>` : ""}
       ${renderizarEditorRegra(etapa.regra, `${i}.etapas.${j}.regra`)}
       ${permiteValidade(etapa.regra)
     ? campoDeslizante(`${i}.etapas.${j}`, "validade_semanas", etapa.validade_semanas || 1, "Validade após confirmar (semanas)", 1, 52)
@@ -132,11 +174,19 @@ function renderizarEditorEstrategias() {
     ${painelEtapa}`;
 }
 
-function iniciarEditorEstrategias(config, { id, etapa } = {}) {
+function iniciarEditorEstrategias(config, { id, etapa, ponto } = {}) {
   estrategiasEdicao = JSON.parse(JSON.stringify(config.estrategias || []));
   const indice = estrategiasEdicao.findIndex(perfil => perfil.id === id);
   estrategiaSelecionada = indice >= 0 ? indice : 0;
   etapaSelecionada = indice >= 0 && Number.isInteger(etapa) ? etapa : 0;
+  avisoPonto = null;
+  const alvo = indice >= 0 ? estrategiasEdicao[indice].etapas[etapaSelecionada] : null;
+  if (ponto && alvo) {
+    avisoPonto = {
+      perfil: id, etapa: etapaSelecionada,
+      texto: textoAvisoPonto(ponto, aplicarPontoNaRegra(alvo.regra, ponto))
+    };
+  }
   renderizarEditorEstrategias();
 }
 

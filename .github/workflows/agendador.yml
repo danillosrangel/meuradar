@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [config_filtros.json, estrategias.json, agente.py, agente_config.json, agente.html, index.html, filtros.html, filtros.js, estrategia.html, editor_estrategias.js, carteira.html, carteira.js, app.js, indicadores.js, tema.css, tabela.js, ativo.html, estrategias_ui.js, backtest.js, backtest_ui.js, grafico_ativo.js, estrategia.py, painel_cache.py, backtest.py, monitor_mercado.py]
+    paths: [config_filtros.json, estrategias.json, agente.py, agente_config.json, agente.html, index.html, filtros.html, filtros.js, estrategia.html, editor_estrategias.js, carteira.html, carteira.js, app.js, indicadores.js, tema.css, tabela.js, ativo.html, estrategias_ui.js, backtest.js, backtest_ui.js, grafico_ativo.js, resultados_teste.js, ativos_estrategia.js, estrategia.py, painel_cache.py, backtest.py, monitor_mercado.py]
 
 permissions:
   contents: write
@@ -64,7 +64,7 @@ jobs:
         run: |
           python -m py_compile monitor_mercado.py painel_cache.py estrategia.py backtest.py agente.py
           python -m unittest discover -s . -p 'test_*.py'
-          node --test test_csv_parser.js test_config_save.js test_backtest.js test_backtest_ui.js test_tabela_filtros.js test_ativo_liquidez.js test_grafico_ativo.js
+          node --test test_csv_parser.js test_config_save.js test_backtest.js test_backtest_ui.js test_tabela_filtros.js test_ativo_liquidez.js test_grafico_ativo.js test_resultados_teste.js
 
       - name: Rodar varredura de mercado
         if: steps.painel.outputs.reutilizar != 'true'

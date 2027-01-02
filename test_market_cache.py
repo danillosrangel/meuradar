@@ -1332,9 +1332,43 @@ class MarketCacheTests(unittest.TestCase):
         self.assertEqual(historico, original)
         self.assertEqual(resultado[0]["Ativo"], "ANTIGO")
         self.assertEqual(resultado[1]["Classe"], "Dividendos")
-        self.assertEqual(resultado[1]["Status"], "Dados desatualizados")
+        self.assertEqual(resultado[1]["Status"], "compra")
         self.assertEqual(resultado[1]["Resultados_Estrategias"], "[1]")
         self.assertEqual(estado["hash"], monitor.hash_busca(monitor.CFG_CONFIG, monitor.AGENTE.config))
+
+    def test_closed_b3_reevaluates_stale_panel_and_keeps_only_failed_assets_stale(self):
+        classes = {"Dividendos": monitor.CONFIG_CLASSES["Dividendos"]}
+        candidatos = [
+            (f"{nome}.SA", "Dividendos", 100_000, "—", "—", "—", "—", "—",
+             "—", "—", "—", "—", 10.0, None, "fundamentus_acoes")
+            for nome in ("OK3", "FALHA3")
+        ]
+        diario = pd.DataFrame(
+            {"Close": [10.0, 11.0]}, index=pd.date_range("2026-12-30", periods=2)
+        )
+        velhos = [
+            {"Classe": "Dividendos", "Ativo": nome, "Status": "Dados desatualizados"}
+            for nome in ("OK3", "FALHA3")
+        ]
+        with (
+            patch.object(monitor, "CONFIG_CLASSES", classes),
+            patch.object(monitor, "janela_alerta_fechamento", return_value=False),
+            patch.object(monitor, "carregar_registros_cache_painel", return_value=velhos),
+            patch.object(monitor, "carregar_registros_desatualizados", return_value=velhos),
+            patch.object(monitor, "obter_universo_b3_dinamico", return_value=candidatos),
+            patch.object(monitor, "obter_historico_diario_cacheado", side_effect=[diario, None]),
+            patch.object(monitor, "avaliar_ativo_mtf", return_value={
+                "Classe": "Dividendos", "Ativo": "OK3", "Status": "compra",
+            }),
+        ):
+            resultado = monitor.coletar_e_alertar_b3(
+                {}, "2027-01-02", "09:00", False,
+                {"hash": monitor.hash_busca(monitor.CFG_CONFIG, monitor.AGENTE.config)},
+            )
+        self.assertEqual(
+            [(item["Ativo"], item["Status"]) for item in resultado],
+            [("OK3", "compra"), ("FALHA3", "Dados desatualizados")],
+        )
 
     def test_closed_b3_empty_recheck_is_not_repeated_for_same_filters(self):
         classes = {"Dividendos": monitor.CONFIG_CLASSES["Dividendos"]}

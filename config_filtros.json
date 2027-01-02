@@ -16,7 +16,7 @@
   "estrategias": [
     {
       "id": "rsi_srsi_mtf",
-      "revisao": "confluencia_acumulacao_12",
+      "revisao": "r_1798894836611_tj7485gp",
       "nome": "Confluência multitemporal para acumulação",
       "ativa": true,
       "descricao": "Combina RSI e StochRSI mensais, semanais e diários. O backtest acumula caixa até a confirmação e mantém as compras.",
@@ -86,13 +86,6 @@
                 "valor": 50
               },
               {
-                "tipo": "RSI",
-                "periodo": 14,
-                "tempo": "1d",
-                "candle": "atual",
-                "operador": "sobe"
-              },
-              {
                 "tipo": "SRSI_K",
                 "periodo": 14,
                 "tempo": "1d",
@@ -106,9 +99,9 @@
     },
     {
       "id": "divergencia_rsi_mtf",
-      "revisao": "divergencia_alta_1",
+      "revisao": "r_1798894836611_dhfbhtgy",
       "nome": "Divergência de alta multitemporal",
-      "ativa": true,
+      "ativa": false,
       "descricao": "Usa somente divergências de alta do RSI no mensal, no semanal e no diário, nessa ordem de dependência.",
       "mensagem": "Divergências de alta mensal, semanal e diária confirmadas.",
       "etapas": [

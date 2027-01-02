@@ -27,6 +27,21 @@ class MarketCacheTests(unittest.TestCase):
         monitor.DIR_CACHE_MERCADO = self.original_cache_dir
         self.temp_dir.cleanup()
 
+    def test_workflow_uses_panel_cache_validation(self):
+        caminho = os.path.join(
+            os.path.dirname(__file__), ".github", "workflows", "agendador.yml"
+        )
+        with open(caminho, encoding="utf-8") as arquivo:
+            workflow = arquivo.read()
+        self.assertIn(
+            'reutilizar="$(python painel_cache.py verificar)"',
+            workflow,
+        )
+        self.assertNotIn(
+            'echo "reutilizar=false" >> "$GITHUB_OUTPUT"',
+            workflow,
+        )
+
     def test_existing_panel_is_reused_and_changes_in_search_invalidate_it(self):
         diretorio = self.temp_dir.name
         csv_painel = os.path.join(diretorio, "painel_mercado.csv")

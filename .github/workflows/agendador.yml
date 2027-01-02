@@ -39,8 +39,13 @@ jobs:
       - name: Preparar avaliação periódica
         id: painel
         run: |
-          echo "reutilizar=false" >> "$GITHUB_OUTPUT"
-          echo "As estratégias ativas serão reavaliadas nesta execução."
+          reutilizar="$(python painel_cache.py verificar)"
+          echo "reutilizar=$reutilizar" >> "$GITHUB_OUTPUT"
+          if [ "$reutilizar" = "true" ]; then
+            echo "O painel atual é compatível e será reutilizado."
+          else
+            echo "As estratégias ativas serão reavaliadas nesta execução."
+          fi
 
       - name: Preparar cache de mercado
         if: steps.painel.outputs.reutilizar != 'true'

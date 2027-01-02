@@ -41,12 +41,13 @@ function obterColunasOpcionais(config, classeId) {
   const prontos = Object.entries(classe.indicadores_prontos)
     .filter(([id]) => !["Ativo", "Status", "Liquidez"].includes(id))
     .map(([id, estado]) => ({ id, padrao: estado.exibir !== false }));
+  const fixas = obterColunasFixas(classe.fonte);
   return [
     { id: "Liquidez", padrao: classe.indicadores_prontos.Liquidez?.exibir !== false },
     { id: "Valor_Total", padrao: true },
     ...prontos,
     ...classe.indicadores_criados.map(item => ({ id: item.id, padrao: item.exibir !== false }))
-  ];
+  ].filter(coluna => !fixas.includes(coluna.id));
 }
 
 function colunaVisivel(classeId, coluna) {
@@ -57,8 +58,7 @@ function obterColunasTabela(config, classeId) {
   const visiveis = obterColunasOpcionais(config, classeId)
     .filter(coluna => colunaVisivel(classeId, coluna))
     .map(coluna => coluna.id);
-  const impostos = config.classes[classeId].fonte === "etf_b3" ? ["Impostos"] : [];
-  return ["Ativo", ...impostos, ...visiveis, "Status"];
+  return ["Ativo", ...obterColunasFixas(config.classes[classeId].fonte), ...visiveis, "Status"];
 }
 
 function alternarColuna(config, classeId, colunaId, visivel) {

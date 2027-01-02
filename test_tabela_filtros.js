@@ -112,6 +112,18 @@ test("ocultar coluna vale para a tabela e o ETF mantém Impostos fixo", () => {
   assert.equal(contexto.obterImpostoEtf(config, "BOVA11"), "15%");
 });
 
+test("ações mantêm o Dividend Yield fixo, mesmo sem o filtro no perfil", () => {
+  const { contexto } = ambiente();
+  const config = configuracao();
+  for (const fonte of ["acoes_b3", "acoes_sp500"]) {
+    config.classes.FII.fonte = fonte;
+    contexto.alternarColuna(config, "FII", "DY", false);
+    const colunas = Array.from(contexto.obterColunasTabela(config, "FII"));
+    assert.equal(colunas[1], "DY");
+    assert.equal(colunas.filter(coluna => coluna === "DY").length, 1);
+  }
+});
+
 test("cabeçalho do ETF identifica patrimônio líquido", () => {
   const { contexto } = ambiente();
   const config = configuracao();

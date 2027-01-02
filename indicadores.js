@@ -80,6 +80,11 @@ function obterDescricaoIndicador(config, classe, id, grupo) {
   return `${definicao.descricao || ""} Período ${classe.periodo}; gráfico ${timeframe ? timeframe.rotulo : classe.timeframe}.`;
 }
 
+function obterColunasFixas(fonte) {
+  if (fonte === "etf_b3") return ["Impostos"];
+  return ["acoes_b3", "acoes_sp500"].includes(fonte) ? ["DY"] : [];
+}
+
 function obterImpostoEtf(config, ativo) {
   const tributacao = config.tributacao_etf || {};
   const tipo = (tributacao.renda_fixa || []).includes(ativo) ? "renda_fixa" : "variavel";

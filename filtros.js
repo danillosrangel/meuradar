@@ -122,7 +122,8 @@ function renderizarIndicador(grupo, id) {
       <strong title="${escaparHtml(obterAjudaIndicador(metadados))}">${escaparHtml(metadados.rotulo)}</strong>
       <div class="chips">
         ${podeFiltrar ? alternar("ativo", "Filtrar", filtro.ativo) : ""}
-        ${alternar("exibir", "Mostrar na tabela", estado.exibir !== false)}
+        ${obterColunasFixas(perfilAtual().fonte).includes(id)
+          ? "<span>Coluna fixa na tabela</span>" : alternar("exibir", "Mostrar na tabela", estado.exibir !== false)}
         <button type="button" class="danger" ${dados} data-acao="remover-indicador">Remover</button>
       </div>
     </div>
